@@ -26,4 +26,4 @@ Le noyau sélectionne un module, construit un contexte minimal, vérifie permiss
 
 ## Inspiration Linux et limites
 
-L'inspiration porte sur le noyau minimal, les interfaces et l'extensibilité. Les modules sont des unités de capacités et de connaissances au niveau produit; ils ne sont pas nécessairement du code chargé dans un processus privilégié. La sécurité dépendra d'une isolation d'exécution réelle, à définir avant l'implémentation.
+L'inspiration porte sur le noyau minimal, les interfaces et l'extensibilité. Les modules sont des unités de capacités et de connaissances au niveau produit. Les modules déclaratifs sont des données validées; tout module exécutable communique avec le noyau par le protocole versionné et tourne dans un processus worker distinct. La sandbox au niveau du système d'exploitation doit être sélectionnée et vérifiée avant d'exécuter du code non fiable.

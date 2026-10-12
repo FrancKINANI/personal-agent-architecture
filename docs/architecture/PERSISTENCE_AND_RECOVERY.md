@@ -22,6 +22,8 @@ Ne conserver que les données nécessaires, selon la politique définie dans [AD
 
 Chaque transition est attribuée, horodatée et liée à une révision précédente. La mise à jour de l'état et l'enregistrement de l'événement correspondant doivent être atomiques ou récupérables sans ambiguïté. Les transitions invalides, concurrentes ou basées sur une révision périmée sont refusées.
 
+Le format métier est indépendant du moteur de stockage. L'export complet utilise le format portable défini par [ADR 0005](../adr/0005-initial-implementation-profile.md) : archive ZIP versionnée avec manifeste JSON UTF-8, données structurées et pièces jointes vérifiées. Les migrations entre versions sont documentées et explicites. L'import valide l'archive avant écriture, présente les collisions, exige confirmation et ne rend jamais exécutables des sessions, permissions ou approbations importées.
+
 Les approbations sont des enregistrements durables, mais ne valent que pour la proposition exacte. Une reprise revérifie expiration, identité, politique, module et paramètres; elle ne traite jamais la simple présence d'une ancienne approbation comme un droit général.
 
 ## Reprise après interruption

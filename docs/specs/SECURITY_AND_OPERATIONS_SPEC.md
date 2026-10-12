@@ -4,14 +4,14 @@
 
 Le pilote a un seul propriétaire humain. Toute session privilégiée doit être liée à une identité authentifiée reconnue par l'adaptateur. Les sessions ont une expiration, peuvent être révoquées et ne confèrent pas de privilèges d'administration supplémentaires. Une approbation n'est acceptée que depuis une session authentifiée du propriétaire, liée à la proposition visible. Si l'identité ou le canal est incertain, la réponse est un refus.
 
-Le mécanisme technique d'authentification dépendra du canal choisi. Aucun canal public ou anonyme n'est admis pour l'administration, l'activation de modules ou l'approbation.
+Le pilote fédère l'authentification au moyen d'OpenID Connect; le fournisseur concret reste à sélectionner. Le backend valide l'émetteur, le sujet, l'audience, l'expiration et l'état de session, puis lie le couple immuable `(issuer, subject)` à un `principal_id` interne. L'adresse e-mail n'est pas une clé d'identité. Le fournisseur doit imposer MFA pour l'accès propriétaire; aucun canal public ou anonyme n'est admis pour l'administration, l'activation de modules ou l'approbation.
 
 ## Séparation des processus et modules
 
 - Le noyau et le courtier sont les seules autorités de politique et d'accès aux secrets.
 - Les modules sont des composants non fiables par défaut. Ils ne disposent pas d'accès réseau, disque ou secret implicite.
-- Tant qu'une isolation d'exécution vérifiée n'est pas sélectionnée, le pilote n'exécute que des modules déclaratifs ou du code de confiance inclus avec le noyau; il n'exécute pas d'extensions tierces arbitraires.
-- Quand un module externe exécutable est introduit, il doit être isolé et limité par l'environnement choisi, et doit échouer fermé si l'isolation demandée ne peut pas être appliquée.
+- Le pilote peut commencer avec des modules déclaratifs, qui sont des données validées. Tout code de module exécutable, y compris de première partie, tourne dans un processus worker séparé du noyau.
+- Avant l'exécution d'un worker non fiable, l'environnement doit appliquer une sandbox vérifiée avec accès aux fichiers, réseau, secrets et ressources refusé par défaut. Si l'isolation demandée ne peut pas être appliquée, le module reste désactivé.
 - Les communications module-module, module-outil et module-stockage transitent par des interfaces du noyau.
 
 ## Contrôle du flux de données

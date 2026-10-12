@@ -19,6 +19,7 @@ Une propriété déclarée mais sans mécanisme ou preuve est « non démontrée
 - [ ] Le noyau seul accorde et révoque les permissions; les autorisations sont bornées à l'invocation, et le module ne peut pas s'auto-autoriser ou déléguer ses droits.
 - [ ] Chaque invocation est versionnée, identifiée et liée à une enveloppe à portée, classification et échéance définies.
 - [ ] Les entrées, sorties et preuves de modules sont validées et considérées non fiables.
+- [ ] Tout code de module s'exécute dans un worker séparé du noyau; le code non fiable n'est lancé que dans une sandbox OS vérifiée.
 - [ ] Les incompatibilités, requêtes hors portée, réponses tardives et erreurs échouent de façon fermée.
 - [ ] Les communications intermodules passent par des contrats explicites et n'exposent pas d'état privé.
 
@@ -38,6 +39,7 @@ Une propriété déclarée mais sans mécanisme ou preuve est « non démontrée
 - [ ] La reprise relit l'état autoritaire et revalide les permissions et approbations.
 - [ ] Les répétitions sont idempotentes ou précédées d'une réconciliation; les états incertains ne sont pas rejoués aveuglément.
 - [ ] Les sauvegardes sont protégées et leur restauration est démontrée.
+- [ ] Un export complet portable peut être validé et importé sans état partiel; aucune session, permission ou approbation importée ne devient active.
 - [ ] Les objectifs de disponibilité, rétention et récupération sont explicités pour le déploiement.
 
 ### Apprentissage et activation

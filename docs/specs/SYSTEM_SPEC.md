@@ -72,6 +72,16 @@ Le noyau expose les opérations conceptuelles suivantes, indépendamment du tran
 
 Les commandes de langage naturel sont d'abord interprétées en commandes proposées. Le noyau ne transforme pas une suggestion ambiguë en mutation durable sans clarification.
 
+## Gestion durable des données
+
+Les opérations de portabilité sont des actions explicites du propriétaire dans l'interface de gestion, jamais des commandes implicitement déclenchées par un modèle :
+
+- **Exporter les données** produit l'archive complète versionnée décrite dans [État et persistance](STATE_AND_PERSISTENCE_SPEC.md), sans secrets ni sessions. L'interface indique la classification et la portée de l'archive avant téléchargement; la protection de l'archive est définie avant le stockage de données réelles.
+- **Prévisualiser un import** valide l'archive et affiche sa version, son contenu, les migrations nécessaires et les conflits sans modifier l'état.
+- **Appliquer un import** n'est permis qu'après confirmation exacte du propriétaire et dans une instance vide préparée pour migration/restauration. L'opération est atomique du point de vue utilisateur; elle n'importe pas de sessions, grants ou approbations exécutables.
+
+Le transfert de données de workflows vers une nouvelle instance s'appuie sur ce mécanisme portable, pas sur une copie manuelle de tables ou de fichiers SQLite.
+
 ## États et transitions
 
 États de projet : `draft`, `active`, `waiting`, `blocked`, `completed`, `cancelled`, `archived`.

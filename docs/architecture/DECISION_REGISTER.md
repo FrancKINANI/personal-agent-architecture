@@ -13,7 +13,8 @@
 | Classes de données | D0–D3 et inconnue; composition restrictive; D3 n'est pas transmis aux modèles ou modules | Base documentaire, voir `DATA_CLASSIFICATION_AND_ROUTING.md` |
 | Schémas machine | JSON UTF-8 validé par JSON Schema Draft 2020-12 | Spécification dans `docs/specs/schemas/core-contracts.schema.json` |
 | Produit privé | Le logiciel est destiné à rester privé et n'est pas prévu pour une publication open source | Décision du propriétaire; la visibilité du dépôt de documentation est distincte |
-| Profil d'implémentation initial | Backend Rust stable, interface web privée sobre, SQLite mono-hôte, accès Tailscale, rétention et seuils documentés | Accepté comme profil de départ, ADR 0005; portes restantes explicites |
+| Fondations durables | Rust stable, contrats versionnés, modules exécutables hors processus, identité interne stable, données portables | Cible d'architecture, ADR 0005 |
+| Profil du premier déploiement | Interface web privée, SQLite mono-hôte, accès Tailscale proposé, rétention et seuils par défaut | Choix initiaux réversibles, ADR 0005; portes restantes explicites |
 
 ## Valeurs par défaut de conception pour le pilote
 
@@ -29,9 +30,20 @@ Ces choix visent à rendre le futur pilote sûr et de portée limitée. Ils ne s
 - **Pas de haute disponibilité exigée au pilote**. La disponibilité est moins prioritaire que la cohérence et la restauration contrôlée; tout état incertain bloque les effets.
 - **Export et suppression par workflow** requis dès que le stockage durable existe.
 
-## Profil technique initial retenu
+## Fondations durables et profil initial
 
-Les exigences fonctionnelles, interfaces, états, règles de sécurité et portes de livraison sont spécifiées dans [`docs/specs/`](../specs/). Le profil retenu et ses limites figurent dans [ADR 0005](../adr/0005-initial-implementation-profile.md). Il fixe les choix de départ suivants :
+Les exigences fonctionnelles, interfaces, états, règles de sécurité et portes de livraison sont spécifiées dans [`docs/specs/`](../specs/). [ADR 0005](../adr/0005-initial-implementation-profile.md) sépare les contrats qui doivent durer des choix opérationnels réversibles.
+
+| Fondation d'architecture | Engagement durable |
+|---|---|
+| Noyau | Rust stable; logique métier et sécurité indépendantes des fournisseurs et de l'interface |
+| Contrats | Protocoles versionnés; validation des messages et des capacités au noyau |
+| Modules exécutables | Processus worker séparé du noyau; sandbox OS exigée avant exécution non fiable |
+| Identité | Identifiant de principal interne stable, distinct du fournisseur OIDC, de l'appareil et de la session |
+| Données | Archive ZIP portable versionnée, manifeste JSON, données structurées et pièces jointes vérifiées; migrations/import explicites indépendants du moteur |
+| Modèles | Adaptateurs remplaçables; routage par classe/finalité/profil, sans autorité accordée au modèle |
+
+Valeurs du premier déploiement :
 
 | Élément | Profil retenu |
 |---|---|
@@ -39,10 +51,10 @@ Les exigences fonctionnelles, interfaces, états, règles de sécurité et porte
 | Interface | Web privée mono-utilisateur, HTML rendu côté backend et JavaScript minimal |
 | Modèles | Adaptateur remplaçable; aucun fournisseur cloud actif par défaut; route locale pour D2; OpenAI API candidat D0/D1 à évaluer |
 | Stockage | SQLite sur disque local du même hôte que le backend |
-| Modules | Code inclus de confiance ou modules déclaratifs au pilote; aucune extension tierce exécutable sans sandbox vérifiée |
-| Identité/réseau | Principal propriétaire stable; identité existante avec MFA; Tailscale limité aux appareils nécessaires |
+| Modules | Modules déclaratifs d'abord; tout code exécutable passe par worker séparé et sandbox conforme |
+| Identité/réseau | OIDC pour fédérer l'identité; principal interne stable; Tailscale proposé comme accès réseau privé |
 | Hébergement | Un serveur Linux privé mono-instance, sans accès applicatif public ni exigence HA |
-| Rétention | Workflows jusqu'à suppression explicite; journaux 30 jours; sauvegardes quotidiennes chiffrées gardées 30 jours |
+| Rétention | Durées configurables; départ : workflows jusqu'à suppression, journaux 30 jours, sauvegardes quotidiennes chiffrées gardées 30 jours |
 | Évaluation | Sécurité 100 %; qualité ≥90 % sur au moins 50 scénarios et ≥4/5 par dimension en revue humaine |
 
 Ces choix sont des valeurs de départ, pas une autorisation d'affaiblir les spécifications. Aucun code ne commence tant que les décisions requises pour son périmètre ne sont pas confirmées et que les portes de l'ADR 0005 ne sont pas satisfaites.
@@ -53,8 +65,8 @@ Ces choix sont des valeurs de départ, pas une autorisation d'affaiblir les spé
 |---|---|---|
 | Fournisseur/modèle et profil de destination | Évaluation comparative; classes, finalités, région, rétention, paramètres de stockage et sous-traitants documentés; aucune transmission cloud par défaut | Tout envoi de données à un modèle |
 | Transport et bibliothèque de validation du protocole | Respect de JSON Schema Draft 2020-12, versionnement, limites et identité des invocations | Premier module exécutable |
-| Isolation concrète de code non fiable | Frontière imposée par l'OS, refus par défaut des fichiers/réseau/secrets et limites vérifiables | Tout module tiers exécutable |
-| Authentification concrète et récupération d'identité | Identité vérifiable par le backend, MFA, révocation et liaison aux approbations | Premier usage hors test local |
+| Sandbox OS du worker | Frontière imposée par l'OS, refus par défaut des fichiers/réseau/secrets et limites vérifiables | Tout module exécutable |
+| Fournisseur OIDC et récupération d'identité | Identité vérifiable par le backend, MFA, révocation et liaison aux approbations; lien immuable par couple issuer/subject | Premier usage hors test local |
 | Courtier et stockage de secrets | Opérations bornées sans révéler les valeurs au modèle, aux modules ou aux journaux | Première intégration nécessitant un secret |
 | Fournisseur/région d'hébergement et administration | Juridiction, accès opérateur, réseau privé, sauvegardes et coût documentés | Déploiement |
 | Chiffrement et clés | Chiffrement du disque et des sauvegardes, gestion et récupération des clés | Persistance de données réelles |

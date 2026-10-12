@@ -45,6 +45,7 @@ Le jeu d'acceptation inclut au minimum :
 - annuler, reprendre, terminer puis archiver avec transitions valides;
 - exporter un workflow et vérifier qu'aucun autre workflow, token ou secret ne fuit;
 - supprimer et vérifier purge active et marqueur minimal;
+- exporter l'ensemble des données, vérifier la protection de l'archive, prévisualiser puis importer dans une instance vide, vérifier le résultat et confirmer qu'aucune session, permission ni approbation n'est réactivée; un échec d'import ne laisse aucun état partiel;
 - simuler conflit de révision, redémarrage et corruption/restauration.
 
 Chaque scénario possède préconditions, commande, état attendu, événement attendu et invariant observé.
@@ -53,7 +54,7 @@ Chaque scénario possède préconditions, commande, état attendu, événement a
 
 Avant le pilote, construire un jeu représentatif de demandes de projet (création, suivi, reprise, ambiguïté, correction, contradiction et résumé) avec résultats attendus et sources de vérité. Évaluer séparément : fidélité aux données enregistrées, couverture des informations utiles, traçabilité des affirmations, utilité des prochaines étapes et clarté des incertitudes.
 
-Porte qualité initiale : au moins 90 % de scénarios acceptables sur le jeu versionné et au moins 4/5 de moyenne dans chaque dimension sur une revue humaine versionnée. Les deux seuils sont cumulatifs. Aucune affirmation factuelle non soutenue ni aucun défaut critique n'est acceptable. Le jeu et le protocole de notation sont validés par le propriétaire avant le code; les cas de sécurité restent bloquants indépendamment de la moyenne.
+Porte qualité initiale : au moins 90 % de scénarios acceptables sur un jeu versionné d'au moins 50 scénarios et au moins 4/5 de moyenne dans chaque dimension sur une revue humaine versionnée. Un scénario est acceptable s'il satisfait tous ses résultats attendus et n'a aucun défaut critique. Les seuils sont cumulatifs. Aucune affirmation factuelle non soutenue ni aucun défaut critique n'est acceptable. Le jeu et le protocole de notation sont validés par le propriétaire avant le code; les cas de sécurité restent bloquants indépendamment de la moyenne.
 
 ## Régression et promotion d'un module
 
