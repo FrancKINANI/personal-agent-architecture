@@ -1,5 +1,7 @@
 # Arborescence du dépôt
 
+Le dépôt public [FrancKINANI/personal-agent-architecture](https://github.com/FrancKINANI/personal-agent-architecture) contient actuellement les fichiers suivants :
+
 ```text
 personal-agent-architecture/
 ├── README.md
@@ -10,11 +12,15 @@ personal-agent-architecture/
     │   ├── OVERVIEW.md
     │   ├── CORE_AND_MODULES.md
     │   ├── TAXONOMY_AND_DEPENDENCIES.md
-    │   └── LEARNING_AND_CAPABILITY_LIFECYCLE.md
+    │   ├── LEARNING_AND_CAPABILITY_LIFECYCLE.md
+    │   ├── SECURITY_BOUNDARIES.md
+    │   └── PERSISTENCE_AND_RECOVERY.md
     ├── contracts/
     │   ├── MODULE_CONTRACT.md
     │   ├── MODULE_MANIFEST.md
-    │   └── WORKFLOW_CONTRACT.md
+    │   ├── MODULE_PROTOCOL.md
+    │   ├── WORKFLOW_CONTRACT.md
+    │   └── CONFORMANCE.md
     └── adr/
         ├── 0001-core-and-pluggable-modules.md
         ├── 0002-human-approval-gates.md
@@ -22,20 +28,8 @@ personal-agent-architecture/
         └── 0004-persistent-project-workflows.md
 ```
 
-## Périmètre initial
+## État et périmètre
 
-Seuls des documents de conception sont inclus. `src/`, `tests/`, `deploy/` et les secrets/configurations d'exécution sont absents; ils seront ajoutés après validation.
+Les fichiers d'architecture et contrats listés sont présents dans le dépôt. Aucun code applicatif n'est inclus. `src/`, `tests/`, `deploy/` et les configurations/secrets d'exécution sont absents.
 
-## Créer le dépôt GitHub
-
-Après connexion GitHub, créer un dépôt vide privé nommé par exemple `personal-agent-architecture`, puis :
-
-```sh
-cd ~/lab/personal-agent-architecture
-git init -b main
-git add README.md TREE.md docs
-git commit -m "docs: initial architecture and contracts"
-gh repo create personal-agent-architecture --private --source=. --remote=origin --push
-```
-
-Remplacer `--private` par `--public` seulement si tu veux rendre ces documents publics.
+Les formats exécutables des contrats, les choix d'isolation et de stockage, ainsi que les seuils de conformité restent à définir avant toute implémentation.
