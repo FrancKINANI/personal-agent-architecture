@@ -34,6 +34,6 @@ flowchart TB
 
 ## Déploiement futur
 
-La haute disponibilité et la redondance sont des objectifs. Les choix d'hébergement, réplication, sauvegarde, reprise et cohérence restent à décider. Les approbations et journaux ne doivent pas être perdus lors d'une bascule.
+La haute disponibilité et la redondance restent des objectifs à plus long terme; elles ne font pas partie du profil mono-instance initial défini dans [ADR 0005](../adr/0005-initial-implementation-profile.md). Le fournisseur/région d'hébergement, le chiffrement, la sauvegarde et la reprise restent à configurer avant déploiement. Toute évolution vers plusieurs nœuds doit préserver la cohérence des approbations et journaux.
 
 Ce diagramme n'impose ni langage, framework, fournisseur de modèle, VPS, base de données ou protocole de plugin. Il ne permet aucune action sans supervision.

@@ -39,11 +39,12 @@ personal-agent-architecture/
         ├── 0001-core-and-pluggable-modules.md
         ├── 0002-human-approval-gates.md
         ├── 0003-data-classification-and-routing.md
-        └── 0004-persistent-project-workflows.md
+        ├── 0004-persistent-project-workflows.md
+        └── 0005-initial-implementation-profile.md
 ```
 
 ## État et périmètre
 
 Les fichiers d'architecture et contrats listés sont présents dans le dépôt. Aucun code applicatif n'est inclus. `src/`, `tests/`, `deploy/` et les configurations/secrets d'exécution sont absents.
 
-Les spécifications définissent les formes canoniques des contrats. Le transport, les bibliothèques, l'isolation et le stockage concrets ainsi que les seuils d'évaluation proposés restent à confirmer avant toute implémentation.
+Les spécifications définissent les formes canoniques des contrats. Le profil initial est défini dans ADR 0005; le fournisseur de modèle, l'identité concrète, l'hébergement, la gestion des clés et l'isolation des modules tiers restent à sélectionner ou vérifier avant les composants et déploiements concernés.

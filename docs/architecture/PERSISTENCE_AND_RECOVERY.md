@@ -16,7 +16,7 @@ Pour chaque workflow, préserver de manière cohérente :
 - événements d'exécution, résultats, erreurs et marqueurs de reprise;
 - références d'idempotence et état de réconciliation des effets externes.
 
-Ne conserver que les données nécessaires, selon une durée de rétention explicite à définir. Les secrets ne sont pas copiés dans l'état ordinaire ou le journal.
+Ne conserver que les données nécessaires, selon la politique définie dans [ADR 0005](../adr/0005-initial-implementation-profile.md) : workflows jusqu'à suppression du propriétaire, journaux 30 jours, sauvegardes quotidiennes chiffrées 30 jours. Les secrets ne sont pas copiés dans l'état ordinaire ou le journal.
 
 ## Événements et transitions
 
@@ -44,4 +44,4 @@ La restauration est suivie d'une réconciliation des workflows et des systèmes 
 
 ## Disponibilité et objectifs
 
-La haute disponibilité est un objectif de conception, pas une propriété fournie par ces documents. Les valeurs RPO/RTO, les fenêtres de sauvegarde, la rétention, la capacité hors ligne et les compromis de cohérence seront décidés selon le déploiement. Tant que l'état durable ou le statut d'une action est incertain, le système privilégie l'arrêt sûr à une reprise risquant un doublon.
+La haute disponibilité est un objectif à plus long terme, pas une exigence du premier déploiement mono-instance. L'ADR 0005 fixe pour ce profil des sauvegardes quotidiennes et un RPO initial maximal de 24 heures; le RTO, la capacité hors ligne et tout besoin futur de réplication restent à décider avec l'hébergeur. Tant que l'état durable ou le statut d'une action est incertain, le système privilégie l'arrêt sûr à une reprise risquant un doublon.

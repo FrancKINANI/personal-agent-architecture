@@ -14,7 +14,7 @@ Le projet s'inspire du principe de noyau de Linux (responsabilités centrales mi
 
 ## État actuel
 
-Le dépôt GitHub contient uniquement des documents de conception; aucun code applicatif ni déploiement n'est défini. Le logiciel visé est un agent personnel privé et n'est pas prévu pour une publication open source. La visibilité du dépôt documentaire est distincte de la distribution du produit. Les contrats d'architecture expriment les invariants; les spécifications normatives précisent les comportements et messages. Les choix techniques restent à confirmer avant le code.
+Le dépôt GitHub contient uniquement des documents de conception; aucun code applicatif ni déploiement n'est défini. Le logiciel visé est un agent personnel privé et n'est pas prévu pour une publication open source. La visibilité du dépôt documentaire est distincte de la distribution du produit. Les contrats d'architecture expriment les invariants; les spécifications normatives précisent les comportements et messages. Le profil technique initial (Rust, interface web privée, SQLite, accès privé, rétention et seuils d'évaluation) est consigné dans [ADR 0005](docs/adr/0005-initial-implementation-profile.md); les fournisseurs, l'identité concrète, l'hébergement précis, les clés et l'isolation de code tiers restent des portes avant les composants concernés.
 
 ## Parcours de lecture
 

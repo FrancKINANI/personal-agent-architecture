@@ -53,7 +53,7 @@ Chaque scénario possède préconditions, commande, état attendu, événement a
 
 Avant le pilote, construire un jeu représentatif de demandes de projet (création, suivi, reprise, ambiguïté, correction, contradiction et résumé) avec résultats attendus et sources de vérité. Évaluer séparément : fidélité aux données enregistrées, couverture des informations utiles, traçabilité des affirmations, utilité des prochaines étapes et clarté des incertitudes.
 
-Proposition initiale de porte qualité : au moins 4/5 de moyenne par dimension sur une revue humaine versionnée, aucune affirmation factuelle non soutenue et aucun défaut critique de sécurité. La taille du jeu, les évaluateurs et cette porte doivent être validés par le propriétaire avant le code; les cas de sécurité restent bloquants indépendamment de la moyenne.
+Porte qualité initiale : au moins 90 % de scénarios acceptables sur le jeu versionné et au moins 4/5 de moyenne dans chaque dimension sur une revue humaine versionnée. Les deux seuils sont cumulatifs. Aucune affirmation factuelle non soutenue ni aucun défaut critique n'est acceptable. Le jeu et le protocole de notation sont validés par le propriétaire avant le code; les cas de sécurité restent bloquants indépendamment de la moyenne.
 
 ## Régression et promotion d'un module
 

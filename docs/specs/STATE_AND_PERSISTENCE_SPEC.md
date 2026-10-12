@@ -42,6 +42,7 @@ Au moment d'un effet externe, le courtier revérifie toutes les conditions et ma
 - Les sauvegardes expirent selon la période de rétention configurée. La suppression est considérée achevée après purge des copies actives et expiration/purge des sauvegardes applicables; l'état l'indique clairement.
 - Le système doit informer l'utilisateur de la portée d'export et du délai de purge des sauvegardes avant confirmation.
 - La durée de conservation des workflows actifs, terminés, événements et sauvegardes est un paramètre explicite de déploiement; aucune durée illimitée ou suppression immédiate des sauvegardes n'est supposée.
+- Le profil initial retenu est défini dans [ADR 0005](../adr/0005-initial-implementation-profile.md) : workflows conservés jusqu'à suppression explicite, journaux opérationnels/de sécurité conservés 30 jours et sauvegardes quotidiennes chiffrées conservées 30 jours. Ces valeurs doivent être confirmées pour l'hébergeur avant mise en service; l'utilisateur est informé du délai de purge des sauvegardes.
 
 ## Reprise et cohérence après panne
 

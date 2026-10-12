@@ -13,6 +13,7 @@
 | Classes de données | D0–D3 et inconnue; composition restrictive; D3 n'est pas transmis aux modèles ou modules | Base documentaire, voir `DATA_CLASSIFICATION_AND_ROUTING.md` |
 | Schémas machine | JSON UTF-8 validé par JSON Schema Draft 2020-12 | Spécification dans `docs/specs/schemas/core-contracts.schema.json` |
 | Produit privé | Le logiciel est destiné à rester privé et n'est pas prévu pour une publication open source | Décision du propriétaire; la visibilité du dépôt de documentation est distincte |
+| Profil d'implémentation initial | Backend Rust stable, interface web privée sobre, SQLite mono-hôte, accès Tailscale, rétention et seuils documentés | Accepté comme profil de départ, ADR 0005; portes restantes explicites |
 
 ## Valeurs par défaut de conception pour le pilote
 
@@ -28,43 +29,54 @@ Ces choix visent à rendre le futur pilote sûr et de portée limitée. Ils ne s
 - **Pas de haute disponibilité exigée au pilote**. La disponibilité est moins prioritaire que la cohérence et la restauration contrôlée; tout état incertain bloque les effets.
 - **Export et suppression par workflow** requis dès que le stockage durable existe.
 
-## Décisions techniques à prendre avant l'implémentation
+## Profil technique initial retenu
 
-Les exigences fonctionnelles, interfaces, états, règles de sécurité et portes de livraison sont spécifiées dans [`docs/specs/`](../specs/). Les choix suivants ne sont plus des lacunes de spécification : ce sont des préférences ou contraintes de produit qui doivent être confirmées avant de coder le composant concerné. Ils seront documentés dans un profil d'implémentation après sélection :
+Les exigences fonctionnelles, interfaces, états, règles de sécurité et portes de livraison sont spécifiées dans [`docs/specs/`](../specs/). Le profil retenu et ses limites figurent dans [ADR 0005](../adr/0005-initial-implementation-profile.md). Il fixe les choix de départ suivants :
 
-| Décision | Critère de sélection | À trancher avant |
+| Élément | Profil retenu |
+|---|---|
+| Backend | Rust stable; pas de runtime Python dans le service |
+| Interface | Web privée mono-utilisateur, HTML rendu côté backend et JavaScript minimal |
+| Modèles | Adaptateur remplaçable; aucun fournisseur cloud actif par défaut; route locale pour D2; OpenAI API candidat D0/D1 à évaluer |
+| Stockage | SQLite sur disque local du même hôte que le backend |
+| Modules | Code inclus de confiance ou modules déclaratifs au pilote; aucune extension tierce exécutable sans sandbox vérifiée |
+| Identité/réseau | Principal propriétaire stable; identité existante avec MFA; Tailscale limité aux appareils nécessaires |
+| Hébergement | Un serveur Linux privé mono-instance, sans accès applicatif public ni exigence HA |
+| Rétention | Workflows jusqu'à suppression explicite; journaux 30 jours; sauvegardes quotidiennes chiffrées gardées 30 jours |
+| Évaluation | Sécurité 100 %; qualité ≥90 % sur au moins 50 scénarios et ≥4/5 par dimension en revue humaine |
+
+Ces choix sont des valeurs de départ, pas une autorisation d'affaiblir les spécifications. Aucun code ne commence tant que les décisions requises pour son périmètre ne sont pas confirmées et que les portes de l'ADR 0005 ne sont pas satisfaites.
+
+## Décisions techniques encore ouvertes
+
+| Décision | Critère ou exigence | À trancher avant |
 |---|---|---|
-| Langage et runtime du noyau | Isolation exploitable, écosystème maintenable, facilité de test | Prototype |
-| Interface utilisateur initiale | Canal privé, identité fiable, export des approbations | Prototype |
-| Modèle et fournisseur | Profil compatible avec les classes/finalités, rétention connue, résultats évaluables | Tout envoi de données à un modèle |
-| Stockage transactionnel | Transactions ou mécanisme équivalent pour état + événements, export et suppression | Persistance réelle |
-| Transport et bibliothèque de validation du protocole | Respect des schémas JSON Draft 2020-12, versionnement, limites et identité des invocations | Premier module exécutable |
-| Isolation d'exécution | Empêcher accès ambiant aux fichiers, réseau et secrets | Tout module exécutable non fiable |
-| Identité et sessions | Authentifier le propriétaire et lier une approbation à son identité | Tout usage hors test local |
-| Courtier de secrets | Utiliser un secret sans l'exposer au modèle/module/journal | Première intégration nécessitant un secret |
-| Hébergement privé | Menace, juridiction, sauvegardes, accès d'administration et coût | Déploiement |
-| Chiffrement et gestion de clés | Protection des données stockées et sauvegardes | Persistance de données personnelles |
-| Sauvegarde, RPO/RTO et rétention | Besoin réel du propriétaire et capacités de l'hébergement | Déploiement avec données utiles |
-| Fournisseurs et régions | Classes autorisées, conditions de rétention et sous-traitants | Premier transfert externe |
-
-Le dialecte des schémas est fixé à JSON Schema Draft 2020-12; le transport et la bibliothèque de validation restent à sélectionner. Aucune autre technologie, fournisseur ou région n'est choisi par ce registre. Aucun code ne commence tant que les décisions requises pour son périmètre ne sont pas confirmées, comparées à ces critères et documentées dans les ADR ou le profil d'implémentation concernés.
+| Fournisseur/modèle et profil de destination | Évaluation comparative; classes, finalités, région, rétention, paramètres de stockage et sous-traitants documentés; aucune transmission cloud par défaut | Tout envoi de données à un modèle |
+| Transport et bibliothèque de validation du protocole | Respect de JSON Schema Draft 2020-12, versionnement, limites et identité des invocations | Premier module exécutable |
+| Isolation concrète de code non fiable | Frontière imposée par l'OS, refus par défaut des fichiers/réseau/secrets et limites vérifiables | Tout module tiers exécutable |
+| Authentification concrète et récupération d'identité | Identité vérifiable par le backend, MFA, révocation et liaison aux approbations | Premier usage hors test local |
+| Courtier et stockage de secrets | Opérations bornées sans révéler les valeurs au modèle, aux modules ou aux journaux | Première intégration nécessitant un secret |
+| Fournisseur/région d'hébergement et administration | Juridiction, accès opérateur, réseau privé, sauvegardes et coût documentés | Déploiement |
+| Chiffrement et clés | Chiffrement du disque et des sauvegardes, gestion et récupération des clés | Persistance de données réelles |
+| Transport et outil de sauvegarde | Sauvegarde cohérente SQLite, chiffrement, restauration vérifiée et séparation de l'hôte | Déploiement avec données utiles |
+| Objectifs RPO/RTO | Besoin du propriétaire et capacité réelle de l'hébergement | Déploiement |
 
 ## Décisions d'exploitation à prendre avant déploiement
 
 - Qui peut administrer l'instance et récupérer l'accès si l'adaptateur principal est indisponible.
-- Fréquence et durée de conservation des sauvegardes; test périodique de restauration.
-- Durées de conservation des workflows terminés, journaux et propositions refusées.
+- Le profil de sauvegarde/rétention de l'ADR 0005 doit être appliqué et sa restauration périodiquement vérifiée.
+- Durée de conservation des propositions refusées si elles contiennent des données au-delà des métadonnées minimales.
 - Procédure de suspension d'urgence, rotation des secrets, enquête et notification au propriétaire.
-- Niveau de disponibilité et objectifs RPO/RTO; stratégie de réplication si la haute disponibilité est nécessaire.
+- Objectif RPO initial de 24 heures; le RTO et une éventuelle réplication restent à établir avec l'hébergeur.
 - Procédure de mise à jour, retour arrière et vérification d'intégrité des modules.
 
 Avant ces décisions, le déploiement est considéré comme expérimental et ne doit pas être présenté comme hautement disponible.
 
 ## Décisions ouvertes pour l'évaluation
 
-- Jeu d'évaluation du suivi de projets et seuils de qualité des résumés, tâches et détection de contradictions.
+- Jeu versionné de scénarios de suivi projet et protocole de notation reproductible pour appliquer les seuils cumulatifs de l'ADR 0005 et de `ACCEPTANCE_AND_RELEASE_SPEC.md`.
 - Cas adversariaux pour contenus importés, confusion d'identité, contournement des approbations et fuites de données.
-- Format du dossier de preuve, statut des exceptions et personne autorisée à les accepter.
+- Format du dossier de preuve et statut des exceptions; aucune exception aux portes de sécurité du pilote.
 - Seuils chiffrés d'évaluation par domaine avant qu'un module puisse être proposé à l'activation.
 
 Les propriétés de sécurité sont bloquantes; une moyenne de qualité ne peut pas compenser un échec de permission, d'approbation, de routage ou de récupération.
