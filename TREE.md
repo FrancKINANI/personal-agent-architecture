@@ -13,6 +13,7 @@ personal-agent-architecture/
     │   ├── CORE_AND_MODULES.md
     │   ├── TAXONOMY_AND_DEPENDENCIES.md
     │   ├── LEARNING_AND_CAPABILITY_LIFECYCLE.md
+    │   ├── ACTION_IMPACT_AND_APPROVAL.md
     │   ├── SECURITY_BOUNDARIES.md
     │   └── PERSISTENCE_AND_RECOVERY.md
     ├── contracts/

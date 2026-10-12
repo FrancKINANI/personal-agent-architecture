@@ -24,7 +24,7 @@ Les valeurs sont émises par le noyau. Le module ne peut pas augmenter la porté
 
 ## Réponse conceptuelle
 
-La réponse indique `request_id`, `status`, `result` ou `error`, `proposed_actions`, `evidence` et les références de provenance pertinentes. Une action proposée précise l'opération, la cible, les paramètres, les données sortantes, les conséquences, les risques et les conditions préalables. Elle demeure sans effet jusqu'à validation indépendante par le noyau.
+La réponse indique `request_id`, `status`, `result` ou `error`, `proposed_actions`, `evidence` et les références de provenance pertinentes. Une action proposée précise l'opération, la cible, les paramètres, le niveau d'impact, les classes de données consultées et sortantes, les conséquences, les risques et les conditions préalables. Le noyau évalue l'impact et l'exposition des données séparément selon [les règles d'impact et d'approbation](../architecture/ACTION_IMPACT_AND_APPROVAL.md). La proposition demeure sans effet jusqu'à validation indépendante par le noyau et, pour les niveaux qui l'exigent, approbation humaine liée à cette action exacte.
 
 Les erreurs distinguent au minimum : entrée invalide, capacité refusée, dépendance indisponible, expiration, annulation, échec interne et résultat incertain. Un résultat incertain ne doit pas être présenté comme une réussite.
 
@@ -35,7 +35,8 @@ Les erreurs distinguent au minimum : entrée invalide, capacité refusée, dépe
 - Appliquer les limites et l'annulation au niveau du noyau, même si le module ne coopère pas.
 - Traiter entrée, sortie et preuves fournies par le module comme données non fiables.
 - Les interactions module-à-module passent par le noyau et des contrats explicites; aucun accès direct à leur état privé.
-- Un changement de module, version, paramètres, cible ou données sortantes invalide l'approbation d'action correspondante.
+- Un changement de module, version, paramètres, cible, niveau d'impact ou données sortantes invalide l'approbation d'action correspondante.
+- L'impact d'une action et la classification des données sont évalués séparément; un niveau d'impact faible ne permet pas un transfert de données interdit.
 - La répétition n'est permise que selon la politique de reprise et avec une protection contre les effets dupliqués.
 
 ## Compatibilité

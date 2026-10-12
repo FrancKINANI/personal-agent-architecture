@@ -25,9 +25,10 @@ Le dépôt GitHub public existe : [FrancKINANI/personal-agent-architecture](http
 5. [Taxonomie et dépendances](docs/architecture/TAXONOMY_AND_DEPENDENCIES.md)
 6. [Cycle d'apprentissage](docs/architecture/LEARNING_AND_CAPABILITY_LIFECYCLE.md)
 7. [Contrat de workflow](docs/contracts/WORKFLOW_CONTRACT.md) · [persistance et reprise](docs/architecture/PERSISTENCE_AND_RECOVERY.md)
-8. [Frontières de sécurité et isolation](docs/architecture/SECURITY_BOUNDARIES.md) · [modèle de menaces](docs/THREAT_MODEL.md)
-9. [Critères de conformité](docs/contracts/CONFORMANCE.md)
-10. [Décisions d'architecture](docs/adr/)
+8. [Impact des actions et approbations](docs/architecture/ACTION_IMPACT_AND_APPROVAL.md)
+9. [Frontières de sécurité et isolation](docs/architecture/SECURITY_BOUNDARIES.md) · [modèle de menaces](docs/THREAT_MODEL.md)
+10. [Critères de conformité](docs/contracts/CONFORMANCE.md)
+11. [Décisions d'architecture](docs/adr/)
 
 ## Arborescence réelle
 
