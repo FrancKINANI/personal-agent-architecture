@@ -25,8 +25,9 @@ Une propriété déclarée mais sans mécanisme ou preuve est « non démontrée
 ### Sécurité et données
 
 - [ ] Les capacités demandées sont justifiées et minimales; l'installation ne donne aucun privilège.
-- [ ] Le contexte est minimisé et le routage respecte la classification et les limites des fournisseurs.
-- [ ] Les secrets restent hors des manifestes, journaux ordinaires et contenus publics.
+- [ ] Les classes D0–D3 et les données inconnues sont traitées selon une politique explicite; les mélanges héritent de la classe la plus restrictive.
+- [ ] Le contexte est minimisé et le routage respecte les profils de destination, la finalité, la rétention et les limites des fournisseurs.
+- [ ] Les secrets ne sont pas exposés aux modèles, modules, manifestes, journaux ordinaires ou contenus publics; un courtier dédié est requis pour les utiliser.
 - [ ] L'isolation, les limites de ressources, l'arrêt, la suspension et la révocation sont décrits et vérifiables.
 - [ ] Les effets externes passent par le contrôle du noyau; l'approbation correspond aux paramètres et à la cible exacts.
 - [ ] Les contenus importés ne peuvent pas modifier la politique ou les instructions de contrôle.

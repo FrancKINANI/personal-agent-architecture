@@ -14,6 +14,7 @@ personal-agent-architecture/
     │   ├── TAXONOMY_AND_DEPENDENCIES.md
     │   ├── LEARNING_AND_CAPABILITY_LIFECYCLE.md
     │   ├── ACTION_IMPACT_AND_APPROVAL.md
+    │   ├── DATA_CLASSIFICATION_AND_ROUTING.md
     │   ├── SECURITY_BOUNDARIES.md
     │   └── PERSISTENCE_AND_RECOVERY.md
     ├── contracts/

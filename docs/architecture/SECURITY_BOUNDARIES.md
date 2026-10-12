@@ -26,7 +26,7 @@ Le noyau accorde les capacités par invocation, pour une portée et une durée b
 
 ## Données et secrets
 
-La politique de classification détermine les données accessibles au module et au fournisseur de modèle. Le contexte est minimisé avant envoi. Les secrets sont fournis uniquement au composant autorisé, au moment utile, hors manifeste, journaux ordinaires et sorties visibles. Les journaux conservent des références et décisions suffisantes à l'audit sans recopier inutilement le contenu privé.
+La politique de [classification et routage](DATA_CLASSIFICATION_AND_ROUTING.md) détermine les données accessibles au module et au fournisseur de modèle. Les contextes composés héritent de la classe la plus restrictive; les reformulations ne réduisent pas la classe. Le contexte est minimisé avant envoi. Les secrets ne sont jamais remis aux modèles ou modules; un courtier dédié les utilise au moment utile sans révéler leur valeur, hors manifeste, journaux ordinaires et sorties visibles. Les journaux conservent des références et décisions suffisantes à l'audit sans recopier inutilement le contenu privé.
 
 ## Approbation des effets
 
