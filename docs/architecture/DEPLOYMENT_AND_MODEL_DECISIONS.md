@@ -1,0 +1,142 @@
+# Initial deployment and model decision profile
+
+## Purpose and status
+
+This document turns the architecture's operational requirements into a
+recommended first deployment profile. It does not select a vendor, authorize a
+deployment, or claim that a model has passed evaluation. The profile is designed
+for one owner, a single local workstation, and a system that can
+be moved without changing its domain contracts.
+
+The current workstation is the only host in scope for now. It has a four-thread
+Intel Core i7-6600U, 16 GiB RAM, and Intel integrated graphics, with no NVIDIA
+GPU. It can host the future kernel and SQLite, but there is no basis to promise
+acceptable local-model quality or latency on it. The pilot stays on this
+machine; scaling or moving it to a server is a later decision.
+
+## Recommended initial profile
+
+### Host and network boundary
+
+- Run one instance on this owner-controlled Linux workstation. Keep the kernel,
+  SQLite database, and primary data on the same host and a local filesystem.
+- Bind the development interface to loopback only. Do not expose it to the
+  local network, a private overlay, or the public internet during this phase.
+- Do not add a server, cloud host, remote identity service, or paid network
+  service to the current pilot. Any future move is a separate architecture and
+  data-destination decision.
+- No high availability, Kubernetes, public reverse proxy, or multi-host SQLite
+  is required for the pilot.
+
+This local-only boundary is the initial deployment decision. The workstation's
+disk-encryption state and backup destination still need verification before
+real D2 data is stored.
+
+### Identity and account recovery
+
+- Keep OpenID Connect as the application identity boundary and map the
+  immutable `(issuer, subject)` pair to the kernel's stable `principal_id`.
+- Before any use beyond local development, select an identity provider that
+  supports MFA, prompt revocation, audit of account changes, and a recovery path
+  independent of the application host.
+- Do not treat a Tailscale identity header, device identity, email address, or
+  possession of a network route as sufficient authorization to approve actions.
+- Keep provider selection open until the owner identifies an existing trusted
+  identity account or explicitly accepts the operational cost of hosting one.
+  Do not create a password system in the application as a shortcut.
+
+### Encryption and keys
+
+- Verify that full-disk encryption is enabled on the current workstation and
+  that the owner can recover access after reboot. Do not assume it is enabled.
+- For the first local backup, use an existing removable drive if available and
+  encrypt the backup client-side. restic is the recommended no-subscription
+  starting utility; the specific target is open until available hardware is
+  known. A second copy on the same laptop is not a backup.
+- Store a recovery copy of backup credentials in an owner-controlled password
+  manager and a separately protected offline recovery record. Verify recovery
+  before any real D2 data is stored.
+- Do not claim secure physical erasure from SQLite or flash storage. Deletion
+  removes live logical records, applies the deletion ledger to restores, and
+  allows retained snapshots to expire within the declared backup window.
+
+The workstation's encryption state, key custody, backup destination, and
+recovery procedure must be checked together; documentation alone does not close
+this gate.
+
+### Backup and recovery objectives
+
+- Make a consistent daily backup using SQLite's online backup mechanism (or an
+  equivalently verified snapshot method), then encrypt it to a target
+  independent of the primary host. No cloud backup is required in this phase.
+- Retain daily snapshots for 30 days. This is a deliberate bounded retention
+  window so deletion has a comprehensible maximum backup lifetime; do not add
+  long-lived snapshots without revising deletion promises.
+- Target **RPO ≤ 24 hours** and **RTO ≤ 24 hours** for the first personal pilot.
+  These are objectives, not proven guarantees, until restoration is timed on
+  the selected target.
+- Create an additional pre-upgrade backup before schema or host changes.
+- Perform and record a full restore exercise at least quarterly and after a
+  change to the backup format, encryption, or deletion-ledger protocol.
+- Replicate the minimal deletion ledger to the protected off-host target before
+  local deletion commits. If that write cannot be confirmed, the deletion
+  command fails without purging the local workflow. A restore without a ledger
+  at least as recent as the selected snapshot fails closed.
+- Keep database snapshots and the deletion ledger on a target distinct from the
+  primary host. Whether an existing removable drive can serve as this target
+  remains open until the available backup hardware is known.
+
+### Model routing and capability
+
+- Keep model adapters replaceable. Model names, runtime versions, quantization,
+  prompts, and inference settings are deployment configuration and evaluation
+  evidence, not durable kernel contracts.
+- The default D2 mode is deterministic rendering from authoritative state.
+  A local model may be enabled for D2 only after it passes the protocol in
+  [`../specs/MODEL_EVALUATION_PROTOCOL.md`](../specs/MODEL_EVALUATION_PROTOCOL.md)
+  on the actual host.
+- The NVIDIA API Catalog hosted endpoint is the initial test candidate because
+  this workstation has no NVIDIA GPU and the owner already has an API key. It is
+  for synthetic-data testing only, never real project content. The current
+  developer access is for prototyping/research/evaluation, not production, and
+  may have limits or change. Do not incur paid usage or buy additional credits
+  without the owner's explicit approval; stop when free access or credits run
+  out.
+- Cloud model routes remain disabled for real project data until the exact
+  destination profile and terms are reviewed and explicitly approved. NVIDIA's
+  API trial terms prohibit confidential or sensitive inputs and state that
+  submitted content may be used during service sessions and for service
+  improvement/security monitoring. Synthetic fixtures are therefore required.
+- Never lower a workflow's classification to make a model route available.
+  Never fall back to a different model or provider silently.
+- If no candidate passes, retain deterministic project-state summaries and
+  disable generated next-step suggestions for the affected class. Do not lower
+  the quality bar or weaken the D2-local rule to make the pilot appear ready.
+
+## Gates that remain owner-specific
+
+| Gate | Evidence required to close it |
+|---|---|
+| Deployment host and location | Host owner, physical/administrative access, region, storage, and private ingress recorded |
+| Local host | Interface bound to loopback; full-disk encryption state verified |
+| Identity provider | OIDC issuer, MFA, revocation, and recovery tested before any use beyond local development |
+| Encryption and keys | Volume encryption and backup recovery keys tested through a documented restore |
+| Backup destination | A separate encrypted target configured; deletion-ledger propagation verified |
+| Recovery | Timed restore meets the 24-hour RTO objective; recovered data meets the 24-hour RPO objective |
+| Local model | Versioned evaluation passes on the target host with latency and resource results recorded |
+| External model route | Per-destination data profile reviewed and explicitly enabled by the owner |
+
+Until the relevant gate is evidenced, the affected capability remains disabled.
+
+## References to verify at implementation time
+
+- [SQLite Online Backup API](https://sqlite.org/backup.html)
+- [restic repository setup and key handling](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html)
+- [restic encryption](https://restic.readthedocs.io/en/stable/070_encryption.html)
+- [Tailscale grants and access controls](https://tailscale.com/docs/features/access-control/grants)
+- [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html)
+- [NVIDIA NIM API Catalog trial terms](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf)
+- [NVIDIA NIM access, development limits, and production distinction](https://docs.api.nvidia.com/nim/docs/product)
+
+Vendor documentation and operational behavior must be rechecked before choosing
+the concrete host, identity provider, or backup target.

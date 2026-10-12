@@ -1,0 +1,15 @@
+{
+  "name": "contract-check",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Contrôle des contrats canoniques contre le schéma JSON Draft 2020-12 (hors service, hors runtime Rust du noyau).",
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs",
+    "report": "node check.mjs --report"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}

@@ -34,6 +34,8 @@ Les sorties de modèle et les contenus importés sont des données non fiables. 
 
 Le journal de sécurité consigne l'heure, principal, session pseudonymisée, requête/invocation, module et digest, décisions de politique, classes, destination, approbation, transition et statut. Il exclut par défaut le texte complet de conversation, secrets, tokens, pièces jointes brutes et payloads non nécessaires. Les erreurs visibles à l'utilisateur omettent les détails exploitables et secrets.
 
+Le registre indépendant des suppressions ne contient que des identifiants opaques, empreintes de commande, révisions et horodatages. Il est chiffré au repos, accessible seulement au noyau et au chemin de restauration, et synchronisé sur la cible protégée avant le commit local de suppression. Une indisponibilité du registre bloque la suppression; une restauration sans registre assez récent bloque le service.
+
 ## Arrêt et réponse aux incidents
 
 L'opérateur/propriétaire doit pouvoir :

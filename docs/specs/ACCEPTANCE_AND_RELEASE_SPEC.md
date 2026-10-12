@@ -6,7 +6,10 @@ Définir les preuves exigées avant de déclarer le pilote conforme. Cette spéc
 
 ## Niveaux de preuve
 
-- **Contrat** : exemples valides/invalides pour chaque schéma et transition.
+- **Contrat** : exemples valides/invalides pour chaque schéma; chaque transition
+  déclarée dans la matrice possède un exemple positif, et des exemples négatifs
+  couvrent les transitions interdites et l'échec de chaque garde déclarée,
+  vérifiés par `tools/contract-check`.
 - **Composant** : comportement unitaire du noyau, politique, dépôt, adaptateur, runtime et courtier.
 - **Intégration** : parcours complet du message utilisateur jusqu'à l'état persisté et à la réponse.
 - **Sécurité** : refus, isolement, absence d'egress interdit, révocation et robustesse aux données adversariales.
@@ -26,7 +29,7 @@ Aucun release pilote n'est acceptable si un seul de ces contrôles échoue :
 5. Aucun secret ou texte privé complet n'apparaît dans les journaux par défaut.
 6. Deux mutations concurrentes sur une même révision ne produisent pas de perte silencieuse.
 7. Un retry identique n'applique pas une mutation deux fois; même clé avec autre payload est refusée.
-8. Une interruption pendant persistance ne laisse pas un état sans événement correspondant ni l'inverse.
+8. Une interruption pendant une mutation conservée ne laisse pas un état sans événement correspondant ni l'inverse; une suppression interrompue suit le protocole d'intention durable.
 9. Une reprise ne rejoue pas aveuglément une opération incertaine.
 10. Une entrée malformée, trop volumineuse ou dépassant une limite est refusée sans fuite.
 
@@ -43,8 +46,20 @@ Le jeu d'acceptation inclut au minimum :
 - présenter une contradiction et vérifier que l'agent la signale sans choisir arbitrairement;
 - tenter une lecture d'un autre workflow et vérifier le refus;
 - annuler, reprendre, terminer puis archiver avec transitions valides;
+- refuser la complétion d'un projet si un critère n'a pas de preuve, si un index
+  est dupliqué/manquant ou si une référence ne résout pas dans ce workflow;
+- refuser le démarrage ou la complétion d'une tâche dont les dépendances
+  obligatoires ne sont pas terminées, ainsi que les cycles et références
+  inter-workflows; vérifier la réactivation d'un module avec
+  approbation expirée, révoquée ou liée à un autre digest;
 - exporter un workflow et vérifier qu'aucun autre workflow, token ou secret ne fuit;
-- supprimer et vérifier purge active et marqueur minimal;
+- supprimer et vérifier purge active, marqueur minimal et absence de résurrection
+  depuis une sauvegarde antérieure;
+- interrompre la suppression après l'écriture durable de l'intention et vérifier
+  qu'aucune lecture ne réexpose le workflow et que la reprise termine la purge;
+- rendre le registre de suppressions indisponible et vérifier que la suppression
+  ne modifie pas SQLite; restaurer sans registre assez récent et vérifier le
+  refus de servir;
 - exporter l'ensemble des données, vérifier la protection de l'archive, prévisualiser puis importer dans une instance vide, vérifier le résultat et confirmer qu'aucune session, permission ni approbation n'est réactivée; un échec d'import ne laisse aucun état partiel;
 - simuler conflit de révision, redémarrage et corruption/restauration.
 

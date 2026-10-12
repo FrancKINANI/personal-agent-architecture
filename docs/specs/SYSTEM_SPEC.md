@@ -68,7 +68,7 @@ Le noyau expose les opérations conceptuelles suivantes, indépendamment du tran
 - `task.add`, `task.update`, `task.complete`, `task.cancel`: mutations liées à un workflow;
 - `decision.record`: enregistrer une décision attribuée à son auteur et à sa source;
 - `project.export`: produire une exportation lisible du workflow;
-- `project.delete`: supprimer les données de travail, avec tombstone minimal d'audit et purge des sauvegardes selon politique.
+- `project.delete`: supprimer les données de travail et événements actifs avec tombstone minimal sans contenu; la purge des sauvegardes suit la politique déclarée.
 
 Les commandes de langage naturel sont d'abord interprétées en commandes proposées. Le noyau ne transforme pas une suggestion ambiguë en mutation durable sans clarification.
 
@@ -84,6 +84,14 @@ Le transfert de données de workflows vers une nouvelle instance s'appuie sur ce
 
 ## États et transitions
 
+La matrice canonique lisible par machine et ses exemples exécutables sont dans
+[`schemas/state-transitions.json`](schemas/state-transitions.json) et
+[`schemas/examples/transitions.json`](schemas/examples/transitions.json). La
+matrice formalise les arcs autorisés ci-dessous. Les conditions métier restent
+normatives dans cette spécification et dans la section d'activation de module de
+[`INTERFACES_AND_PROTOCOL.md`](INTERFACES_AND_PROTOCOL.md); elles ne sont pas
+encore évaluées par le contrôle de transitions.
+
 États de projet : `draft`, `active`, `waiting`, `blocked`, `completed`, `cancelled`, `archived`.
 
 Transitions autorisées :
@@ -95,16 +103,19 @@ Transitions autorisées :
 - `completed` → `archived`;
 - `cancelled` → `archived`;
 - `archived` est terminal; réouvrir exige une nouvelle opération explicite et une nouvelle révision (ou un nouveau workflow si l'historique est purgé).
+- `active` → `completed` exige que chaque critère de réussite soit vérifié et que ses éléments de preuve soient enregistrés avant la transition.
 
 États de tâche : `proposed`, `ready`, `in_progress`, `waiting`, `completed`, `cancelled`.
 
-Transitions autorisées : `proposed` → `ready`/`cancelled`; `ready` → `in_progress`/`waiting`/`cancelled`; `in_progress` → `waiting`/`completed`/`cancelled`; `waiting` → `ready`/`in_progress`/`cancelled`. `completed` et `cancelled` sont terminaux; réouvrir une tâche crée une nouvelle tâche liée. Toute transition non listée est refusée. Une dépendance non terminée place la tâche dépendante en `waiting`; sa résolution permet son passage explicite à `ready`.
+Transitions autorisées : `proposed` → `ready`/`cancelled`; `ready` → `in_progress`/`waiting`/`cancelled`; `in_progress` → `waiting`/`completed`/`cancelled`; `waiting` → `ready`/`in_progress`/`cancelled`. `completed` et `cancelled` sont terminaux; réouvrir une tâche crée une nouvelle tâche liée. Toute transition non listée est refusée. `dependency_ids` doit référencer des tâches distinctes du même workflow; les références inconnues et les cycles sont refusés. Les transitions `ready` → `in_progress`, `in_progress` → `completed`, `waiting` → `ready` et `waiting` → `in_progress` exigent que toutes les dépendances soient en état `completed`; une tâche `cancelled` ne satisfait pas une dépendance. Une dépendance non terminée place la tâche dépendante en `waiting`; sa résolution permet son passage explicite à `ready`.
+
+Le contrôle de contrat vérifie aussi les garde-fous lisibles par machine de la matrice : critères vérifiés avant complétion d'un projet, dépendances satisfaites avant les transitions de tâche protégées, approbation valide avant activation d'un module, et révalidation avant sa réactivation.
 
 ## Contrat de mutation
 
-Toute mutation comporte `workflow_id`, `expected_revision`, `command_id`, `actor`, `timestamp` produit par le noyau, et `payload`. Une réussite renvoie la nouvelle révision, l'événement créé et une représentation à jour. Un conflit ne modifie rien et renvoie la révision actuelle si l'appelant y est autorisé.
+Toute mutation sur un workflow existant comporte `workflow_id`, la révision agrégée `expected_revision`, `command_id`, l'acteur, l'horodatage produit par le noyau et le payload. Cette révision agrégée augmente pour toute mutation du workflow ou d'une tâche. `Task.revision` est une révision locale à la tâche, augmentée seulement lorsqu'elle change; elle est renvoyée avec son état, mais ne remplace pas la précondition agrégée. `project.complete` exige, pour chaque critère courant, exactement un index et une ou plusieurs références vers des sources conservées du workflow; les références doivent toutes résoudre avant la transition. Une réussite ordinaire renvoie la nouvelle révision, l'événement créé et une représentation à jour. `project.delete` est l'exception : elle renvoie un reçu de suppression minimal et ne conserve pas d'événement métier. Un conflit ne modifie rien et renvoie la révision actuelle si l'appelant y est autorisé.
 
-Les appels répétés avec le même `command_id` renvoient le résultat initial sans réappliquer la mutation. Un même identifiant avec un contenu différent est rejeté comme conflit d'idempotence.
+Les appels répétés avec le même `command_id` renvoient le résultat initial sans réappliquer la mutation tant que l'entrée d'idempotence est retenue. Pour un workflow actif, le journal est conservé avec ce workflow; après suppression, le reçu et le tombstone restent disponibles pendant toute la fenêtre de sauvegarde, soit 30 jours dans le profil initial. Un même identifiant avec un contenu différent est rejeté comme conflit d'idempotence durant cette rétention. Après expiration, un ancien retry ne peut pas recréer l'état supprimé, mais peut recevoir `not_found` au lieu du résultat initial.
 
 ## Hors périmètre technique assumé
 
@@ -116,12 +127,12 @@ Chaque opération est validée contre son schéma dédié avant accès au stocka
 
 | Opération | Entrée requise | Mutation |
 |---|---|---|
-| `project.create` | `title`, `objective`, `completion_criteria`, `maximum_data_class` | Crée une révision initiale `draft`; aucun partage ou import implicite |
+| `project.create` | `title`, `objective`, au moins un `completion_criteria`, `maximum_data_class` | Crée une révision initiale `draft`; aucun partage ou import implicite |
 | `project.get` | `workflow_id` | Aucune |
 | `project.list` | filtres facultatifs `status`, `text_query`, `limit`, `cursor` | Aucune; résultats limités au propriétaire |
 | `project.update` | `workflow_id`, `expected_revision`, `changes` limité à titre, objectif ou critères | Met à jour la révision attendue; statut non modifiable par patch |
 | `project.pause` / `resume` | `workflow_id`, `expected_revision`, `reason` facultatif | Transition explicite valide |
-| `project.complete` | `workflow_id`, `expected_revision`, `completion_note` | Termine explicitement; résultat et critères vérifiés consignés |
+| `project.complete` | `workflow_id`, `expected_revision`, `completion_note`, `completion_evidence` | Termine seulement si chaque critère courant a exactement une entrée de preuve et chaque `source_ref` résout une source conservée du workflow |
 | `project.cancel` | `workflow_id`, `expected_revision`, `reason` | Annule sans supprimer l'historique |
 | `task.add` | `workflow_id`, `expected_revision`, titre, description, priorité, dépendances et sources facultatives | Crée une tâche `proposed` ou `ready` selon ses préconditions |
 | `task.update` | `workflow_id`, `expected_revision`, `task_id`, changements de titre, description, priorité, échéance ou dépendances | Met à jour uniquement cette tâche |

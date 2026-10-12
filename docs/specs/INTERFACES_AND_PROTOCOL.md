@@ -115,6 +115,8 @@ L'adaptateur remet au noyau une `UserRequest` comprenant :
 
 Le noyau produit une `CommandDecision` avec `request_id`, `status`, `intent`, `workflow_ref`, `base_revision`, `proposed_changes`, `questions`, `response`, `provenance_refs` et `errors`. `status` vaut `completed`, `needs_clarification`, `proposal_ready`, `rejected` ou `failed`. Une demande de clarification ou proposition ne modifie pas l'état autoritaire. Une réponse `completed` inclut la révision nouvelle et l'événement persistant, le cas échéant.
 
+`project.complete` demande une `completion_evidence` par critère courant : `criterion_index` (index dans le tableau de critères de la révision attendue) et au moins un `source_ref`. Les index doivent former exactement `0..N-1` sans doublon; toute source doit résoudre dans le workflow. L'opération est une confirmation explicite du propriétaire que les sources satisfont les critères; le noyau vérifie la complétude et la portée des références, pas la vérité d'une source externe.
+
 Les pièces jointes sont d'abord représentées par une référence contrôlée et une classe; l'adaptateur ne donne pas un chemin de fichier arbitraire au module. L'importeur vérifie type, taille, provenance et classe avant extraction.
 
 ## Structure conceptuelle du manifeste
@@ -145,9 +147,9 @@ Transitions autorisées :
 - `proposed` → `prepared`, `rejected`, `failed`;
 - `prepared` → `evaluated`, `rejected`, `failed`;
 - `evaluated` → `awaiting_approval`, `rejected`, `failed`;
-- `awaiting_approval` → `active` uniquement après décision valide, ou `rejected`/`failed`;
+- `awaiting_approval` → `active` uniquement après approbation valide, non expirée, non révoquée et liée au digest, aux permissions et à la révision exacts; sinon `rejected`/`failed`;
 - `active` → `suspended`, `retired`;
-- `suspended` → `active` après nouvelle vérification et approbation si la révision ou le risque a changé, sinon `retired`;
+- `suspended` → `active` après nouvelle vérification; une nouvelle approbation valide est requise si la révision ou le risque matériel a changé. La révision peut aussi passer à `retired`;
 - `retired`, `rejected` et `failed` sont terminaux pour cette révision.
 
 Le noyau seul applique une transition. Toute correction crée une nouvelle révision liée à celle d'origine; l'état `active` d'une version n'implique pas l'approbation d'une autre.

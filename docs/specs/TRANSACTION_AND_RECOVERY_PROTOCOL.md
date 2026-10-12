@@ -1,0 +1,243 @@
+# Transaction and recovery protocol
+
+- **Status:** Design note that instantiates
+  [`STATE_AND_PERSISTENCE_SPEC.md`](STATE_AND_PERSISTENCE_SPEC.md) for the
+  single-host SQLite profile chosen in ADR 0005. It adds **no** new invariant:
+  any other mechanism that preserves the same observable properties is
+  admissible. It exists because the current specifications state the properties
+  ("state and event are written in one logical transaction") without fixing a
+  shape, and that shape determines the repository, the event model and the
+  kernel API.
+
+## 1. Tables
+
+Minimum set. Workflow, task, decision and event fields correspond to the
+canonical contracts (`docs/specs/schemas/core-contracts.schema.json`).
+`deletion_tombstone` and `command_log` are persistence metadata, not wire
+documents; storage types are omitted.
+
+| Table | Key | Notes |
+|---|---|---|
+| `workflow` | `workflow_id` | Holds `revision`, `status`, `maximum_data_class`, `updated_at`. |
+| `task` | `task_id` | Foreign key to `workflow_id`; carries a task-local `revision`. |
+| `decision` | `decision_id` | Foreign key to `workflow_id`; `author_type` distinguishes owner, agent and imported source. |
+| `workflow_event` | `event_id` | Append-only during workflow lifetime. `UNIQUE(workflow_id, sequence)`; owner deletion purges its events. |
+| `deletion_tombstone` | `workflow_id` | No foreign key to the purged workflow. Holds only `workflow_id`, `command_id`, `deleted_at`, `final_revision`. |
+| `command_log` | `command_id` | Idempotency and recovery record. Stores `workflow_id`, request fingerprint, minimal outcome, resulting revision and optional `event_id` (`NULL` for deletion); no raw command payload or rendered response. |
+
+`command_log` is the one table the specifications imply but never name. It is
+what makes idempotent replay and post-crash resolution a primary-key lookup.
+
+## 2. The single write path
+
+Every mutation — and only mutations — enters one mutation handler. Local state,
+workflow events and command results are written in one SQLite transaction;
+deletion also uses the separately durable intent step described below. Reads
+(`project.get`, `project.list`, `project.export`) use a separate read path.
+`project.export` holds a consistent read snapshot for the full export so records
+cannot come from different committed revisions.
+
+1. `BEGIN IMMEDIATE`. Take the write lock up front, before reading. In deferred
+   mode a read-then-write transaction can fail on lock upgrade, and the
+   retry logic that results is exactly where lost updates come from. The profile
+   is single-writer, so this costs nothing.
+2. **Idempotency check.** Select `command_log` by `command_id`.
+   - Present and fingerprint equal → return the **stored** result and stored
+     revision. No state change. This is the replay path.
+   - Present and fingerprint different → `idempotency_conflict`, roll back.
+   For `project.delete`, if the local row is absent, also query the independent
+   deletion ledger: same fingerprint and committed → return its minimal receipt;
+   same fingerprint and pending → reconcile the purge; different fingerprint →
+   `idempotency_conflict`. If the ledger cannot be reached for this lookup,
+   fail closed; do not treat the command as new.
+3. **Revision check.** For operations targeting an existing workflow, load its
+   row and compare `revision` with `expected_revision`. Different →
+   `revision_conflict`, roll back. `project.create` has no target workflow or
+   expected revision; it inserts a new workflow at revision 1.
+4. **Domain transition.** Apply only the fields the operation whitelists
+   (`project.update` touches title, objective and completion criteria and
+   nothing else; status is changed only by an explicit transition operation —
+   never by a generic patch).
+5. **Guarded write.** For existing-workflow mutations other than deletion,
+   `UPDATE workflow SET ..., revision = revision + 1, updated_at = ? WHERE
+   workflow_id = ? AND revision = ?` and require exactly one row changed.
+   A task mutation also updates the target task with
+   `WHERE task_id = ? AND revision = ?`, increments its local revision, and
+   requires exactly one row changed. `expected_revision` is always the
+   workflow's aggregate revision; `Task.revision` is an additional row guard
+   and representation version, not a second client-supplied precondition.
+   `project.create` inserts the initial workflow instead. These guarded writes
+   make a lost update impossible even if a read raced, so correctness never
+   rests on the lock alone.
+6. **Deletion branch.** After the idempotency and revision checks, but before
+   deleting any SQLite rows, `project.delete` appends a minimal, durable
+   deletion intent to the independent deletion ledger. The ledger must confirm
+   durable storage on the protected backup target within a bounded configured
+   timeout; if it is unavailable, roll back and do not delete. The intent
+   contains only `workflow_id`, `command_id`,
+   the canonical request fingerprint, `expected_revision` and ledger sequence.
+   Once written, the intent is irrevocable: the service must not expose that
+   workflow again, even if the SQLite transaction fails. The kernel marks the
+   workflow unavailable to concurrent reads immediately; after restart, it
+   loads the ledger before opening listeners. Inside this same
+   transaction, purge active child rows, all workflow events, the workflow and
+   its earlier `command_log` rows, then write the minimal tombstone
+   (`workflow_id`, `command_id`, `deleted_at`, `final_revision`) and command
+   result with `event_id = NULL`. The tombstone and deletion command-log row
+   have no foreign key to the deleted workflow. It does not retain a business
+   event. After commit, append a completion record to the ledger.
+7. **Event.** For create, assign sequence 1. For other successful mutations that retain a
+   workflow, `sequence` is computed inside the transaction (`MAX(sequence) + 1`
+   for that workflow) and the `workflow_event` row is inserted.
+   `UNIQUE(workflow_id, sequence)` is the backstop; the write lock from step 1
+   is what makes computing it by `MAX` safe. Deletion is the explicit exception:
+   privacy purge takes precedence over retaining an append-only event after the
+   workflow itself has been deleted.
+8. **Command log.** Insert the `command_log` row as committed, with the
+   fingerprint, `base_revision`, `new_revision` and `event_id`.
+9. `COMMIT`.
+
+For operations that retain a workflow, the ordering property is: **no reader can
+observe a revision without its event, or an event without the revision it belongs
+to**, because both become visible at the same commit. Create writes its initial
+state and event in that commit. Deletion atomically replaces the workflow and
+its event history with the minimal tombstone and idempotency receipt. A rollback
+at any step leaves nothing behind.
+
+### Why the state is written first and the event is not the source of truth
+
+The specifications state that full event sourcing is not required. The event
+payload is deliberately minimal — no secrets, no full conversation content — so
+the event log alone could not reconstruct the state. State is authoritative,
+events are the attributed audit trail, and derived indexes and summaries are
+rebuildable from state plus events.
+
+## 3. Idempotency, precisely
+
+- **Key:** `command_id`, which the specification already requires of every
+  mutation.
+- **Fingerprint:** SHA-256 over the canonical serialisation of
+  `{principal_id, operation, workflow_id, expected_revision, input}` —
+  computed **after** schema validation, so key order or formatting differences
+  do not produce a spurious conflict.
+- **Replay returns the stored outcome**, never a re-execution: same
+  `new_revision`, same `event_id`, and no second `workflow_event` row.
+- **Retention:** command records live as long as their workflow. On workflow
+  deletion, the minimal deletion receipt and tombstone are retained for the
+  full backup window (30 days in the initial profile); after that, a stale retry
+  cannot recreate the workflow but may receive `not_found` rather than the
+  original receipt.
+- **Scope, stated honestly:** this makes duplicate *delivery* harmless. It does
+  not make two different concurrent commands safe — that is the revision
+  conflict of step 3. The two mechanisms cover different failures and neither
+  replaces the other.
+
+## 4. Crash windows, exhaustively
+
+SQLite's commit point is the journal record; its own recovery makes each local
+transaction outcome binary. Ordinary mutations have the first, third and fourth
+windows below. Deletion has its additional durable intent window:
+
+| Window | Durable outcome | Resolution |
+|---|---|---|
+| Before a deletion intent is durable | No local state change and no ledger record. | Caller may retry with the same `command_id`. |
+| After deletion intent is durable, before local commit | Ledger contains an irrevocable pending intent; SQLite may still contain the workflow. | Keep the workflow unavailable. On restart, finish the purge and record completion; do not cancel the intent or restore the workflow. |
+| During local commit | For ordinary mutations SQLite recovers to fully committed or fully rolled back. For deletion, the pending intent remains authoritative across either outcome. | Ordinary mutation: no application-level action. Deletion: reconcile the intent by completing or confirming the purge. |
+| After local commit, before the caller sees the response | Ordinary mutation has state, revision, event and `command_log`; deletion has tombstone and minimal receipt, while ledger completion may still be pending. | Resolve by `command_id`; finish any pending ledger record and return the stored result. **Do not repeat the mutation.** |
+
+The important consequence: `state_uncertain` is a **caller-visible state resolved
+by one primary-key lookup**, not a repairing scan over the database. The
+specification's rule that an uncertain operation is never blindly replayed is
+therefore satisfied structurally, not by discipline.
+
+### Durability settings
+
+- Use WAL mode. `synchronous = NORMAL` in WAL mode can lose the most recent
+  committed transactions on power loss; `synchronous = FULL` costs throughput
+  this profile does not need (one owner, low write volume) and is the setting
+  consistent with the register's stated preference for coherence over
+  availability.
+- Pick the setting explicitly and record it. "The default" is not a decision.
+
+## 5. Startup recovery
+
+1. Open the database; run an integrity check (`quick_check`, or `integrity_check`
+   if the cost is acceptable on this host).
+2. **If the check fails, refuse to serve.** Fail closed and require a restore.
+   Serving from a store of unknown integrity is the one outcome the data
+   classification rules forbid, because routing decisions would rest on state
+   that may be wrong.
+3. SQLite recovers any hot journal or WAL automatically.
+4. Scan `command_log` for rows that are not in a terminal state; none should
+   exist because each local entry commits with its mutation. Separately,
+   reconcile every pending deletion-ledger intent before serving; this is the
+   pilot's only external durable side effect.
+5. Revoke live grants and re-evaluate approvals against expiry and identity.
+   A grant or approval found in a backup is not a current authorisation.
+6. On backup restore, merge the deletion ledger with the snapshot and complete
+   all pending intents before opening the service. The snapshot manifest records
+   its ledger high-water sequence; each backup generation and the independent
+   target ledger must acknowledge the same high-water mark before the generation
+   is considered restorable. If the ledger is unavailable, corrupt or older than the
+   snapshot's required sequence, fail closed; do not serve a snapshot that may
+   resurrect a deleted workflow.
+7. Record the restart outcome in the bounded operational log, not in the
+   workflow event stream. Recovery does not mutate a workflow revision, so it
+   must not append a business event that would break the revision/event
+   correspondence.
+
+## 6. Concurrency
+
+Single writer, many readers. The profile is one owner but may have several open
+sessions, so two mutations can genuinely race. The `WHERE revision = ?` guard on
+step 5 decides the winner; the loser receives `revision_conflict` and must reload
+and present the difference. The kernel never merges contradictory changes.
+
+## 7. Deletion, and one honest limitation
+
+`project.delete` records an irrevocable, minimal intent in the separately
+durable deletion ledger, then purges tasks, decisions, indexes, events and the
+workflow row in one SQLite transaction. It writes the minimal tombstone plus its
+`command_log` entry, so the deletion is idempotent without retaining the event
+payload or project content. The command log stores a canonical request
+fingerprint, not the raw command payload; its outcome is a minimal deletion
+receipt. If the SQLite transaction fails after the ledger intent is durable,
+the workflow stays unavailable and startup recovery completes the purge.
+
+The limitation must be stated rather than buried: **SQLite does not securely
+erase pages.** Deleted rows can remain in free pages and in the WAL until
+overwritten or vacuumed. The specification's requirement is purge of active
+copies plus expiry of backups, and the retention decision already asks the owner
+to explain the backup window before confirming deletion. For genuinely sensitive
+D2 content, the physical-residue question needs an explicit answer (for example a
+post-delete `VACUUM`, or full-disk encryption) **before** real D2 data is
+stored. This is an open decision, not a solved problem.
+
+## 8. What this note does not decide
+
+Journal mode and synchronous setting; encryption at rest; and the concrete
+backup mechanism — the online backup API or `VACUUM INTO` for a consistent
+snapshot, chosen with a verified restore. All remain gates in ADR 0005. Logical
+deletion and anti-resurrection are defined here; guaranteed physical erasure of
+SQLite pages or flash storage is not promised. Before D2 storage, the owner must
+accept that limit and the configured at-rest encryption and backup expiry
+controls.
+
+## 9. Verification
+
+The properties above are testable, and none of them are tested today. The
+acceptance specification's resilience level requires, at minimum:
+
+- crash injection before intent, after durable intent, during commit and after
+  commit, asserting all four deletion/mutation windows
+  of §4 and, for each retained workflow, that every committed revision change
+  has exactly one corresponding business event (with creation at revision 1);
+- duplicate delivery of one command, asserting a single event and an identical
+  replayed result;
+- the same `command_id` with a different payload, asserting
+  `idempotency_conflict` and no state change;
+- two concurrent mutations on one revision, asserting one winner and one
+  `revision_conflict`;
+- restart with an unknown `command_id`, then the same `command_id`, asserting a
+  single applied mutation;
+- a corrupted store, asserting refusal to serve rather than degraded service.
