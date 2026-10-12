@@ -15,9 +15,11 @@ personal-agent-architecture/
     │   ├── LEARNING_AND_CAPABILITY_LIFECYCLE.md
     │   ├── ACTION_IMPACT_AND_APPROVAL.md
     │   ├── CAPABILITY_AND_PERMISSION_MODEL.md
+    │   ├── DECISION_REGISTER.md
     │   ├── DATA_CLASSIFICATION_AND_ROUTING.md
     │   ├── SECURITY_BOUNDARIES.md
-    │   └── PERSISTENCE_AND_RECOVERY.md
+    │   ├── PERSISTENCE_AND_RECOVERY.md
+    │   └── PROJECT_SCOPE_AND_PILOT.md
     ├── contracts/
     │   ├── MODULE_CONTRACT.md
     │   ├── MODULE_MANIFEST.md

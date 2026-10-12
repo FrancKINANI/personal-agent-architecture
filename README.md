@@ -14,23 +14,25 @@ Le projet s'inspire du principe de noyau de Linux (responsabilités centrales mi
 
 ## État actuel
 
-Le dépôt GitHub public existe : [FrancKINANI/personal-agent-architecture](https://github.com/FrancKINANI/personal-agent-architecture). Il contient uniquement des documents de conception. Aucun code applicatif, déploiement ou automatisation d'action n'est défini. Les contrats sont conceptuels; les choix d'implémentation restent à décider.
+Le dépôt GitHub contient uniquement des documents de conception; aucun code applicatif ni déploiement n'est défini. Le logiciel visé est un agent personnel privé et n'est pas prévu pour une publication open source. La visibilité du dépôt documentaire est distincte de la distribution du produit. Les contrats sont conceptuels; les choix d'implémentation restent à décider.
 
 ## Parcours de lecture
 
 1. [Vue d'architecture](docs/architecture/OVERVIEW.md)
 2. [Noyau et modules](docs/architecture/CORE_AND_MODULES.md)
-3. [Modèle des capacités et permissions](docs/architecture/CAPABILITY_AND_PERMISSION_MODEL.md)
-4. [Protocole de capacité des modules](docs/contracts/MODULE_PROTOCOL.md)
-5. [Contrat et manifeste de module](docs/contracts/MODULE_CONTRACT.md) · [manifeste](docs/contracts/MODULE_MANIFEST.md)
-6. [Taxonomie et dépendances](docs/architecture/TAXONOMY_AND_DEPENDENCIES.md)
-7. [Cycle d'apprentissage](docs/architecture/LEARNING_AND_CAPABILITY_LIFECYCLE.md)
-8. [Contrat de workflow](docs/contracts/WORKFLOW_CONTRACT.md) · [persistance et reprise](docs/architecture/PERSISTENCE_AND_RECOVERY.md)
-9. [Impact des actions et approbations](docs/architecture/ACTION_IMPACT_AND_APPROVAL.md)
-10. [Classification des données et routage](docs/architecture/DATA_CLASSIFICATION_AND_ROUTING.md)
-11. [Frontières de sécurité et isolation](docs/architecture/SECURITY_BOUNDARIES.md) · [modèle de menaces](docs/THREAT_MODEL.md)
-12. [Critères de conformité](docs/contracts/CONFORMANCE.md)
-13. [Décisions d'architecture](docs/adr/)
+3. [Périmètre et scénario pilote](docs/architecture/PROJECT_SCOPE_AND_PILOT.md)
+4. [Registre des décisions](docs/architecture/DECISION_REGISTER.md)
+5. [Modèle des capacités et permissions](docs/architecture/CAPABILITY_AND_PERMISSION_MODEL.md)
+6. [Protocole de capacité des modules](docs/contracts/MODULE_PROTOCOL.md)
+7. [Contrat et manifeste de module](docs/contracts/MODULE_CONTRACT.md) · [manifeste](docs/contracts/MODULE_MANIFEST.md)
+8. [Taxonomie et dépendances](docs/architecture/TAXONOMY_AND_DEPENDENCIES.md)
+9. [Cycle d'apprentissage](docs/architecture/LEARNING_AND_CAPABILITY_LIFECYCLE.md)
+10. [Contrat de workflow](docs/contracts/WORKFLOW_CONTRACT.md) · [persistance et reprise](docs/architecture/PERSISTENCE_AND_RECOVERY.md)
+11. [Impact des actions et approbations](docs/architecture/ACTION_IMPACT_AND_APPROVAL.md)
+12. [Classification des données et routage](docs/architecture/DATA_CLASSIFICATION_AND_ROUTING.md)
+13. [Frontières de sécurité et isolation](docs/architecture/SECURITY_BOUNDARIES.md) · [modèle de menaces](docs/THREAT_MODEL.md)
+14. [Critères de conformité](docs/contracts/CONFORMANCE.md)
+15. [Décisions d'architecture](docs/adr/)
 
 ## Arborescence réelle
 
