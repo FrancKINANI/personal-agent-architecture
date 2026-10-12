@@ -16,7 +16,7 @@ Une propriété déclarée mais sans mécanisme ou preuve est « non démontrée
 
 ### Autorité du noyau et protocole
 
-- [ ] Le noyau seul accorde et révoque les permissions; le module ne peut pas s'auto-autoriser.
+- [ ] Le noyau seul accorde et révoque les permissions; les autorisations sont bornées à l'invocation, et le module ne peut pas s'auto-autoriser ou déléguer ses droits.
 - [ ] Chaque invocation est versionnée, identifiée et liée à une enveloppe à portée, classification et échéance définies.
 - [ ] Les entrées, sorties et preuves de modules sont validées et considérées non fiables.
 - [ ] Les incompatibilités, requêtes hors portée, réponses tardives et erreurs échouent de façon fermée.
@@ -24,7 +24,7 @@ Une propriété déclarée mais sans mécanisme ou preuve est « non démontrée
 
 ### Sécurité et données
 
-- [ ] Les capacités demandées sont justifiées et minimales; l'installation ne donne aucun privilège.
+- [ ] Les capacités demandées sont nommées, justifiées et minimales; l'installation ne donne aucun privilège et la préparation est distincte de l'exécution d'effets externes.
 - [ ] Les classes D0–D3 et les données inconnues sont traitées selon une politique explicite; les mélanges héritent de la classe la plus restrictive.
 - [ ] Le contexte est minimisé et le routage respecte les profils de destination, la finalité, la rétention et les limites des fournisseurs.
 - [ ] Les secrets ne sont pas exposés aux modèles, modules, manifestes, journaux ordinaires ou contenus publics; un courtier dédié est requis pour les utiliser.

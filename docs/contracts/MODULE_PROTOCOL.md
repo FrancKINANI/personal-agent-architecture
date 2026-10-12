@@ -20,7 +20,7 @@ Le noyau reste l'autorité : il découvre, valide, autorise, invoque et peut sus
 
 Chaque requête comporte au minimum : `protocol_version`, `request_id`, `module_id`, `module_version`, `operation`, `input`, `context_scope`, `data_classification`, `granted_capabilities`, `deadline` et, si applicable, `workflow_id` et `approval_reference`.
 
-Les valeurs sont émises par le noyau. Le module ne peut pas augmenter la portée, changer la classification à la baisse, prolonger l'échéance ni attribuer une approbation.
+Les valeurs sont émises par le noyau. `granted_capabilities` contient uniquement les permissions accordées pour cette invocation, avec leur portée et leurs limites; les capacités déclarées ou demandées ne valent pas permission. Le module ne peut pas augmenter la portée, changer la classification à la baisse, prolonger l'échéance ni attribuer une approbation. Voir le [modèle des capacités et permissions](../architecture/CAPABILITY_AND_PERMISSION_MODEL.md).
 
 ## Réponse conceptuelle
 
@@ -37,6 +37,7 @@ Les erreurs distinguent au minimum : entrée invalide, capacité refusée, dépe
 - Les interactions module-à-module passent par le noyau et des contrats explicites; aucun accès direct à leur état privé.
 - Un changement de module, version, paramètres, cible, niveau d'impact ou données sortantes invalide l'approbation d'action correspondante.
 - L'impact d'une action et la classification des données sont évalués séparément; un niveau d'impact faible ne permet pas un transfert de données interdit.
+- Les permissions sont accordées au moindre privilège et limitées à l'invocation; les compositions intermodules passent par une intersection appliquée par le noyau.
 - La répétition n'est permise que selon la politique de reprise et avec une protection contre les effets dupliqués.
 
 ## Compatibilité

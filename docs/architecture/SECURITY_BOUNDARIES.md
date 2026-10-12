@@ -22,7 +22,7 @@ Ce document complète le [modèle de menaces](../THREAT_MODEL.md). Les mécanism
 
 Chaque module est isolé selon les capacités réelles de la plateforme d'exécution qui sera choisie. La documentation ne présume ni conteneur ni processus dédié. L'isolation doit réduire l'accès aux fichiers, réseau, secrets, ressources et états d'autres modules au strict nécessaire.
 
-Le noyau accorde les capacités par invocation, pour une portée et une durée bornées. L'installation n'accorde aucun droit. Un module ne peut ni introspecter ses voisins, ni s'auto-autoriser, ni accéder implicitement aux secrets ou au système de fichiers. Si la plateforme ne peut pas appliquer une séparation requise, la capacité concernée est refusée.
+Le noyau accorde les capacités par invocation, pour une portée et une durée bornées, selon le [modèle des capacités et permissions](CAPABILITY_AND_PERMISSION_MODEL.md). L'installation n'accorde aucun droit. Un module ne peut ni introspecter ses voisins, ni s'auto-autoriser, ni accéder implicitement aux secrets ou au système de fichiers. Si la plateforme ne peut pas appliquer une séparation requise, la capacité concernée est refusée.
 
 ## Données et secrets
 

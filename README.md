@@ -20,16 +20,17 @@ Le dépôt GitHub public existe : [FrancKINANI/personal-agent-architecture](http
 
 1. [Vue d'architecture](docs/architecture/OVERVIEW.md)
 2. [Noyau et modules](docs/architecture/CORE_AND_MODULES.md)
-3. [Protocole de capacité des modules](docs/contracts/MODULE_PROTOCOL.md)
-4. [Contrat et manifeste de module](docs/contracts/MODULE_CONTRACT.md) · [manifeste](docs/contracts/MODULE_MANIFEST.md)
-5. [Taxonomie et dépendances](docs/architecture/TAXONOMY_AND_DEPENDENCIES.md)
-6. [Cycle d'apprentissage](docs/architecture/LEARNING_AND_CAPABILITY_LIFECYCLE.md)
-7. [Contrat de workflow](docs/contracts/WORKFLOW_CONTRACT.md) · [persistance et reprise](docs/architecture/PERSISTENCE_AND_RECOVERY.md)
-8. [Impact des actions et approbations](docs/architecture/ACTION_IMPACT_AND_APPROVAL.md)
-9. [Classification des données et routage](docs/architecture/DATA_CLASSIFICATION_AND_ROUTING.md)
-10. [Frontières de sécurité et isolation](docs/architecture/SECURITY_BOUNDARIES.md) · [modèle de menaces](docs/THREAT_MODEL.md)
-11. [Critères de conformité](docs/contracts/CONFORMANCE.md)
-12. [Décisions d'architecture](docs/adr/)
+3. [Modèle des capacités et permissions](docs/architecture/CAPABILITY_AND_PERMISSION_MODEL.md)
+4. [Protocole de capacité des modules](docs/contracts/MODULE_PROTOCOL.md)
+5. [Contrat et manifeste de module](docs/contracts/MODULE_CONTRACT.md) · [manifeste](docs/contracts/MODULE_MANIFEST.md)
+6. [Taxonomie et dépendances](docs/architecture/TAXONOMY_AND_DEPENDENCIES.md)
+7. [Cycle d'apprentissage](docs/architecture/LEARNING_AND_CAPABILITY_LIFECYCLE.md)
+8. [Contrat de workflow](docs/contracts/WORKFLOW_CONTRACT.md) · [persistance et reprise](docs/architecture/PERSISTENCE_AND_RECOVERY.md)
+9. [Impact des actions et approbations](docs/architecture/ACTION_IMPACT_AND_APPROVAL.md)
+10. [Classification des données et routage](docs/architecture/DATA_CLASSIFICATION_AND_ROUTING.md)
+11. [Frontières de sécurité et isolation](docs/architecture/SECURITY_BOUNDARIES.md) · [modèle de menaces](docs/THREAT_MODEL.md)
+12. [Critères de conformité](docs/contracts/CONFORMANCE.md)
+13. [Décisions d'architecture](docs/adr/)
 
 ## Arborescence réelle
 
