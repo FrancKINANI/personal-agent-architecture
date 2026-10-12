@@ -27,7 +27,7 @@ Une permission accordée est décrite au minimum par :
 - module, révision et invocation auxquels elle s'applique;
 - expiration et état de révocation.
 
-Les valeurs sont émises par le noyau et liées à l'invocation. Les jokers génériques, portées implicites et permissions « tous comptes/toutes ressources » sont refusés par défaut.
+Les valeurs sont émises par le noyau et liées à l'invocation. Les jokers génériques, portées implicites et permissions « tous comptes/toutes ressources » sont refusés par défaut. Une liste de ressources vide signifie qu'aucune ressource n'est accessible, jamais « toutes ».
 
 ## Familles de capacités
 

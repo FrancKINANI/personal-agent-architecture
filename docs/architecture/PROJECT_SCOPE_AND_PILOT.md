@@ -57,7 +57,7 @@ Le pilote est prêt à être envisagé lorsque les critères suivants sont démo
 - les erreurs de stockage ou de reprise n'effacent pas silencieusement l'état et ne dupliquent pas les événements;
 - le propriétaire peut inspecter, exporter et supprimer les données d'un workflow selon la politique de rétention.
 
-Un échec sur une propriété de sécurité bloque l'activation. Les seuils de qualité des résumés et suggestions seront définis avec un jeu d'évaluation représentatif avant l'implémentation.
+Un échec sur une propriété de sécurité bloque l'activation. Les seuils de qualité des résumés et suggestions sont définis comme proposition dans [Acceptation et livraison](../specs/ACCEPTANCE_AND_RELEASE_SPEC.md) et doivent être validés par le propriétaire avant l'implémentation.
 
 ## Phases après validation documentaire
 

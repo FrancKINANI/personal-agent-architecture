@@ -1,6 +1,6 @@
 # Arborescence du dépôt
 
-Le dépôt public [FrancKINANI/personal-agent-architecture](https://github.com/FrancKINANI/personal-agent-architecture) contient actuellement les fichiers suivants :
+Le dépôt privé [FrancKINANI/personal-agent-architecture](https://github.com/FrancKINANI/personal-agent-architecture) contient actuellement les fichiers suivants :
 
 ```text
 personal-agent-architecture/
@@ -26,6 +26,15 @@ personal-agent-architecture/
     │   ├── MODULE_PROTOCOL.md
     │   ├── WORKFLOW_CONTRACT.md
     │   └── CONFORMANCE.md
+    ├── specs/
+    │   ├── README.md
+    │   ├── SYSTEM_SPEC.md
+    │   ├── INTERFACES_AND_PROTOCOL.md
+    │   ├── STATE_AND_PERSISTENCE_SPEC.md
+    │   ├── SECURITY_AND_OPERATIONS_SPEC.md
+    │   ├── ACCEPTANCE_AND_RELEASE_SPEC.md
+    │   └── schemas/
+    │       └── core-contracts.schema.json
     └── adr/
         ├── 0001-core-and-pluggable-modules.md
         ├── 0002-human-approval-gates.md
@@ -37,4 +46,4 @@ personal-agent-architecture/
 
 Les fichiers d'architecture et contrats listés sont présents dans le dépôt. Aucun code applicatif n'est inclus. `src/`, `tests/`, `deploy/` et les configurations/secrets d'exécution sont absents.
 
-Les formats exécutables des contrats, les choix d'isolation et de stockage, ainsi que les seuils de conformité restent à définir avant toute implémentation.
+Les spécifications définissent les formes canoniques des contrats. Le transport, les bibliothèques, l'isolation et le stockage concrets ainsi que les seuils d'évaluation proposés restent à confirmer avant toute implémentation.

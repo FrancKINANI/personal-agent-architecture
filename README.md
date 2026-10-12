@@ -1,6 +1,6 @@
 # Agent personnel modulaire — documentation d'architecture
 
-Ce dépôt public formalise la conception d'un agent personnel construit autour d'un noyau central minimal et de modules indépendants que l'on peut greffer, remplacer ou retirer.
+Ce dépôt privé formalise la conception d'un agent personnel construit autour d'un noyau central minimal et de modules indépendants que l'on peut greffer, remplacer ou retirer.
 
 ## Vision
 
@@ -14,9 +14,11 @@ Le projet s'inspire du principe de noyau de Linux (responsabilités centrales mi
 
 ## État actuel
 
-Le dépôt GitHub contient uniquement des documents de conception; aucun code applicatif ni déploiement n'est défini. Le logiciel visé est un agent personnel privé et n'est pas prévu pour une publication open source. La visibilité du dépôt documentaire est distincte de la distribution du produit. Les contrats sont conceptuels; les choix d'implémentation restent à décider.
+Le dépôt GitHub contient uniquement des documents de conception; aucun code applicatif ni déploiement n'est défini. Le logiciel visé est un agent personnel privé et n'est pas prévu pour une publication open source. La visibilité du dépôt documentaire est distincte de la distribution du produit. Les contrats d'architecture expriment les invariants; les spécifications normatives précisent les comportements et messages. Les choix techniques restent à confirmer avant le code.
 
 ## Parcours de lecture
+
+Pour passer à l'implémentation, les spécifications normatives sont regroupées dans [docs/specs](docs/specs/README.md) : système, interfaces/protocole avec schémas JSON, état/persistance, sécurité/exploitation et critères d'acceptation. Le code ne doit pas commencer avant revue de ces documents et validation des choix techniques listés dans le registre.
 
 1. [Vue d'architecture](docs/architecture/OVERVIEW.md)
 2. [Noyau et modules](docs/architecture/CORE_AND_MODULES.md)

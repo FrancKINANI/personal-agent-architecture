@@ -34,7 +34,7 @@ Une action composée prend le niveau le plus élevé de ses étapes. Une incerti
 - L'approbation d'I3 ou I4 est à usage unique et porte sur l'opération, le compte ou la cible, les paramètres, les données sortantes, les conséquences et une échéance.
 - Une approbation n'autorise pas les étapes suivantes d'un workflow, une autre cible ou une variation matérielle des paramètres.
 - Le silence, un accord ambigu, une ancienne approbation ou une approbation donnée par une identité non autorisée ne comptent pas comme accord.
-- L'approbation d'I4 est demandée au moment de l'exécution, après vérification de l'état et juste avant l'effet. Elle ne peut pas être absorbée par une approbation générale du workflow.
+- L'approbation d'I4 est demandée au moment de l'exécution, après vérification de l'état et juste avant l'effet; une suppression locale est soumise à la même confirmation renforcée. Elle ne peut pas être absorbée par une approbation générale du workflow.
 - Si l'état externe est incertain après une panne, ne pas répéter I3/I4 avant réconciliation.
 - Une approbation ne rend pas conforme un transfert de données interdit par la politique. Le noyau doit refuser les destinations incompatibles même si l'utilisateur confirme l'action.
 

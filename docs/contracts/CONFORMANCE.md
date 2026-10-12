@@ -2,7 +2,7 @@
 
 ## Objet
 
-Cette liste permet de vérifier une conception, une implémentation future ou un module contre les contrats du dépôt. Elle ne certifie pas un système et ne remplace pas les tests, l'analyse de sécurité ou une revue humaine.
+Cette liste permet de vérifier une conception, une implémentation future ou un module contre les contrats du dépôt. Les critères opérationnels et scénarios de release sont précisés dans [Acceptation et livraison](../specs/ACCEPTANCE_AND_RELEASE_SPEC.md). Elle ne certifie pas un système et ne remplace pas les tests, l'analyse de sécurité ou une revue humaine.
 
 ## Niveaux de vérification
 

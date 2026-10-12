@@ -11,6 +11,7 @@
 | Permissions | Le noyau seul accorde des permissions bornées; demande et approbation sont distinctes | Base documentaire, voir `CAPABILITY_AND_PERMISSION_MODEL.md` |
 | Impact | I0–I4; les effets externes ne sont pas autorisés par une approbation générale | Base documentaire, voir `ACTION_IMPACT_AND_APPROVAL.md` |
 | Classes de données | D0–D3 et inconnue; composition restrictive; D3 n'est pas transmis aux modèles ou modules | Base documentaire, voir `DATA_CLASSIFICATION_AND_ROUTING.md` |
+| Schémas machine | JSON UTF-8 validé par JSON Schema Draft 2020-12 | Spécification dans `docs/specs/schemas/core-contracts.schema.json` |
 | Produit privé | Le logiciel est destiné à rester privé et n'est pas prévu pour une publication open source | Décision du propriétaire; la visibilité du dépôt de documentation est distincte |
 
 ## Valeurs par défaut de conception pour le pilote
@@ -29,7 +30,7 @@ Ces choix visent à rendre le futur pilote sûr et de portée limitée. Ils ne s
 
 ## Décisions techniques à prendre avant l'implémentation
 
-Elles devront être documentées lorsqu'on préparera le prototype, en fonction des critères ci-dessous :
+Les exigences fonctionnelles, interfaces, états, règles de sécurité et portes de livraison sont spécifiées dans [`docs/specs/`](../specs/). Les choix suivants ne sont plus des lacunes de spécification : ce sont des préférences ou contraintes de produit qui doivent être confirmées avant de coder le composant concerné. Ils seront documentés dans un profil d'implémentation après sélection :
 
 | Décision | Critère de sélection | À trancher avant |
 |---|---|---|
@@ -37,7 +38,7 @@ Elles devront être documentées lorsqu'on préparera le prototype, en fonction 
 | Interface utilisateur initiale | Canal privé, identité fiable, export des approbations | Prototype |
 | Modèle et fournisseur | Profil compatible avec les classes/finalités, rétention connue, résultats évaluables | Tout envoi de données à un modèle |
 | Stockage transactionnel | Transactions ou mécanisme équivalent pour état + événements, export et suppression | Persistance réelle |
-| Format et transport du protocole | Validation de schémas, versionnement, limites et identité des invocations | Premier module exécutable |
+| Transport et bibliothèque de validation du protocole | Respect des schémas JSON Draft 2020-12, versionnement, limites et identité des invocations | Premier module exécutable |
 | Isolation d'exécution | Empêcher accès ambiant aux fichiers, réseau et secrets | Tout module exécutable non fiable |
 | Identité et sessions | Authentifier le propriétaire et lier une approbation à son identité | Tout usage hors test local |
 | Courtier de secrets | Utiliser un secret sans l'exposer au modèle/module/journal | Première intégration nécessitant un secret |
@@ -46,7 +47,7 @@ Elles devront être documentées lorsqu'on préparera le prototype, en fonction 
 | Sauvegarde, RPO/RTO et rétention | Besoin réel du propriétaire et capacités de l'hébergement | Déploiement avec données utiles |
 | Fournisseurs et régions | Classes autorisées, conditions de rétention et sous-traitants | Premier transfert externe |
 
-Aucune technologie, fournisseur ou région n'est choisi par ce registre. Un choix technique n'est accepté qu'après comparaison avec ces critères et mise à jour des ADR concernés.
+Le dialecte des schémas est fixé à JSON Schema Draft 2020-12; le transport et la bibliothèque de validation restent à sélectionner. Aucune autre technologie, fournisseur ou région n'est choisi par ce registre. Aucun code ne commence tant que les décisions requises pour son périmètre ne sont pas confirmées, comparées à ces critères et documentées dans les ADR ou le profil d'implémentation concernés.
 
 ## Décisions d'exploitation à prendre avant déploiement
 

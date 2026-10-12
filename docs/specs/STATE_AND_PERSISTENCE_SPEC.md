@@ -1,0 +1,54 @@
+# Spécification de l'état et de la persistance
+
+## Entités autoritaires
+
+| Entité | Champs requis | Règles |
+|---|---|---|
+| Principal | `principal_id`, état, dates de création/révocation | Un seul propriétaire au pilote; identifiant stable; aucune identité anonyme ne peut approuver |
+| Session | `session_id`, principal, adaptateur, création, expiration, révocation | Liée au propriétaire; une session révoquée n'autorise plus de commande |
+| Workflow/projet | `workflow_id`, propriétaire, titre, objectif, critères d'achèvement, état, classe maximale, révision, dates | Un propriétaire; révision monotone; exportable et supprimable |
+| Tâche | `task_id`, workflow, titre, description, état, priorité, dépendances, échéance facultative, révision | Les dépendances restent dans le même workflow au pilote |
+| Décision | `decision_id`, workflow, contenu, auteur, horodatage, provenance, révision | Distinction entre décision utilisateur, résultat observé et suggestion d'agent |
+| Événement | `event_id`, workflow, séquence, type, auteur, date, `command_id`, payload minimal | Append-only; pas de secret ni de contenu complet de conversation par défaut |
+| Module/révision | identifiant, version, digest, manifeste, état, évaluations, provenance | Une version approuvée est immuable; mise à jour = nouvelle révision, voir [cycle d’activation](INTERFACES_AND_PROTOCOL.md) |
+| Grant | id, capability, scope, principal/module, invocation, classes, limite, expiration, révocation | Pas de réutilisation entre invocations |
+| Approbation | id, approbateur, proposition fingerprint, cible, classes sortantes, impact, dates, état | À usage unique; consumée atomiquement ou expirée/révoquée |
+| Profil destination | id, fournisseur, finalités/classes autorisées, région, rétention, version, état | Désactivé par défaut jusqu'à revue et approbation du propriétaire |
+
+## État transactionnel
+
+Le stockage maintient un état courant et un historique d'événements immuable. Il n'est pas nécessaire d'adopter l'event sourcing intégral. Pour toute mutation, le nouvel état, l'incrément de révision et l'événement correspondant sont écrits dans une même transaction logique. Si une transaction atomique n'est pas disponible, un protocole de journal de reprise doit garantir le même résultat observable.
+
+Toutes les mutations exigent `expected_revision` et `command_id`. Une révision concurrente renvoie `revision_conflict`; le noyau ne fusionne pas automatiquement des changements contradictoires. Une répétition de commande identique renvoie le résultat antérieur; même identifiant avec payload différent renvoie `idempotency_conflict`.
+
+Le stockage est l'autorité pour l'état; un cache, un canal ou un contexte de modèle ne l'est jamais. Les index et résumés dérivés peuvent être reconstruits depuis l'état et les événements source.
+
+## Transitions
+
+Les transitions de projet et tâche sont celles de [la spécification système](SYSTEM_SPEC.md). Une commande non autorisée ne crée ni événement métier ni effet secondaire. Les événements de refus de sécurité peuvent être consignés séparément avec contenu minimisé.
+
+Les champs textuels peuvent être modifiés avec révision; l'historique indique l'auteur et la source du changement. Les suggestions de l'agent sont enregistrées comme propositions jusqu'à acceptation si elles changent durablement l'état.
+
+## Approbation durable et consommation
+
+Une approbation stocke l'empreinte de l'action exacte (capacité, cible, paramètres, classes sortantes, impact, workflow et version du module), l'identité du propriétaire, l'heure d'expiration et l'état `pending`, `approved`, `rejected`, `expired`, `revoked` ou `consumed`.
+
+Au moment d'un effet externe, le courtier revérifie toutes les conditions et marque l'approbation consommée dans la même opération logique que l'émission idempotente de l'effet. Une approbation modifiée ou consommée ne peut pas être réutilisée. Le pilote ne possède pas d'effets externes; cette règle est exigée avant d'ajouter un connecteur.
+
+## Export, suppression et rétention
+
+- L'export d'un workflow inclut son état actuel, tâches, décisions, événements utiles, versions et classes; il exclut secrets, identifiants de session et contenu d'autres workflows.
+- La suppression initiée par le propriétaire purge le contenu et les index actifs du workflow. Un tombstone minimal peut conserver l'identifiant opaque, la date et le résultat de suppression si nécessaire à l'intégrité; il ne conserve pas le texte du projet.
+- Les sauvegardes expirent selon la période de rétention configurée. La suppression est considérée achevée après purge des copies actives et expiration/purge des sauvegardes applicables; l'état l'indique clairement.
+- Le système doit informer l'utilisateur de la portée d'export et du délai de purge des sauvegardes avant confirmation.
+- La durée de conservation des workflows actifs, terminés, événements et sauvegardes est un paramètre explicite de déploiement; aucune durée illimitée ou suppression immédiate des sauvegardes n'est supposée.
+
+## Reprise et cohérence après panne
+
+Au redémarrage, les commandes dont le résultat n'est pas enregistré sont marquées `state_uncertain`. Les commandes internes peuvent être résolues par `command_id` et le dernier événement transactionnel. Les futurs effets externes requièrent une réconciliation via le courtier; aucune répétition non idempotente ne se fait automatiquement.
+
+La restauration d'une sauvegarde reprend un point cohérent, invalide les sessions et grants actifs, réévalue les approbations selon expiration et identité, puis réconcilie les commandes. L'approbation enregistrée dans une sauvegarde ne vaut pas autorisation actuelle.
+
+## Concurrence
+
+Le pilote est à un propriétaire mais peut avoir plusieurs sessions ouvertes. Les mutations utilisent contrôle optimiste par révision. La première écriture gagne; les autres obtiennent un conflit et doivent recharger/présenter les différences. Une action de suppression ou d'archivage invalide les commandes concurrentes sur l'ancienne révision.
