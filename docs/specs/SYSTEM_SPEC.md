@@ -131,10 +131,11 @@ The current kernel implementation supports `project.create`, `project.get`,
 `project.list`, `project.update`, `task.add`, `task.update`, `task.ready`,
 `task.start`, `task.wait`, `task.complete`, `task.cancel`, `project.activate`,
 `project.pause`, `project.resume`, `project.block`, `project.unblock`,
-`project.cancel` and `project.archive`. `project.complete` remains unsupported
-until retained-source references can be resolved and checked against every
-completion criterion. Other schema-defined commands are contracts only and are
-refused by the current implementation. Task dependencies must be distinct
+`project.complete`, `project.cancel` and `project.archive`. Project completion
+requires exactly one evidence entry for every current criterion; each source
+reference must resolve to an event or task retained in the same workflow.
+Other schema-defined commands are contracts only and are refused by the current
+implementation. Task dependencies must be distinct
 tasks in the same workflow, must not form a cycle, and must be completed before
 a guarded ready/start/complete transition succeeds. `task.add` creates a
 `proposed` task; its `source_refs` must resolve to retained events in that

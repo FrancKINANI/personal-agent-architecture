@@ -160,3 +160,101 @@ fn cancel_without_required_reason_is_rejected_before_persistence() {
     assert!(matches!(err, KernelError::SchemaViolation(_)));
     assert_eq!(h.store.count_events().unwrap(), 1);
 }
+
+#[test]
+fn project_completion_requires_complete_evidence_from_the_same_workflow() {
+    let h = harness();
+    let created = h
+        .service
+        .execute(&create_command("cmd-create", "Alpha"))
+        .expect("create");
+    let workflow_id = created.workflow_id.expect("workflow id");
+    let created_event = created.event_id.expect("create event");
+    h.service
+        .execute(&transition_command(
+            "cmd-activate",
+            "project.activate",
+            &workflow_id,
+            1,
+            json!({}),
+        ))
+        .expect("activate");
+
+    let missing = h
+        .service
+        .execute(&transition_command(
+            "cmd-complete-missing",
+            "project.complete",
+            &workflow_id,
+            2,
+            json!({
+                "completion_note": "Complete",
+                "completion_evidence": []
+            }),
+        ))
+        .expect_err("all criteria need evidence");
+    assert!(matches!(missing, KernelError::DependencyUnavailable(_)));
+
+    let unresolved = h
+        .service
+        .execute(&transition_command(
+            "cmd-complete-unresolved",
+            "project.complete",
+            &workflow_id,
+            2,
+            json!({
+                "completion_note": "Complete",
+                "completion_evidence": [{
+                    "criterion_index": 0,
+                    "source_refs": ["evt-not-retained"]
+                }]
+            }),
+        ))
+        .expect_err("evidence references must resolve inside the workflow");
+    assert!(matches!(unresolved, KernelError::DependencyUnavailable(_)));
+
+    let duplicate = h
+        .service
+        .execute(&transition_command(
+            "cmd-complete-duplicate",
+            "project.complete",
+            &workflow_id,
+            2,
+            json!({
+                "completion_note": "Complete",
+                "completion_evidence": [
+                    {"criterion_index": 0, "source_refs": [created_event]},
+                    {"criterion_index": 0, "source_refs": [created_event]}
+                ]
+            }),
+        ))
+        .expect_err("a criterion must have exactly one evidence entry");
+    assert!(matches!(duplicate, KernelError::DependencyUnavailable(_)));
+    assert_eq!(h.store.count_events().unwrap(), 2);
+
+    let complete = transition_command(
+        "cmd-complete",
+        "project.complete",
+        &workflow_id,
+        2,
+        json!({
+            "completion_note": "Criterion verified.",
+            "completion_evidence": [{
+                "criterion_index": 0,
+                "source_refs": [created_event]
+            }]
+        }),
+    );
+    let result = h.service.execute(&complete).expect("complete project");
+    assert_eq!(result.new_revision, Some(3));
+    let replay = h.service.execute(&complete).expect("replay completion");
+    assert!(replay.replayed);
+    assert_eq!(replay.event_id, result.event_id);
+    assert_eq!(h.store.count_events().unwrap(), 3);
+
+    let read = h
+        .service
+        .execute(&get_command("cmd-get", "owner-0001", &workflow_id))
+        .expect("read completed project");
+    assert_eq!(read.state.expect("state").status, ProjectStatus::Completed);
+}

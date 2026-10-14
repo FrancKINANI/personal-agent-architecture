@@ -17,9 +17,9 @@ listed before its implementation tasks. The delivered order was foundation →
 implementation → tests, so the checkboxes record what exists, not a red-green
 sequence.
 
-**Status**: Create, read, list, revision-guarded updates and supported project
-transitions, `task.add`, task updates and task lifecycle transitions are
-implemented; `project.complete` and the remaining schema operations are not.
+**Status**: Create, read, list, revision-guarded updates and project/task
+transitions (including evidence-guarded `project.complete`) are implemented in
+the SQLite and PostgreSQL adapters. Other schema operations remain unsupported.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -124,7 +124,7 @@ conflict; mutation on a stale revision → revision conflict.
 
 - [x] T030 Implement revision-guarded activate, pause, resume, block, unblock, cancel and archive commands using the canonical project-state matrix.
 - [x] T031 Persist transition state, audit event and idempotency receipt atomically; test invalid transitions, required reasons and replay.
-- [ ] T032 Implement `project.complete` only after retained workflow sources and completion evidence resolution are available.
+- [x] T032 Implement `project.complete` with exact criterion coverage and same-workflow retained-source resolution in both storage adapters.
 
 ## Phase 9: Owner-scoped project listing
 
@@ -172,13 +172,14 @@ Refusal paths verified through the CLI: unknown `input` field and invalid
 JSON, unreadable file and a CLI/command operation mismatch → `invalid_envelope`;
 unknown `workflow_id` → `not_found`. All exit 1 and persist nothing.
 
-Current verification after T037-T039:
+Current verification after T032 and T037-T039:
 
 | Check | Result |
 |---|---|
 | `cargo fmt --all --check` | clean |
-| `cargo test --workspace` | 28 tests passed, 0 failed |
+| `cargo test --workspace` | 29 tests passed, 0 failed; PostgreSQL integration test ignored unless `PAD_TEST_POSTGRES_URL` is provided |
 | `npm run check` (`tools/contract-check`) | 32 valid accepted, 50 invalid rejected, transition examples passed |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
 | `git diff --check` | clean |
 
 ## Dependencies & Execution Order

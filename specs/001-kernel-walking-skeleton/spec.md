@@ -116,7 +116,7 @@ second event.
 
 - The first slice is local, single-owner and single-host; no remote access, modules, models or external effects are in scope.
 - The canonical contract schema and its examples already exist in the repository and are the source of truth.
-- SQLite is the initial store, chosen to satisfy the atomicity requirement without a server.
-- SQLite is a trusted infrastructure adapter selected at application composition time. Capability-plugin discovery, installation, activation and execution are outside this slice.
-- This slice supports `project.activate`, `project.pause`, `project.resume`, `project.block`, `project.unblock`, `project.cancel` and `project.archive`. `project.complete` remains refused until the kernel can resolve completion evidence against retained workflow sources.
-- `project.list` defaults to 50 rows (maximum 100), optionally filters by status and literal substring in title/objective, and returns `workflows` plus an exclusive `next_cursor`. Substring matching follows SQLite's built-in ASCII case-insensitive behavior in this initial adapter.
+- SQLite is the initial local store; PostgreSQL is also available as a replaceable trusted adapter behind the same kernel-owned store contract.
+- Storage adapters are selected at application composition time. Capability-plugin discovery, installation, activation and execution are outside this slice.
+- This slice supports `project.activate`, `project.pause`, `project.resume`, `project.block`, `project.unblock`, `project.complete`, `project.cancel` and `project.archive`. `project.complete` requires evidence for every current criterion and resolves each reference to a retained event or task in the same workflow.
+- `project.list` defaults to 50 rows (maximum 100), optionally filters by status and literal substring in title/objective, and returns `workflows` plus an exclusive `next_cursor`. Both adapters provide ASCII case-insensitive substring matching.

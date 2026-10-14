@@ -585,13 +585,15 @@ impl Store for PostgresStore {
         }
         let row = tx
             .query_opt(
-                "SELECT status, revision FROM workflow WHERE workflow_id=$1 AND owner_id=$2 FOR UPDATE",
+                "SELECT status, revision, completion_criteria FROM workflow \
+                 WHERE workflow_id=$1 AND owner_id=$2 FOR UPDATE",
                 p![req.workflow_id, req.principal_id],
             )
             .map_err(storage)?
             .ok_or(KernelError::NotFound)?;
         let current_status = status_parse(&row.get::<_, String>(0))?;
         let revision: i64 = row.get(1);
+        let criteria_json: String = row.get(2);
         if revision != req.expected_revision {
             return Err(KernelError::RevisionConflict);
         }
@@ -601,6 +603,35 @@ impl Store for PostgresStore {
                 req.operation,
                 status_wire(current_status)
             )));
+        }
+        if (req.target_status == ProjectStatus::Completed) != req.completion.is_some() {
+            return Err(KernelError::DependencyUnavailable(
+                "project completion requires criterion evidence".into(),
+            ));
+        }
+        if let Some(completion) = &req.completion {
+            let criteria: Vec<String> = serde_json::from_str(&criteria_json)
+                .map_err(|error| internal(format!("criteria parse: {error}")))?;
+            completion.validate_criteria(&criteria)?;
+            for evidence in &completion.completion_evidence {
+                for source_ref in &evidence.source_refs {
+                    let exists: bool = tx
+                        .query_one(
+                            "SELECT EXISTS(SELECT 1 FROM workflow_event \
+                             WHERE workflow_id=$1 AND event_id=$2) \
+                             OR EXISTS(SELECT 1 FROM task \
+                             WHERE workflow_id=$1 AND task_id=$2)",
+                            p![req.workflow_id, source_ref],
+                        )
+                        .map_err(storage)?
+                        .get(0);
+                    if !exists {
+                        return Err(KernelError::DependencyUnavailable(format!(
+                            "completion evidence source {source_ref} is not retained in this workflow"
+                        )));
+                    }
+                }
+            }
         }
         let changed = tx
             .execute(
@@ -634,6 +665,7 @@ impl Store for PostgresStore {
                     "from": status_wire(current_status),
                     "to": status_wire(req.target_status),
                     "reason": req.reason,
+                    "completion": req.completion,
                     "revision": new_revision
                 })
                 .to_string(),
@@ -1222,14 +1254,20 @@ mod tests {
             );
             service.execute(&transition).expect(operation);
         }
-        let pause = command(
-            &format!("pg-pause-{nonce}"),
-            "project.pause",
+        let complete = command(
+            &format!("pg-complete-{nonce}"),
+            "project.complete",
             Some(&workflow_id),
             Some(10),
-            json!({}),
+            json!({
+                "completion_note": "All criteria verified.",
+                "completion_evidence": [{
+                    "criterion_index": 0,
+                    "source_refs": [task_id]
+                }]
+            }),
         );
-        service.execute(&pause).expect("pause workflow");
+        service.execute(&complete).expect("complete workflow");
 
         let read = command(
             &format!("pg-get-{nonce}"),
@@ -1246,6 +1284,7 @@ mod tests {
         assert_eq!(state.revision, 11);
         assert_eq!(state.tasks[0].status, TaskStatus::Completed);
         assert_eq!(state.title, "PostgreSQL adapter integration updated");
+        assert_eq!(state.status, pad_domain::ProjectStatus::Completed);
 
         let list = command(
             &format!("pg-list-{nonce}"),

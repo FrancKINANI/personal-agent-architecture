@@ -197,6 +197,56 @@ pub struct ProjectTransitionInput {
     pub reason: Option<String>,
 }
 
+/// Evidence attached to one project completion criterion.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectCompletionEvidence {
+    pub criterion_index: usize,
+    pub source_refs: Vec<String>,
+}
+
+/// Payload for `project.complete`, confirmed explicitly by the owner.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectCompleteInput {
+    pub completion_note: String,
+    pub completion_evidence: Vec<ProjectCompletionEvidence>,
+}
+
+impl ProjectCompleteInput {
+    /// Ensure evidence covers each criterion exactly once.
+    pub fn validate_criteria(&self, criteria: &[String]) -> Result<(), KernelError> {
+        let mut covered = vec![false; criteria.len()];
+        for evidence in &self.completion_evidence {
+            let Some(slot) = covered.get_mut(evidence.criterion_index) else {
+                return Err(KernelError::DependencyUnavailable(format!(
+                    "completion evidence references unknown criterion {}",
+                    evidence.criterion_index
+                )));
+            };
+            if *slot {
+                return Err(KernelError::DependencyUnavailable(format!(
+                    "completion criterion {} has duplicate evidence entries",
+                    evidence.criterion_index
+                )));
+            }
+            if evidence.source_refs.is_empty() {
+                return Err(KernelError::DependencyUnavailable(format!(
+                    "completion criterion {} has no evidence sources",
+                    evidence.criterion_index
+                )));
+            }
+            *slot = true;
+        }
+        if covered.iter().any(|is_covered| !is_covered) {
+            return Err(KernelError::DependencyUnavailable(
+                "completion evidence is missing for one or more criteria".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// Filters and pagination for `project.list`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

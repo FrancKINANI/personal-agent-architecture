@@ -29,7 +29,7 @@ to their source documents and the decision register.
 | Durable kernel | Rust stable, authority and policy in the kernel, provider-independent domain contracts | [ADR 0005](../adr/0005-initial-implementation-profile.md), [core and modules](CORE_AND_MODULES.md) |
 | Module trust boundary | Modules never receive implicit authority; executable modules stay outside the privileged kernel and use versioned protocols | [System spec](../specs/SYSTEM_SPEC.md), [module protocol](../contracts/MODULE_PROTOCOL.md) |
 | Contract validation | JSON Schema Draft 2020-12; transitions, guards, examples and expected rejection reasons are machine-readable | [Schemas](../specs/schemas/), [contract examples](../specs/schemas/examples/README.md) |
-| Persistence semantics | SQLite is the initial store; mutation, idempotency, revision checks, crash recovery, export, deletion, and restoration have written rules | [State and persistence](../specs/STATE_AND_PERSISTENCE_SPEC.md), [transaction protocol](../specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md) |
+| Persistence semantics | SQLite is the initial local store and PostgreSQL is an alternative adapter; mutation, idempotency and revision checks are implemented, while crash recovery, export, deletion, migration and restoration remain open | [State and persistence](../specs/STATE_AND_PERSISTENCE_SPEC.md), [transaction protocol](../specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md) |
 | Learning | Means controlled preparation, evaluation, owner approval, activation and rollback of capabilities; no autonomous kernel or permission changes | [Capability lifecycle](LEARNING_AND_CAPABILITY_LIFECYCLE.md), [pilot scope](PROJECT_SCOPE_AND_PILOT.md) |
 | Model use now | NVIDIA NIM hosted API is only an evaluation candidate for synthetic data; no paid use or real project data | [Model evaluation protocol](../specs/MODEL_EVALUATION_PROTOCOL.md), [deployment profile](DEPLOYMENT_AND_MODEL_DECISIONS.md) |
 | Growth approach | Preserve replaceable boundaries, portable data and migration paths; add remote hosting, sync or multi-user behavior only after a concrete need | [Roadmap](../../ROADMAP.md) |
@@ -57,7 +57,7 @@ These are evidence gates, not documentation-only decisions.
 | Item | Evidence needed |
 |---|---|
 | Laptop storage protection | Verify full-disk encryption and prove the owner can reboot and recover access |
-| Independent backup | Select a separate physical backup target; encrypt it; back up a consistent SQLite snapshot and the deletion ledger |
+| Independent backup | Select a separate physical backup target; encrypt it; back up a consistent snapshot from the selected adapter and the deletion ledger |
 | Restore and deletion | Restore into a clean location, apply the newest deletion ledger before opening service, and meet the documented RPO/RTO targets |
 | Model-assisted capability | Before enabling it, run the exploratory synthetic batch and, if justified within free quota, the frozen 50-case evaluation; record model, prompt, rubric, host, quality, latency, and errors |
 | Security behavior | Demonstrate all blocking security and transition cases at 100%; a design statement is not proof of a running system |

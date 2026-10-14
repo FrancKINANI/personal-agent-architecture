@@ -1,8 +1,8 @@
 # Roadmap — Personal Agent Architecture
 
 **Roadmap horizon:** 1, 5, and 10 years from the first implementation.
-**Current phase:** documentation completion. No application code is authorized
-by this roadmap.
+**Current phase:** deterministic kernel foundation. Implementation remains
+limited to the approved project/task slice and its replaceable storage adapters.
 
 ## Vision
 
@@ -54,7 +54,7 @@ These principles apply at every horizon:
 
 | Horizon | Product outcome | Main work | Exit evidence |
 |---|---|---|---|
-| **Now — deterministic kernel foundation** | A reviewable local command path with authoritative project state | Continue the Rust kernel slice: validated project commands, owner-scoped reads, explicit transitions, atomic SQLite adapter, idempotency and revision checks; keep authentication, UI, agents, modules and external effects out until their contracts are implemented | Kernel behavior conforms to schemas and transition rules; persistence and conflict tests pass; limitations are accurately documented; no claim of pilot readiness or authorization for real project data |
+| **Now — deterministic kernel foundation** | A reviewable local command path with authoritative project state | Continue the Rust kernel slice: validated project commands, owner-scoped reads, explicit transitions, atomic SQLite and PostgreSQL adapters, idempotency and revision checks; keep authentication, UI, agents, modules and external effects out until their contracts are implemented | Kernel behavior conforms to schemas and transition rules; persistence and conflict tests pass; limitations are accurately documented; no claim of pilot readiness or authorization for real project data |
 | **0–1 year — dependable local foundation** | A private single-owner agent system with shared authoritative history and reliable project tracking | Establish authenticated owner identity and agent provenance; kernel-built history projections; SQLite migrations; local interface; export/delete/backup/recovery; schema and transition conformance; evaluate a bounded model/harness only with synthetic data and zero-spend access | Acceptance and security gates pass; agents read/write only through kernel grants; shared history remains coherent and attributed; backup restoration and deletion recovery are demonstrated; no unapproved effects |
 | **1–5 years — controlled capability platform** | A maintainable personal system with replaceable models, plugins and specialized agent workers, and optional stronger owner-controlled hardware | Add a tested harness, agent profiles, capability broker, versioned package registry and rollback; isolate executable workers; add integrations one at a time; evaluate local and approved hosted models on the same corpus; preserve export/import across storage changes | Each agent/plugin/integration has narrow grants, provenance, version compatibility, adversarial and task evaluations, budget/stop behavior, rollback and measured resource limits; no worker writes around the kernel |
 | **5–10 years — broader personal infrastructure, if wanted** | A durable system that can use better hardware, modalities and trusted devices without losing one policy authority | Revisit multi-device synchronization, independent agent identities, delegated work, key rotation, recovery, backup regions, and conflict semantics; adopt mature inter-agent standards through adapters; replace single-host storage only when measurements justify it | Concurrent effects and revocations remain auditable and recoverable; cross-device policy is consistent; standards can evolve without replacing internal authority; operational complexity is justified by demonstrated use |

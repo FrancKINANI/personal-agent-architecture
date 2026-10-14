@@ -1104,12 +1104,18 @@ impl Store for SqliteStore {
             return Err(KernelError::IdempotencyConflict);
         }
 
-        let (status, revision) = tx
+        let (status, revision, criteria) = tx
             .query_row(
-                "SELECT status, revision FROM workflow \
+                "SELECT status, revision, completion_criteria FROM workflow \
                  WHERE workflow_id = ?1 AND owner_id = ?2",
                 params![req.workflow_id, req.principal_id],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, i64>(1)?,
+                        row.get::<_, String>(2)?,
+                    ))
+                },
             )
             .optional()
             .map_err(storage)?
@@ -1124,6 +1130,35 @@ impl Store for SqliteStore {
                 req.operation,
                 status_wire(current_status),
             )));
+        }
+        if (req.target_status == ProjectStatus::Completed) != req.completion.is_some() {
+            return Err(KernelError::DependencyUnavailable(
+                "project completion requires criterion evidence".into(),
+            ));
+        }
+        if let Some(completion) = &req.completion {
+            let criteria: Vec<String> = serde_json::from_str(&criteria)
+                .map_err(|e| internal(format!("criteria parse: {e}")))?;
+            completion.validate_criteria(&criteria)?;
+            for evidence in &completion.completion_evidence {
+                for source_ref in &evidence.source_refs {
+                    let exists: bool = tx
+                        .query_row(
+                            "SELECT EXISTS(SELECT 1 FROM workflow_event \
+                             WHERE workflow_id = ?1 AND event_id = ?2) \
+                             OR EXISTS(SELECT 1 FROM task \
+                             WHERE workflow_id = ?1 AND task_id = ?2)",
+                            params![req.workflow_id, source_ref],
+                            |row| row.get(0),
+                        )
+                        .map_err(storage)?;
+                    if !exists {
+                        return Err(KernelError::DependencyUnavailable(format!(
+                            "completion evidence source {source_ref} is not retained in this workflow"
+                        )));
+                    }
+                }
+            }
         }
 
         let changed = tx
@@ -1157,6 +1192,7 @@ impl Store for SqliteStore {
             "from": status_wire(current_status),
             "to": status_wire(req.target_status),
             "reason": req.reason,
+            "completion": req.completion,
             "revision": new_revision,
         })
         .to_string();

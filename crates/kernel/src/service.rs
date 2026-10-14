@@ -2,9 +2,10 @@
 
 use pad_domain::{
     ActorType, COMMAND_VERSION, DataClass, KernelCommand, KernelError, MutationOutcome,
-    ProjectCreateInput, ProjectListInput, ProjectStatus, ProjectTransitionInput,
-    ProjectUpdateChanges, ProjectUpdateInput, Task, TaskActionInput, TaskAddInput, TaskStatus,
-    TaskTransitionInput, TaskUpdateChanges, TaskUpdateInput, Workflow, new_id, now_rfc3339,
+    ProjectCompleteInput, ProjectCreateInput, ProjectListInput, ProjectStatus,
+    ProjectTransitionInput, ProjectUpdateChanges, ProjectUpdateInput, Task, TaskActionInput,
+    TaskAddInput, TaskStatus, TaskTransitionInput, TaskUpdateChanges, TaskUpdateInput, Workflow,
+    new_id, now_rfc3339,
 };
 
 use crate::validation;
@@ -56,6 +57,7 @@ pub struct TransitionRequest {
     pub target_status: ProjectStatus,
     pub allowed_from: Vec<ProjectStatus>,
     pub reason: Option<String>,
+    pub completion: Option<ProjectCompleteInput>,
     pub actor_type: ActorType,
     pub actor_ref: Option<String>,
     pub now: String,
@@ -160,7 +162,7 @@ impl<S: Store> ApplicationService<S> {
                 self.transition_task(cmd)
             }
             "project.activate" | "project.pause" | "project.resume" | "project.block"
-            | "project.unblock" | "project.cancel" | "project.archive" => {
+            | "project.unblock" | "project.cancel" | "project.archive" | "project.complete" => {
                 self.transition_project(cmd)
             }
             other => Err(KernelError::Forbidden(format!(
@@ -517,8 +519,19 @@ impl<S: Store> ApplicationService<S> {
         let expected_revision = cmd.expected_revision.ok_or_else(|| {
             KernelError::InvalidEnvelope(format!("{} requires expected_revision", cmd.operation))
         })?;
-        let input: ProjectTransitionInput = serde_json::from_value(cmd.input.clone())
-            .map_err(|e| KernelError::SchemaViolation(format!("{} input: {e}", cmd.operation)))?;
+        let (reason, completion) = if cmd.operation == "project.complete" {
+            let input: ProjectCompleteInput =
+                serde_json::from_value(cmd.input.clone()).map_err(|e| {
+                    KernelError::SchemaViolation(format!("{} input: {e}", cmd.operation))
+                })?;
+            (None, Some(input))
+        } else {
+            let input: ProjectTransitionInput =
+                serde_json::from_value(cmd.input.clone()).map_err(|e| {
+                    KernelError::SchemaViolation(format!("{} input: {e}", cmd.operation))
+                })?;
+            (input.reason, None)
+        };
         let (target_status, event_type, allowed_from) = match cmd.operation.as_str() {
             "project.activate" => (
                 ProjectStatus::Active,
@@ -544,6 +557,11 @@ impl<S: Store> ApplicationService<S> {
                 ProjectStatus::Active,
                 "project.unblocked",
                 vec![ProjectStatus::Blocked],
+            ),
+            "project.complete" => (
+                ProjectStatus::Completed,
+                "project.completed",
+                vec![ProjectStatus::Active],
             ),
             "project.cancel" => (
                 ProjectStatus::Cancelled,
@@ -578,7 +596,8 @@ impl<S: Store> ApplicationService<S> {
             event_type: event_type.to_string(),
             target_status,
             allowed_from,
-            reason: input.reason,
+            reason,
+            completion,
             actor_type: cmd.actor_type(),
             actor_ref: cmd.actor_ref(),
             now: now_rfc3339(),

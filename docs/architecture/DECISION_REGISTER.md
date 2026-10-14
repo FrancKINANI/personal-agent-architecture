@@ -74,8 +74,9 @@ First deployment values:
 | Evaluation | Security 100%; quality ≥90% over at least 50 scenarios and ≥4/5 per dimension in human review |
 
 These choices are starting values, not authorization to weaken the
-specifications. No code begins until the decisions required for its scope are
-confirmed and the ADR 0005 gates are satisfied.
+specifications. New implementation scope still requires its relevant decisions
+to be confirmed; the deterministic project/task slice does not imply that ADR
+0005's pilot-readiness gates have passed.
 
 The PostgreSQL adapter preserves the same workflow, task, event, revision and
 idempotency contract. It does not install extensions or create RAG/document
