@@ -18,6 +18,7 @@
 | Private product | The software is meant to stay private and is not planned for open-source release | Owner decision; documentation repository visibility is distinct |
 | Durable foundations | Rust stable, versioned contracts, out-of-process executable modules, stable internal identity, portable data | Architecture target, ADR 0005 |
 | First deployment profile | Current Linux laptop, localhost-bound interface, local SQLite, no remote access or added server | ADR 0005; any scaling is deferred |
+| Storage adapter boundary | The kernel owns the `Store` contract; SQLite and PostgreSQL are replaceable trusted adapters selected by the application | Implemented in `pad-store`; changing backend selects a separate database and does not migrate or synchronize data |
 | Recommended operational profile | Verify disk encryption, encrypted backup on a separate target, RPO/RTO targets ≤ 24 h | Recommendation in [`DEPLOYMENT_AND_MODEL_DECISIONS.md`](DEPLOYMENT_AND_MODEL_DECISIONS.md); support and evidence remain to be established |
 | Long-term target | Hardware and functional evolution over 1, 5 and 10 years, without making the laptop a limit or adding complexity without need | [Roadmap](../../ROADMAP.md); synchronization, multi-device and multi-user are deferred |
 | First implementation profile | Local single-owner profile, workflow path, migrations, diagnostics and pilot gates proposed for review | [First implementation profile](FIRST_IMPLEMENTATION_PROFILE.md); owner acceptance required |
@@ -65,7 +66,7 @@ First deployment values:
 | Backend | Rust stable; no Python runtime in the service |
 | Interface | Private single-user web, backend-rendered HTML and minimal JavaScript |
 | Models | Replaceable adapter; NVIDIA NIM hosted API is a test candidate on synthetic data only; no cloud model authorized for project data |
-| Storage | SQLite on the local disk of the same host as the backend |
+| Storage | SQLite remains the initial local profile; PostgreSQL is now an available alternative adapter, selected explicitly |
 | Modules | Declarative modules first; all executable code passes through a separate worker and compliant sandbox |
 | Identity/network | Stable internal principal; localhost-bound interface; OIDC before any non-local use |
 | Hosting | Current Linux laptop; no remote infrastructure required for the pilot |
@@ -75,6 +76,14 @@ First deployment values:
 These choices are starting values, not authorization to weaken the
 specifications. No code begins until the decisions required for its scope are
 confirmed and the ADR 0005 gates are satisfied.
+
+The PostgreSQL adapter preserves the same workflow, task, event, revision and
+idempotency contract. It does not install extensions or create RAG/document
+tables automatically. PostgreSQL extensions (including `pgvector`) remain
+deployment choices for a defined data domain; agents and capability plugins
+still access data only through kernel-authorized interfaces. Selecting another
+adapter points the application at that adapter's independent database; no
+cross-engine data migration or live synchronization is provided yet.
 
 ## Technical decisions still open
 

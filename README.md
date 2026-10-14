@@ -33,13 +33,16 @@ and specifications define the code, and there is no deployment. A deterministic
 kernel foundation now exists under `crates/`: a Rust workspace that implements
 project creation, reading, owner-scoped listing, field updates, proposed task
 creation and supported project lifecycle transitions, from the validated
-command to the SQLite transaction.
+command to a storage transaction.
 It covers only what
 [`specs/001-kernel-walking-skeleton/spec.md`](specs/001-kernel-walking-skeleton/spec.md)
-fixes; the rest of the vision is still specification. SQLite is a trusted
-persistence adapter behind a kernel-defined contract, statically composed by
-the application; it is not a capability plugin, and the skeleton does not yet
-implement dynamic plugin loading or execution.
+fixes; the rest of the vision is still specification. SQLite and PostgreSQL
+are alternative trusted persistence adapters behind the same kernel-defined
+`Store` contract, statically composed by the application; neither is a
+capability plugin, and the skeleton does not yet implement dynamic plugin
+loading or execution.
+PostgreSQL extensions are administrator-managed and do not provide plugin
+loading or access to the database for agents.
 
 The product is a kernel-based system, not a single agent: project
 tracking is the first domain, and several agents can contribute to one common

@@ -2,7 +2,11 @@
 
 - **Status:** Design note that instantiates
   [`STATE_AND_PERSISTENCE_SPEC.md`](STATE_AND_PERSISTENCE_SPEC.md) for the
-  single-host SQLite profile chosen in ADR 0005. It adds **no** new invariant:
+  single-host SQLite profile chosen in ADR 0005. A PostgreSQL adapter is also
+  available and preserves the logical mutation invariants below, using native
+  transactions, a workflow-row lock and a transaction-scoped advisory lock on
+  `command_id` instead of SQLite pragmas and `BEGIN IMMEDIATE`. It adds **no**
+  new invariant:
   any other mechanism that preserves the same observable properties is
   admissible. It exists because the current specifications state the properties
   ("state and event are written in one logical transaction") without fixing a
@@ -31,7 +35,7 @@ what makes idempotent replay and post-crash resolution a primary-key lookup.
 ## 2. The single write path
 
 Every mutation — and only mutations — enters one mutation handler. Local state,
-workflow events and command results are written in one SQLite transaction;
+workflow events and command results are written in one database transaction;
 deletion also uses the separately durable intent step described below. Reads
 (`project.get`, `project.list`, `project.export`) use a separate read path.
 `project.export` holds a consistent read snapshot for the full export so records

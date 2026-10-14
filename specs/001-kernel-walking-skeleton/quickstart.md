@@ -146,3 +146,22 @@ must be completed before a task can become ready/start or complete.
 dependencies; dependency changes are allowed only while the task is
 `proposed` and reject unknown tasks or cycles. Every successful change
 increments both task and workflow revisions.
+
+## 10. Select PostgreSQL instead of SQLite
+
+The application accepts either storage adapter; each backend owns an
+independent database. Selecting another backend does not copy, migrate or
+synchronize existing records. PostgreSQL creates the same core tables on first
+connection. Extensions are not installed automatically.
+
+```bash
+export DATABASE_URL='postgresql://pad_user:password@localhost/pad'
+cargo run -p pad-app -- project.create --backend postgres --command /tmp/cmd.json
+```
+
+The contract-level adapter test requires a disposable PostgreSQL database:
+
+```bash
+PAD_TEST_POSTGRES_URL="$DATABASE_URL" \
+  cargo test -p pad-store postgres::tests::adapter_runs_the_workflow_and_task_lifecycle -- --ignored
+```

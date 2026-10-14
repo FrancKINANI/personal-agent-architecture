@@ -281,8 +281,8 @@ them.
 For `project.list`, results are ordered by `workflow_id` ascending. `cursor` is
 exclusive and contains the last workflow ID from the preceding page; the
 default page size is 50 and the maximum is 100. `text_query` is a literal
-substring search over title and objective, using SQLite's ASCII
-case-insensitive behavior in the initial adapter. The result carries
+substring search over title and objective, using ASCII case-insensitive
+matching in both available storage adapters. The result carries
 `workflows` and `next_cursor`; a missing cursor means there are no more results.
 Each page is a separate read and is not a snapshot across concurrent changes.
 
