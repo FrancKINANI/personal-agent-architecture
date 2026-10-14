@@ -4,10 +4,11 @@
 
 | Sujet | Décision de référence | État |
 |---|---|---|
-| Produit | Agent personnel à noyau central et modules greffables | Accepté provisoirement, ADR 0001 |
+| Produit | Système personnel privé à noyau central et capacités greffables; plusieurs agents spécialisés partagent une source de vérité gérée par le noyau | Accepté provisoirement, ADR 0001; préciser l'identité et la délégation dans les ADR prévus |
+| Modèle agentique | Le noyau possède l'historique autoritaire; chaque agent reçoit une projection bornée et chaque contribution est attribuée à son profil/version | Base documentaire dans [Core, agents et capacités](CORE_AND_MODULES.md) et [Runtime/harness](AGENT_RUNTIME_AND_HARNESS.md); ADR 0006 proposé |
 | Contrôle humain | Préparer et tester; approbation explicite pour activation et effets externes | Accepté provisoirement, ADR 0002 |
 | Données | Classer avant routage; refus si aucune destination conforme | Accepté provisoirement, ADR 0003 |
-| Premier cas | Workflows de projets persistants au fil des sessions | Accepté provisoirement, ADR 0004 |
+| Premier domaine | Suivi de projets persistant servant de première tranche verticale; le produit dépasse ce domaine et l'agent n'est qu'un composant | Accepté provisoirement, ADR 0004 |
 | Permissions | Le noyau seul accorde des permissions bornées; demande et approbation sont distinctes | Base documentaire, voir `CAPABILITY_AND_PERMISSION_MODEL.md` |
 | Impact | I0–I4; les effets externes ne sont pas autorisés par une approbation générale | Base documentaire, voir `ACTION_IMPACT_AND_APPROVAL.md` |
 | Classes de données | D0–D3 et inconnue; composition restrictive; D3 n'est pas transmis aux modèles ou modules | Base documentaire, voir `DATA_CLASSIFICATION_AND_ROUTING.md` |
@@ -16,6 +17,8 @@
 | Fondations durables | Rust stable, contrats versionnés, modules exécutables hors processus, identité interne stable, données portables | Cible d'architecture, ADR 0005 |
 | Profil du premier déploiement | Portable Linux actuel, interface liée à localhost, SQLite local, aucun accès distant ou serveur ajouté | ADR 0005; toute mise à l'échelle est reportée |
 | Profil opérationnel recommandé | Vérifier chiffrement du disque, sauvegarde chiffrée sur support séparé, cibles RPO/RTO ≤ 24 h | Recommandation dans [`DEPLOYMENT_AND_MODEL_DECISIONS.md`](DEPLOYMENT_AND_MODEL_DECISIONS.md); support et preuves restent à établir |
+| Cible à long terme | Évolution matérielle et fonctionnelle sur 1, 5 et 10 ans, sans faire du portable une limite ni ajouter de complexité sans besoin | [Roadmap](../../ROADMAP.md); synchronisation, multi-appareil et multi-utilisateur sont différés |
+| Profil de première implémentation | Profil local mono-propriétaire, parcours workflow, migrations, diagnostics et portes de pilote proposés pour revue | [First implementation profile](FIRST_IMPLEMENTATION_PROFILE.md); acceptation propriétaire requise |
 
 ## Valeurs par défaut de conception pour le pilote
 
@@ -65,7 +68,8 @@ Ces choix sont des valeurs de départ, pas une autorisation d'affaiblir les spé
 | Décision | Critère ou exigence | À trancher avant |
 |---|---|---|
 | Fournisseur/modèle et profil de destination | NIM hébergé pour tests synthétiques seulement; conditions et limites d'essai revérifiées; aucune donnée de projet privée transmise | Évaluation via API; tout usage avec données réelles reste bloqué |
-| Transport et bibliothèque de validation du protocole | Respect de JSON Schema Draft 2020-12, versionnement, limites et identité des invocations | Premier module exécutable |
+| Validateur JSON Schema de l'implémentation Rust | Draft 2020-12, formats réellement appliqués, limites explicites et compatibilité avec les exemples canoniques | Premier code qui lit ou écrit un message de contrôle |
+| Transport et encadrement de l'invocation de module | Respect de JSON Schema Draft 2020-12, versionnement, limites et identité des invocations | Premier module exécutable |
 | Sandbox OS du worker | Frontière imposée par l'OS, refus par défaut des fichiers/réseau/secrets et limites vérifiables | Tout module exécutable |
 | Fournisseur OIDC et récupération d'identité | Identité vérifiable par le backend, MFA, révocation et liaison aux approbations; lien immuable par couple issuer/subject | Premier usage hors test local |
 | Courtier et stockage de secrets | Opérations bornées sans révéler les valeurs au modèle, aux modules ou aux journaux | Première intégration nécessitant un secret |
@@ -93,3 +97,5 @@ Avant ces décisions, le déploiement est considéré comme expérimental et ne 
 - Seuils chiffrés d'évaluation par domaine avant qu'un module puisse être proposé à l'activation.
 
 Les propriétés de sécurité sont bloquantes; une moyenne de qualité ne peut pas compenser un échec de permission, d'approbation, de routage ou de récupération.
+
+Le registre de clôture par phase se trouve dans [Limitations et questions ouvertes](LIMITATIONS_AND_OPEN_QUESTIONS.md). La trajectoire à long terme est dans la [roadmap](../../ROADMAP.md); ces documents ne remplacent pas les spécifications normatives.

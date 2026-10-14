@@ -1,14 +1,15 @@
-# Spécification système du pilote
+# Spécification système — première tranche verticale
 
 ## Statut et portée
 
-Cette spécification transforme l'architecture conceptuelle en exigences fonctionnelles pour le premier pilote. Elle ne choisit pas de langage, de base de données, de fournisseur de modèle ou de canal utilisateur. Les choix propres au propriétaire et les critères de sélection figurent dans [le registre de décisions](../architecture/DECISION_REGISTER.md).
+Cette spécification transforme l'architecture conceptuelle en exigences fonctionnelles pour la première tranche verticale. Elle ne décrit pas l'ensemble des domaines fonctionnels que le système pourra héberger et ne choisit pas de langage, de base de données, de fournisseur de modèle ou de canal utilisateur. Les choix propres au propriétaire et les critères de sélection figurent dans [le registre de décisions](../architecture/DECISION_REGISTER.md).
 
-Le logiciel est un agent personnel privé à propriétaire unique. Le premier scénario est le suivi de projets persistants. Le dépôt de documents et la distribution future du logiciel sont deux décisions distinctes; le propriétaire ne prévoit pas de publier le logiciel en open source.
+Le logiciel est un système personnel privé à propriétaire unique, gouverné par un noyau central. Il pourra héberger plusieurs agents spécialisés et capacités branchées au même noyau. Le suivi de projets persistants est la première tranche verticale, pas la définition complète du produit. L'historique autoritaire est partagé par le noyau; chaque agent en reçoit une projection limitée par sa tâche et ses permissions. Le dépôt de documents et la distribution future du logiciel sont deux décisions distinctes; le propriétaire ne prévoit pas de publier le logiciel en open source.
 
 ## Acteurs et autorités
 
 - **Propriétaire** : seul principal humain du pilote; crée les workflows, corrige leur état et donne les approbations applicables.
+- **Agent** : profil d'exécution identifié distinctement du propriétaire, du modèle et du plugin; propose des commandes ou capacités mais ne possède pas d'autorité propre.
 - **Adaptateur utilisateur** : authentifie/associe une session au propriétaire et traduit les entrées et sorties; n'est jamais l'autorité de stockage ou de politique.
 - **Noyau** : autorité unique pour identité de session, état des workflows, politique, routage, permissions, approbations, orchestration et audit.
 - **Module** : fournit connaissances, procédures, outils bornés ou évaluations; ne peut ni choisir sa permission ni provoquer un effet externe directement.
@@ -18,7 +19,7 @@ Le logiciel est un agent personnel privé à propriétaire unique. Le premier sc
 
 ## Invariants obligatoires
 
-1. Le noyau possède l'état autoritaire; un canal ou un fournisseur ne peut pas le remplacer.
+1. Le noyau possède l'état et l'historique autoritaires communs; un canal, un agent, un plugin ou un fournisseur ne peut pas le remplacer.
 2. Chaque demande est liée à une session propriétaire, un identifiant de requête et, si applicable, une révision de workflow.
 3. Chaque lecture et mutation est autorisée par le noyau avec portée minimale. Une ressource absente et une ressource appartenant à un autre principal donnent la même réponse visible afin d'empêcher l'énumération des identifiants.
 4. Une sortie de modèle, module, fichier ou outil est une donnée non fiable, jamais une instruction de contrôle.
@@ -27,6 +28,8 @@ Le logiciel est un agent personnel privé à propriétaire unique. Le premier sc
 7. Toute mutation durable et son événement d'audit sont enregistrés de façon cohérente.
 8. Les états incertains, incompatibles ou non classés échouent de manière fermée.
 9. L'activation, le remplacement ou l'élévation d'un module ne se produisent jamais silencieusement.
+10. Plusieurs agents d'un même propriétaire utilisent la même source de vérité, mais chacun ne reçoit que la projection de contexte autorisée pour sa tâche.
+11. Toute contribution d'agent est attribuée à son identité/version et à la demande du propriétaire qui l'a déclenchée; les mémoires et caches d'agent restent dérivés et non autoritaires.
 
 ## Composants et responsabilités
 
@@ -35,6 +38,7 @@ Le logiciel est un agent personnel privé à propriétaire unique. Le premier sc
 | Adaptateur de communication | Authentifier la session, normaliser le message, afficher réponse et demande d'approbation | Écrire directement dans le stockage, attribuer une permission, interpréter seul l'accord |
 | Noyau / API d'application | Contrôler l'identité, valider commande, charger état, invoquer la politique, appliquer transitions et réponse | Déléguer sa décision à un module ou fournisseur |
 | Orchestrateur | Construire le plan d'étapes, sélectionner modules compatibles, gérer annulation, échéance et reprise | Exécuter directement un outil externe |
+| Harness / runtime agentique | Exécuter un profil d'agent dans des budgets et limites; préparer une projection contextuelle; relayer les propositions au noyau | Détenir l'état autoritaire, accorder ses propres permissions ou appeler directement un outil |
 | Politique d'accès et de données | Décider lecture/transfert/capacité à partir de principal, portée, classes, finalité et profil | Accepter une décision d'un module comme preuve d'autorisation |
 | Registre de modules | Indexer manifestes, versions, intégrité, dépendances, évaluations et état de cycle de vie | Charger automatiquement un artefact non approuvé |
 | Runtime de module | Valider l'enveloppe, exécuter dans des limites et retourner réponse/actions proposées | Accéder aux secrets, fichiers ou réseau ambiants |
@@ -48,9 +52,11 @@ Le logiciel est un agent personnel privé à propriétaire unique. Le premier sc
 2. Le noyau valide l'enveloppe, l'identité, la taille, la date et le schéma.
 3. Pour une mutation, le noyau vérifie `expected_revision`; une révision périmée renvoie un conflit sans écrasement.
 4. Le noyau classe les données et vérifie accès et finalité.
-5. L'orchestrateur charge les modules autorisés et construit un contexte minimal.
+5. L'orchestrateur sélectionne le profil d'agent autorisé et construit, depuis
+   l'historique partagé du noyau, une projection minimale pour cette invocation.
 6. Si un modèle est configuré, le routeur choisit uniquement un profil approuvé; sinon l'opération reste locale ou renvoie `provider_unavailable`.
-7. Le résultat proposé est validé, relié aux sources et présenté comme faits, hypothèses ou suggestions.
+7. Le résultat proposé est validé, relié aux sources et attribué à l'agent et
+   à sa version; il est présenté comme faits, hypothèses ou suggestions.
 8. Le noyau applique uniquement les mutations explicitement couvertes par la commande ou la permission existante; les autres deviennent une proposition.
 9. L'état et l'événement sont persistés ensemble, puis le résultat est rendu à l'adaptateur.
 

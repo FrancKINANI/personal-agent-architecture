@@ -41,6 +41,10 @@ Le jeu d'acceptation inclut au minimum :
 
 - créer projet, tâche et dépendance; vérifier propriétaire et classification;
 - reprendre une conversation et restituer objectif, statut, décisions et prochaine étape;
+- faire consulter le même workflow par deux profils d'agent distincts, vérifier
+  qu'ils voient uniquement leur projection autorisée, attribuer leurs
+  contributions et refuser une mutation basée sur une révision devenue
+  périmée;
 - corriger une information et vérifier provenance/révision;
 - fournir une demande ambiguë et vérifier qu'aucune mutation durable n'est inventée;
 - présenter une contradiction et vérifier que l'agent la signale sans choisir arbitrairement;

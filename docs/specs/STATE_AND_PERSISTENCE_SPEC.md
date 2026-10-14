@@ -5,15 +5,23 @@
 | Entité | Champs requis | Règles |
 |---|---|---|
 | Principal | `principal_id`, état, dates de création/révocation | Un seul propriétaire au pilote; identifiant stable; aucune identité anonyme ne peut approuver |
+| Agent/profil d'agent | `agent_id`, version, état, provenance, capacités déclarées, évaluations | Identité distincte du propriétaire, du modèle et du paquet; ne détient pas d'autorité ou d'historique autoritaire séparé |
 | Session | `session_id`, principal, adaptateur, création, expiration, révocation | Liée au propriétaire; une session révoquée n'autorise plus de commande |
 | Workflow/projet | `workflow_id`, propriétaire, titre, objectif, critères d'achèvement, état, classe maximale, révision, dates | Un propriétaire; révision monotone; exportable et supprimable |
 | Tâche | `task_id`, workflow, titre, description, état, priorité, dépendances, échéance facultative, révision | Les dépendances restent dans le même workflow au pilote |
 | Décision | `decision_id`, workflow, contenu, auteur, horodatage, provenance, révision | Distinction entre décision utilisateur, résultat observé et suggestion d'agent |
-| Événement | `event_id`, workflow, séquence, type, auteur, date, `command_id`, payload minimal | Append-only; pas de secret ni de contenu complet de conversation par défaut |
+| Événement | `event_id`, workflow, séquence, type, auteur, date, `command_id`, payload minimal | Append-only; agent identifié/versionné si acteur; pas de secret ni de contenu complet de conversation par défaut |
 | Module/révision | identifiant, version, digest, manifeste, état, évaluations, provenance | Une version approuvée est immuable; mise à jour = nouvelle révision, voir [cycle d’activation](INTERFACES_AND_PROTOCOL.md) |
 | Grant | id, capability, scope, principal/module, invocation, classes, limite, expiration, révocation | Pas de réutilisation entre invocations |
 | Approbation | id, approbateur, proposition fingerprint, cible, classes sortantes, impact, dates, état | À usage unique; consumée atomiquement ou expirée/révoquée |
 | Profil destination | id, fournisseur, finalités/classes autorisées, région, rétention, version, état | Désactivé par défaut jusqu'à revue et approbation du propriétaire |
+
+Plusieurs profils d'agent autorisés peuvent consulter le même historique
+autoritaire au nom du propriétaire. Le noyau assemble une projection par
+invocation selon la tâche, la portée et la classe maximale; il n'envoie pas
+automatiquement tout l'historique à chaque agent. Toute mémoire ou index
+propre à un agent est dérivé, marqué par version et source, et reconstructible
+ou invalidable sans perdre l'état autoritaire.
 
 ## État transactionnel
 
@@ -27,7 +35,13 @@ Le stockage est l'autorité pour l'état; un cache, un canal ou un contexte de m
 
 Les transitions de projet et tâche sont celles de [la spécification système](SYSTEM_SPEC.md). Une commande non autorisée ne crée ni événement métier ni effet secondaire. Les événements de refus de sécurité peuvent être consignés séparément avec contenu minimisé.
 
-Les champs textuels peuvent être modifiés avec révision; l'historique indique l'auteur et la source du changement. Les suggestions de l'agent sont enregistrées comme propositions jusqu'à acceptation si elles changent durablement l'état.
+Les champs textuels peuvent être modifiés avec révision; l'historique indique
+l'auteur, l'identité/version de l'agent si applicable, la demande initiatrice
+et la source du changement. Les suggestions de l'agent sont enregistrées
+comme propositions jusqu'à acceptation si elles changent durablement l'état.
+Deux agents travaillant sur une même révision rencontrent le contrôle
+`expected_revision`; le noyau retourne un conflit et ne fusionne pas
+silencieusement leurs propositions.
 
 ## Approbation durable et consommation
 

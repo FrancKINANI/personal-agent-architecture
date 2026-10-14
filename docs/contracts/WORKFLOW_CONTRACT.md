@@ -1,6 +1,6 @@
 # Contrat de workflow persistant
 
-Le premier cas d'usage est le suivi de projets persistants. Un workflow durable contient objectif, état, décisions, tâches, références et journal d'événements. Il survit aux sessions et peut être repris par différents canaux.
+Le premier domaine d'usage est le suivi de projets persistants dans un système à plusieurs agents. Un workflow durable contient objectif, état, décisions, tâches, références et journal d'événements. Il survit aux sessions et peut être repris par différents canaux et agents autorisés. Le noyau maintient une seule histoire autoritaire et produit des projections de contexte limitées; les mémoires privées d'agent ne remplacent pas cet historique.
 
 ## États conceptuels
 
@@ -15,7 +15,7 @@ Tout état peut aussi finir `annulé`, `bloqué` ou `en erreur`. Les transitions
 - La reprise relit l'état autoritaire et revalide permissions et approbations; elle ne rejoue pas aveuglément une action.
 - Les opérations répétables utilisent une clé d'idempotence si disponible; sinon, le noyau vérifie avant reprise.
 - L'utilisateur peut inspecter, corriger, mettre en pause, annuler et reprendre.
-- Les événements gardent acteur, heure, révision, décisions et résultats utiles à l'audit.
+- Les événements gardent acteur, identité/version de l'agent si applicable, heure, révision, demande initiatrice, décisions et résultats utiles à l'audit.
 
 L'approbation est liée à une action proposée, ses paramètres, cible, données sortantes, conséquences et expiration. Tout changement matériel invalide l'accord. Une réponse ambiguë, expirée ou issue d'une identité non autorisée n'est pas un accord.
 

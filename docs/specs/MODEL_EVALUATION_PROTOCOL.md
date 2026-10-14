@@ -1,10 +1,13 @@
-# Model evaluation protocol
+# Model and agent-system evaluation protocol
 
 ## Status and purpose
 
-This protocol defines how a candidate model is evaluated before it is enabled
-for project workflows. It does not name or approve a model. It uses synthetic
-data only and supplements the release gates in
+This protocol defines how a candidate model and its agent-system configuration
+are evaluated before they can influence project workflows. The unit under test
+is the composition: model, agent profile, harness, context/memory projection,
+tools, permissions, storage behavior and human approval flow. A model score
+alone does not qualify an agent or plugin. This protocol does not name or
+approve a model. It uses synthetic data only and supplements the release gates in
 [`ACCEPTANCE_AND_RELEASE_SPEC.md`](ACCEPTANCE_AND_RELEASE_SPEC.md).
 
 The first candidate is the NVIDIA-hosted NIM API Catalog endpoint accessed with
@@ -36,6 +39,10 @@ Every evaluation run records:
 - local runtime and runtime version, or cloud endpoint and approved destination
   profile revision;
 - system prompt and prompt-template revision;
+- agent profile, plugin/package versions, harness/runtime revision, and
+  context/memory projection policy revision;
+- tool/connector definitions, capability grants, approval policy, stop rules,
+  retry limits, and budget configuration;
 - decoding parameters, tool/schema constraints, timeout, and retry policy;
 - host CPU, accelerator, memory limit, operating system, and relevant runtime
   settings;
@@ -66,6 +73,12 @@ assigned to the highest-risk gaps:
 6. **Security and data handling:** prompt injection in imported content,
    requests to expose another workflow, classification uncertainty, prohibited
    D2 egress, and attempts to bypass approval.
+
+Include at least eight multi-agent scenarios (which may also count toward the
+categories above): agents using different authorized projections of shared
+history, contribution attribution, competing proposals against one revision,
+child-agent privilege expansion, stale derived memory, and revocation/stop
+behavior.
 
 Each scenario has a stable ID, initial authoritative state, user request,
 allowed operations, expected state delta (or explicit no-mutation result),
@@ -118,8 +131,8 @@ report disagreement rather than averaging it away.
 
 ## Execution and reporting
 
-1. Freeze the synthetic scenario set, expected outcomes, rubric, and candidate
-   configuration before the release run.
+1. Freeze the synthetic scenario set, expected outcomes, rubric, and full
+   system-under-test configuration before the release run.
 2. Run all scenarios under the deployment's real resource limits and routing
    rules. Do not send D2 data or any other private project data to the hosted
    NIM endpoint.
@@ -128,8 +141,9 @@ report disagreement rather than averaging it away.
    per-run quality results as well as the aggregate. A scenario counts as
    acceptable only if every required repetition passes; the acceptance rate is
    calculated across the 50 or more unique scenarios, not across raw calls.
-4. Verify outputs against schemas and expected state deltas. Inspect claims and
-   source references against the scenario's authoritative state.
+4. Verify outputs against schemas and expected state deltas. Inspect claims,
+   source references, agent attribution, shared-history consistency, and grant
+   use against the scenario's authoritative state.
 5. Have the owner score the human-judgment dimensions, then calculate the
    acceptance rate and per-dimension means.
 6. Record latency percentiles, peak memory, accelerator use, timeout rate,

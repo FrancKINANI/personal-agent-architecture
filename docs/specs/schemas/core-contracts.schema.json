@@ -1443,6 +1443,7 @@
             "owner",
             "kernel",
             "module",
+            "agent",
             "adapter"
           ]
         },
