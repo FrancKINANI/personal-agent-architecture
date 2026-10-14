@@ -32,7 +32,7 @@ The same check runs in CI on every push and pull request
 - All nine root documents: `UserRequest`, `CommandDecision`, `ModuleInvocation`,
   `ModuleResponse`, `ModuleManifest`, `ApprovalRequest`, `WorkflowState`,
   `WorkflowEvent`, `KernelCommand`.
-- All **eighteen** kernel operations, each with a typed `input` selected through
+- All **nineteen** kernel operations, each with a typed `input` selected through
   the conditional branches of `KernelCommand`. The target (`workflow_id`) and the
   concurrency precondition (`expected_revision`) live only on the envelope; the
   operation `input` carries payload only.

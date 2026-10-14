@@ -78,8 +78,46 @@ cargo run -p pad-app -- project.get --db "$db" --command /tmp/get.json
 Expected: the rendered `state` matches the created project, including `draft`
 status and revision 1.
 
-## 5. Revision and idempotency conflicts (User Story 3)
+## 5. Update a project (User Story 3)
 
-Change only the trailing byte of `input.title` in a copy of `/tmp/cmd.json` while
-keeping `command_id: cmd-demo-1`. Expected: `idempotency_conflict`, no state
-change. (Revision conflicts require the mutation operations, added later.)
+Create `/tmp/update.json` using the `workflow_id` from step 2:
+
+```json
+{
+  "command_version": "1.0",
+  "command_id": "cmd-demo-3",
+  "request_id": "req-demo-3",
+  "principal_id": "owner-0001",
+  "operation": "project.update",
+  "workflow_id": "<workflow_id from step 2>",
+  "expected_revision": 1,
+  "input": { "changes": { "title": "Accounting migration v2" } },
+  "source_refs": [],
+  "trace_id": "trace-demo-3"
+}
+```
+
+```bash
+cargo run -p pad-app -- project.update --db "$db" --command /tmp/update.json
+```
+
+Expected: `new_revision: 2`; a subsequent `project.get` shows the new title.
+Replaying the identical command returns the same event and revision without
+adding another event.
+
+## 6. Revision and idempotency conflicts (User Story 3)
+
+Change the title in `/tmp/update.json` but keep `command_id: cmd-demo-3`.
+Expected: `idempotency_conflict`, with no state change. To test a stale revision,
+use a new command ID and set `expected_revision` back to `1`; expected:
+`revision_conflict`, with no state or event change.
+
+## 7. Activate, cancel and archive a project
+
+For a draft project, `project.activate` moves it to `active` at revision 2.
+Then `project.pause` moves it to `waiting`, and `project.resume` returns it to
+`active`; both use the latest expected revision and an empty input. To cancel,
+use `project.cancel` with a reason. `project.archive` can then archive the
+cancelled project. Each transition adds exactly one audit event. An invalid
+transition (for example, pausing a draft project) is refused without changing
+state.

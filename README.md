@@ -31,10 +31,14 @@ architecture.
 The repository is documentation-first: the decisions, contracts and
 specifications come before the code, and there is no deployment. The first
 executable slice now exists under `crates/`: a Rust workspace that implements
-project creation as a kernel walking skeleton, from the validated command to the
-SQLite transaction. It covers only what
+project creation, reading, field updates and supported lifecycle transitions as
+a kernel walking skeleton, from the validated command to the SQLite transaction.
+It covers only what
 [`specs/001-kernel-walking-skeleton/spec.md`](specs/001-kernel-walking-skeleton/spec.md)
-fixes; the rest of the vision is still specification.
+fixes; the rest of the vision is still specification. SQLite is a trusted
+persistence adapter behind a kernel-defined contract, statically composed by
+the application; it is not a capability plugin, and the skeleton does not yet
+implement dynamic plugin loading or execution.
 
 The product is a kernel-based system, not a single agent: project
 tracking is the first domain, and several agents can contribute to one common

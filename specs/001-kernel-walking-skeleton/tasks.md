@@ -17,8 +17,7 @@ listed before its implementation tasks. The delivered order was foundation →
 implementation → tests, so the checkboxes record what exists, not a red-green
 sequence.
 
-**Status**: All tasks delivered except the revision-conflict half of US3, which
-cannot be exercised until a mutation operation exists (see T021/T022).
+**Status**: Create, read and revision-guarded `project.update` are implemented.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -98,14 +97,26 @@ conflict; mutation on a stale revision → revision conflict.
 
 ### Tests for User Story 3
 
-- [x] T021 [P] [US3] Conflict tests in `crates/store/tests/conflicts.rs`. Covers the idempotency conflict (nothing persisted on refusal) and owner scoping. **The revision-conflict case is not written**: no mutation operation exists yet, so `expected_revision` can never be stale. It is deferred to the first update operation, which is where it becomes reachable.
+- [x] T021 [P] [US3] Conflict tests in `crates/store/tests/conflicts.rs` and `crates/store/tests/update.rs`, including stale-revision refusal with no state/event change.
 
 ### Implementation for User Story 3
 
-- [x] T022 [US3] Implement fingerprint comparison in `crates/store/src/sqlite.rs`. **The revision guard is not implemented**, for the same reason: there is no operation that can present a stale `expected_revision`. `KernelError::RevisionConflict` exists in the taxonomy and is unused.
+- [x] T022 [US3] Implement idempotency and guarded revision checks in `crates/store/src/sqlite.rs` for `project.create` and `project.update`.
 - [x] T023 [US3] Map store outcomes to normalized error codes in `crates/kernel/src/service.rs`
 
 **Checkpoint**: All user stories independently functional.
+
+## Phase 7: Revision-guarded project update
+
+- [x] T027 Define `ProjectUpdateInput` and whitelisted field changes in `crates/domain/src/lib.rs`; dispatch `project.update` through the kernel and CLI.
+- [x] T028 Apply changed fields, aggregate revision, audit event and idempotency record atomically in the trusted SQLite adapter.
+- [x] T029 Test partial updates, stale-revision conflicts, idempotent replay and same-command/different-content conflicts.
+
+## Phase 8: Explicit project transitions
+
+- [x] T030 Implement revision-guarded activate, pause, resume, block, unblock, cancel and archive commands using the canonical project-state matrix.
+- [x] T031 Persist transition state, audit event and idempotency receipt atomically; test invalid transitions, required reasons and replay.
+- [ ] T032 Implement `project.complete` only after retained workflow sources and completion evidence resolution are available.
 
 ---
 

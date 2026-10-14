@@ -2,7 +2,8 @@
 
 use pad_domain::{
     ActorType, COMMAND_VERSION, DataClass, KernelCommand, KernelError, MutationOutcome,
-    ProjectCreateInput, Workflow, new_id, now_rfc3339,
+    ProjectCreateInput, ProjectStatus, ProjectTransitionInput, ProjectUpdateChanges,
+    ProjectUpdateInput, Workflow, new_id, now_rfc3339,
 };
 
 use crate::Store;
@@ -20,6 +21,40 @@ pub struct CreateRequest {
     pub objective: String,
     pub completion_criteria: Vec<String>,
     pub maximum_data_class: DataClass,
+    pub actor_type: ActorType,
+    pub actor_ref: Option<String>,
+    pub now: String,
+}
+
+/// A validated, authorized `project.update` request handed to the store.
+#[derive(Debug, Clone)]
+pub struct UpdateRequest {
+    pub command_id: String,
+    pub principal_id: String,
+    pub fingerprint: String,
+    pub workflow_id: String,
+    pub expected_revision: i64,
+    pub event_id: String,
+    pub changes: ProjectUpdateChanges,
+    pub actor_type: ActorType,
+    pub actor_ref: Option<String>,
+    pub now: String,
+}
+
+/// A validated, authorized project transition handed to the store.
+#[derive(Debug, Clone)]
+pub struct TransitionRequest {
+    pub command_id: String,
+    pub principal_id: String,
+    pub fingerprint: String,
+    pub workflow_id: String,
+    pub expected_revision: i64,
+    pub event_id: String,
+    pub operation: String,
+    pub event_type: String,
+    pub target_status: ProjectStatus,
+    pub allowed_from: Vec<ProjectStatus>,
+    pub reason: Option<String>,
     pub actor_type: ActorType,
     pub actor_ref: Option<String>,
     pub now: String,
@@ -57,6 +92,11 @@ impl<S: Store> ApplicationService<S> {
         match cmd.operation.as_str() {
             "project.create" => self.create_project(cmd),
             "project.get" => self.get_project(cmd),
+            "project.update" => self.update_project(cmd),
+            "project.activate" | "project.pause" | "project.resume" | "project.block"
+            | "project.unblock" | "project.cancel" | "project.archive" => {
+                self.transition_project(cmd)
+            }
             other => Err(KernelError::Forbidden(format!(
                 "operation not implemented in this slice: {other}"
             ))),
@@ -127,6 +167,151 @@ impl<S: Store> ApplicationService<S> {
             event_id: None,
             replayed: false,
             state: Some(state),
+        })
+    }
+
+    fn update_project(&self, cmd: &KernelCommand) -> Result<CommandResult, KernelError> {
+        let workflow_id = cmd.workflow_id.clone().ok_or_else(|| {
+            KernelError::InvalidEnvelope("project.update requires workflow_id".into())
+        })?;
+        let expected_revision = cmd.expected_revision.ok_or_else(|| {
+            KernelError::InvalidEnvelope("project.update requires expected_revision".into())
+        })?;
+        let input: ProjectUpdateInput = serde_json::from_value(cmd.input.clone())
+            .map_err(|e| KernelError::SchemaViolation(format!("project.update input: {e}")))?;
+
+        let outcome = self.store.update_project(UpdateRequest {
+            command_id: cmd.command_id.clone(),
+            principal_id: cmd.principal_id.clone(),
+            fingerprint: cmd.fingerprint(),
+            workflow_id,
+            expected_revision,
+            event_id: new_id("evt"),
+            changes: input.changes,
+            actor_type: cmd.actor_type(),
+            actor_ref: cmd.actor_ref(),
+            now: now_rfc3339(),
+        })?;
+        let (workflow_id, new_revision, event_id, replayed) = match outcome {
+            MutationOutcome::Applied {
+                workflow_id,
+                new_revision,
+                event_id,
+            } => (workflow_id, new_revision, event_id, false),
+            MutationOutcome::Replayed {
+                workflow_id,
+                new_revision,
+                event_id,
+            } => (workflow_id, new_revision, event_id, true),
+        };
+
+        Ok(CommandResult {
+            status: "completed",
+            command_id: cmd.command_id.clone(),
+            operation: cmd.operation.clone(),
+            workflow_id: Some(workflow_id),
+            new_revision: Some(new_revision),
+            event_id: Some(event_id),
+            replayed,
+            state: None,
+        })
+    }
+
+    fn transition_project(&self, cmd: &KernelCommand) -> Result<CommandResult, KernelError> {
+        let workflow_id = cmd.workflow_id.clone().ok_or_else(|| {
+            KernelError::InvalidEnvelope(format!("{} requires workflow_id", cmd.operation))
+        })?;
+        let expected_revision = cmd.expected_revision.ok_or_else(|| {
+            KernelError::InvalidEnvelope(format!("{} requires expected_revision", cmd.operation))
+        })?;
+        let input: ProjectTransitionInput = serde_json::from_value(cmd.input.clone())
+            .map_err(|e| KernelError::SchemaViolation(format!("{} input: {e}", cmd.operation)))?;
+        let (target_status, event_type, allowed_from) = match cmd.operation.as_str() {
+            "project.activate" => (
+                ProjectStatus::Active,
+                "project.activated",
+                vec![ProjectStatus::Draft],
+            ),
+            "project.pause" => (
+                ProjectStatus::Waiting,
+                "project.paused",
+                vec![ProjectStatus::Active],
+            ),
+            "project.resume" => (
+                ProjectStatus::Active,
+                "project.resumed",
+                vec![ProjectStatus::Waiting],
+            ),
+            "project.block" => (
+                ProjectStatus::Blocked,
+                "project.blocked",
+                vec![ProjectStatus::Active, ProjectStatus::Waiting],
+            ),
+            "project.unblock" => (
+                ProjectStatus::Active,
+                "project.unblocked",
+                vec![ProjectStatus::Blocked],
+            ),
+            "project.cancel" => (
+                ProjectStatus::Cancelled,
+                "project.cancelled",
+                vec![
+                    ProjectStatus::Draft,
+                    ProjectStatus::Active,
+                    ProjectStatus::Waiting,
+                    ProjectStatus::Blocked,
+                ],
+            ),
+            "project.archive" => (
+                ProjectStatus::Archived,
+                "project.archived",
+                vec![
+                    ProjectStatus::Active,
+                    ProjectStatus::Completed,
+                    ProjectStatus::Cancelled,
+                ],
+            ),
+            _ => unreachable!("dispatch only calls transition_project for transitions"),
+        };
+
+        let outcome = self.store.transition_project(TransitionRequest {
+            command_id: cmd.command_id.clone(),
+            principal_id: cmd.principal_id.clone(),
+            fingerprint: cmd.fingerprint(),
+            workflow_id,
+            expected_revision,
+            event_id: new_id("evt"),
+            operation: cmd.operation.clone(),
+            event_type: event_type.to_string(),
+            target_status,
+            allowed_from,
+            reason: input.reason,
+            actor_type: cmd.actor_type(),
+            actor_ref: cmd.actor_ref(),
+            now: now_rfc3339(),
+        })?;
+        let (workflow_id, new_revision, event_id, replayed) = match outcome {
+            MutationOutcome::Applied {
+                workflow_id,
+                new_revision,
+                event_id,
+            } => (workflow_id, new_revision, event_id, false),
+            MutationOutcome::Replayed {
+                workflow_id,
+                new_revision,
+                event_id,
+            } => (workflow_id, new_revision, event_id, true),
+        };
+
+        Ok(CommandResult {
+            status: "completed",
+            command_id: cmd.command_id.clone(),
+            operation: cmd.operation.clone(),
+            workflow_id: Some(workflow_id),
+            new_revision: Some(new_revision),
+            event_id: Some(event_id),
+            replayed,
+            state: None,
         })
     }
 }

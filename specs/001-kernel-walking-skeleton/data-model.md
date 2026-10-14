@@ -24,6 +24,9 @@ and `docs/specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md`.
 - **project.create**: `title` (1..512), `objective` (0..10000),
   `completion_criteria` (1..100 strings), `maximum_data_class` (D0..D3|unknown).
 - **project.get**: empty object.
+- **project.update**: `changes` with at least one of `title`, `objective`, or
+  `completion_criteria`; no other workflow fields may be changed by this
+  operation.
 
 ## Workflow (persisted)
 
@@ -69,6 +72,13 @@ and `docs/specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md`.
 - `project.create` inserts a workflow at `draft`, revision 1, and event
   `project.created` at sequence 1.
 - `project.get` performs no mutation.
+- `project.update` applies only its whitelisted `changes`, increments the
+  workflow revision and appends `project.updated` atomically.
+- `project.activate`, `project.pause`, `project.resume`, `project.block`,
+  `project.unblock`, `project.cancel` and `project.archive` apply only their explicit state
+  transitions and append a matching event in the same transaction. `project.complete`
+  stays unsupported until evidence references can be resolved against retained
+  workflow sources.
 
 ## Validation rules
 

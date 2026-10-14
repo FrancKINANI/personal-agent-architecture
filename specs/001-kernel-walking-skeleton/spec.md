@@ -92,6 +92,8 @@ second event.
 - **FR-008**: The system MUST refuse a command that fails schema validation, with a normalized error code, and persist nothing.
 - **FR-009**: The system MUST record, for every mutation, the actor and the operation so the audit trail is attributable.
 - **FR-010**: The system MUST refuse any operation outside the implemented slice rather than approximate it.
+- **FR-011**: The kernel MUST depend on a kernel-defined persistence contract, not on SQLite APIs. The application MUST compose the initial SQLite adapter outside the kernel; this slice MUST NOT claim runtime plugin loading or grant plugins direct database access.
+- **FR-012**: The kernel MUST apply only explicitly supported project transitions allowed by the canonical state matrix; each successful transition MUST update status, revision, event and idempotency record atomically.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -114,3 +116,5 @@ second event.
 - The first slice is local, single-owner and single-host; no remote access, modules, models or external effects are in scope.
 - The canonical contract schema and its examples already exist in the repository and are the source of truth.
 - SQLite is the initial store, chosen to satisfy the atomicity requirement without a server.
+- SQLite is a trusted infrastructure adapter selected at application composition time. Capability-plugin discovery, installation, activation and execution are outside this slice.
+- This slice supports `project.activate`, `project.pause`, `project.resume`, `project.block`, `project.unblock`, `project.cancel` and `project.archive`. `project.complete` remains refused until the kernel can resolve completion evidence against retained workflow sources.

@@ -106,6 +106,7 @@ transport:
 - `project.get`: read an authorized workflow;
 - `project.list`: list only the owner's workflows;
 - `project.update`: change permitted fields from an expected revision;
+- `project.activate`: `draft` → `active`;
 - `project.pause`: `active` → `waiting` (owner-initiated pause);
 - `project.resume`: `waiting` → `active`;
 - `project.block`: `active`/`waiting` → `blocked` (requires a reason);

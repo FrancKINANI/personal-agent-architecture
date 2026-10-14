@@ -50,6 +50,11 @@ their rights merely by being present in the registry. See [Kernel, agents and
 capabilities](CORE_AND_MODULES.md) and [Runtime and
 harness](AGENT_RUNTIME_AND_HARNESS.md).
 
+Storage adapters are a separate, trusted infrastructure boundary: the kernel
+owns their contract and the application selects an implementation. SQLite is
+the initial statically composed adapter, not a capability plugin; plugins and
+agents never access it directly.
+
 ## Evolution over 1, 5 and 10 years
 
 The immediate deployment is deliberately local on the owner's laptop; it is not

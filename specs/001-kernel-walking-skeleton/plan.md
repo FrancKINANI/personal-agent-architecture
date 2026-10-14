@@ -6,13 +6,14 @@
 
 ## Summary
 
-Build the thinnest end-to-end path through the kernel: a typed `KernelCommand`
-for `project.create` and `project.get` is validated against the canonical JSON
-Schema, authorized against the owner principal, and persisted as a project
-mutation whose new state, revision increment and audit event are written in one
-atomic step. Reads render authoritative storage only. Idempotency by
-`command_id` and optimistic concurrency by `expected_revision` are proven by
-tests. No modules, models, external effects or remote traffic are involved.
+Build the thinnest end-to-end path through the kernel: typed commands for
+`project.create`, `project.get`, revision-guarded `project.update` and the
+supported explicit project transitions are validated against the canonical
+JSON Schema, authorized against the owner principal, and persisted so state,
+revision and audit event are written in one atomic step. Reads render
+authoritative storage only. Idempotency by `command_id` and optimistic
+concurrency by `expected_revision` are proven by tests. No modules, models,
+external effects or remote traffic are involved.
 
 ## Technical Context
 
@@ -32,7 +33,8 @@ tests. No modules, models, external effects or remote traffic are involved.
 
 **Constraints**: no network access during tests; no external effect; bounded input sizes; fail closed on unknown/invalid input
 
-**Scale/Scope**: one owner, one host, two operations (`project.create`, `project.get`)
+**Scale/Scope**: one owner, one host; create/get/update and explicit project
+transitions except `project.complete` (pending retained-source evidence checks)
 
 ## Constitution Check
 
@@ -75,23 +77,25 @@ Cargo.toml                     # workspace
 crates/
 ├── domain/                    # pad-domain: ids, data class, states, command + event types
 │   └── src/lib.rs
-├── kernel/                    # pad-kernel: schema validation + application service
+├── kernel/                    # pad-kernel: policy, schema validation + Store contract
 │   ├── src/lib.rs
 │   ├── src/validation.rs
 │   └── src/service.rs
-├── store/                     # pad-store: SQLite persistence
+├── store/                     # pad-store: trusted SQLite persistence adapter
 │   ├── src/lib.rs
 │   └── src/sqlite.rs
-└── app/                       # pad-app: binary entry point (CLI)
+└── app/                       # pad-app: composition root and CLI adapter
     └── src/main.rs
 ```
 
 **Structure Decision**: Single Rust workspace with four crates that mirror the
-authority boundaries: `domain` (pure types, no I/O), `kernel` (policy and
-application services), `store` (persistence implementation of a kernel-defined
-trait), `app` (composition root). The local web adapter from the first
-implementation profile is deferred; the CLI is the initial adapter that exercises
-the same typed command path.
+initial trust and dependency boundaries: `domain` (pure types, no I/O),
+`kernel` (policy, application services and persistence contract), `store`
+(trusted persistence implementation of that contract), and `app` (composition
+root). SQLite is statically selected by the composition root; this slice does
+not implement storage-plugin loading or capability-plugin execution. The local
+web adapter from the first implementation profile is deferred; the CLI is the
+initial adapter that exercises the same typed command path.
 
 ## Complexity Tracking
 

@@ -1,8 +1,10 @@
-//! `pad-app` — the initial adapter around the kernel.
+//! `pad-app` — the CLI adapter and composition root around the kernel.
 //!
 //! Reads one `KernelCommand` as JSON, validates it against the canonical
 //! contract, applies it through the kernel and writes one JSON result to
-//! stdout. Exit code: 0 applied/replayed, 1 refused, 2 usage error.
+//! stdout. It statically composes SQLite as the trusted persistence adapter;
+//! this is not capability-plugin loading. Exit code: 0 applied/replayed,
+//! 1 refused, 2 usage error.
 
 use std::io::Read;
 use std::process::ExitCode;

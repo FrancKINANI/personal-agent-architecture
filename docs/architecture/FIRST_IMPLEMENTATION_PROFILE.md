@@ -121,6 +121,11 @@ capability activation.
 - Use a single Rust workspace and one deployable process initially. Keep
   domain types and policy independent of web, SQLite, and model-provider
   libraries.
+- Define persistence contracts in the kernel and keep each engine's
+  implementation behind that boundary. Compose SQLite as the initial trusted
+  adapter in the application; it is statically selected, not a dynamically
+  installed capability plugin. Capability plugins and agents never access the
+  authoritative database directly.
 - Keep the first workspace small: domain/contracts, kernel/application
   services, SQLite persistence, local web adapter, and a binary entry point.
   Split further only when a boundary or independent release need requires it.
@@ -144,6 +149,10 @@ meets the stated requirements.
 - Use the documented SQLite transaction protocol: one authoritative local
   database, foreign keys enabled, guarded revisions, command idempotency, and
   state plus event written atomically.
+- Treat SQLite as an initial implementation of the kernel-owned persistence
+  contract, not as the owner of policy or as a capability plugin. Replacing it
+  requires evidence that the new adapter preserves the contract's transaction,
+  idempotency, ownership, migration, export and recovery guarantees.
 - Keep schema migrations as ordered, versioned, checksummed SQL files shipped
   with the application. Apply each migration transactionally and record its
   checksum in the database.

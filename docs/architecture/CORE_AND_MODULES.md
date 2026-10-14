@@ -20,6 +20,26 @@ services. It can remain a single logical authority while being organized into
 well-separated internal components. Splitting it into services or nodes is an
 operational evolution, not a condition of the architecture.
 
+## Infrastructure adapters are not capability plugins
+
+Storage, identity and other infrastructure providers sit behind contracts owned
+by the kernel and are selected by the application composition root. They are
+replaceable implementations, but they are part of the trusted system boundary:
+the persistence adapter stores authoritative state and is therefore not an
+untrusted capability plugin. It exposes no authority to agents or plugins.
+
+Capability plugins have a different boundary. They are untrusted participants
+that receive only invocation-scoped data and granted capabilities; they cannot
+access persistence directly. All durable reads, writes and effects pass through
+the kernel's policy and authorization path.
+
+In the first executable slice, SQLite is a statically composed persistence
+adapter behind the kernel-defined `Store` contract. This proves separation of
+policy from persistence mechanics, not runtime installation or activation of a
+storage plugin. Replacing the engine requires conformance tests for its
+transaction and idempotency guarantees, plus verified migration, export and
+recovery; a shared trait alone does not establish behavioral compatibility.
+
 ## Modules
 
 In the current contracts, `module` is the historical machine term for a

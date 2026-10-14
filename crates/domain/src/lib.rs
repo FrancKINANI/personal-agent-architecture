@@ -170,6 +170,33 @@ pub struct ProjectCreateInput {
     pub maximum_data_class: DataClass,
 }
 
+/// Whitelisted fields that `project.update` may change.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectUpdateChanges {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completion_criteria: Option<Vec<String>>,
+}
+
+/// The `project.update` payload extracted after validation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectUpdateInput {
+    pub changes: ProjectUpdateChanges,
+}
+
+/// Payload accepted by project status-transition commands.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectTransitionInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
 /// Authoritative project state, as persisted and rendered.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Workflow {

@@ -1,7 +1,9 @@
-//! Persistence implementations for the kernel.
+//! Trusted persistence adapters for the kernel.
 //!
 //! The crate implements the kernel's [`pad_kernel::Store`] trait. It owns
-//! atomicity and idempotency, never policy.
+//! atomicity and idempotency, never policy. It is an infrastructure adapter,
+//! not a capability plugin; the application composes it into the trusted
+//! process, and agents/plugins do not access it directly.
 
 pub mod sqlite;
 
