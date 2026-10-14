@@ -101,9 +101,10 @@ first slice that excludes model assistance.
    matrix into automated conformance checks in the Rust workspace. **In
    progress:** the checker covers canonical examples; the kernel slice is
    expanding to implement selected commands rather than every schema operation.
-2. **Complete core project commands.** Implement owner-scoped list/read,
-   revision-guarded mutations and explicit state transitions. Keep unsupported
-   operations refused; do not infer behavior from the schema alone.
+2. **Complete core project and task commands.** Implement owner-scoped
+   list/read, revision-guarded mutations and explicit state transitions for
+   projects and tasks. Keep unsupported operations refused; do not infer
+   behavior from the schema alone.
 3. **Add recovery before relying on data.** Implement migrations, export,
    deletion ledger, backup, and restore exercises before real project data is
    entrusted to the application.

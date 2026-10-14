@@ -1,6 +1,7 @@
 //! SQLite persistence implementing the transaction/recovery protocol:
 //! `BEGIN IMMEDIATE`, guarded writes, state + event + command log in one commit.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -9,10 +10,10 @@ use pad_domain::{
     TaskPriority, TaskStatus, Workflow,
 };
 use pad_kernel::{
-    CreateRequest, ListRequest, Store, TaskAddOutcome, TaskAddRequest, TransitionRequest,
-    UpdateRequest,
+    CreateRequest, ListRequest, Store, TaskAddRequest, TaskMutation, TaskMutationOutcome,
+    TaskMutationRequest, TransitionRequest, UpdateRequest,
 };
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 const DDL: &str = "
 PRAGMA journal_mode=WAL;
@@ -146,6 +147,26 @@ fn task_priority_parse(s: &str) -> Result<TaskPriority, KernelError> {
     })
 }
 
+fn task_status_wire(status: TaskStatus) -> &'static str {
+    match status {
+        TaskStatus::Proposed => "proposed",
+        TaskStatus::Ready => "ready",
+        TaskStatus::InProgress => "in_progress",
+        TaskStatus::Waiting => "waiting",
+        TaskStatus::Completed => "completed",
+        TaskStatus::Cancelled => "cancelled",
+    }
+}
+
+fn task_priority_wire(priority: TaskPriority) -> &'static str {
+    match priority {
+        TaskPriority::Low => "low",
+        TaskPriority::Normal => "normal",
+        TaskPriority::High => "high",
+        TaskPriority::Urgent => "urgent",
+    }
+}
+
 fn load_tasks(conn: &Connection, workflow_id: &str) -> Result<Vec<Task>, KernelError> {
     let mut statement = conn
         .prepare(
@@ -202,6 +223,130 @@ fn load_tasks(conn: &Connection, workflow_id: &str) -> Result<Vec<Task>, KernelE
         })
     })
     .collect()
+}
+
+fn replay_task_mutation(
+    tx: &Transaction<'_>,
+    command_id: &str,
+    fingerprint: &str,
+) -> Result<Option<TaskMutationOutcome>, KernelError> {
+    let existing = tx
+        .query_row(
+            "SELECT fingerprint, workflow_id, new_revision, event_id \
+             FROM command_log WHERE command_id = ?1",
+            params![command_id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, Option<i64>>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(storage)?;
+    let Some((stored_fingerprint, workflow_id, revision, event_id)) = existing else {
+        return Ok(None);
+    };
+    if stored_fingerprint != fingerprint {
+        return Err(KernelError::IdempotencyConflict);
+    }
+    let workflow_id = workflow_id.ok_or_else(|| internal("task command has no workflow id"))?;
+    let event_id = event_id.ok_or_else(|| internal("task command has no event id"))?;
+    let payload: String = tx
+        .query_row(
+            "SELECT payload FROM workflow_event WHERE event_id = ?1 AND workflow_id = ?2",
+            params![event_id, workflow_id],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    let value: serde_json::Value = serde_json::from_str(&payload)
+        .map_err(|e| internal(format!("task event payload is invalid: {e}")))?;
+    let task: Task = serde_json::from_value(
+        value
+            .get("task")
+            .cloned()
+            .ok_or_else(|| internal("task event has no task snapshot"))?,
+    )
+    .map_err(|e| internal(format!("task event snapshot is invalid: {e}")))?;
+    Ok(Some(TaskMutationOutcome {
+        task,
+        workflow_revision: revision
+            .ok_or_else(|| internal("task command has no resulting revision"))?,
+        event_id,
+        replayed: true,
+    }))
+}
+
+fn ensure_task_dependencies(
+    conn: &Connection,
+    workflow_id: &str,
+    task_id: &str,
+    dependency_ids: &[String],
+) -> Result<(), KernelError> {
+    let tasks = load_tasks(conn, workflow_id)?;
+    let by_id: HashMap<_, _> = tasks
+        .iter()
+        .map(|task| (task.task_id.as_str(), task))
+        .collect();
+
+    for dependency_id in dependency_ids {
+        if dependency_id == task_id {
+            return Err(KernelError::DependencyUnavailable(
+                "a task cannot depend on itself".into(),
+            ));
+        }
+        if !by_id.contains_key(dependency_id.as_str()) {
+            return Err(KernelError::DependencyUnavailable(format!(
+                "dependency {dependency_id} is not part of this workflow"
+            )));
+        }
+        let mut pending = vec![dependency_id.as_str()];
+        let mut visited = std::collections::HashSet::new();
+        while let Some(current) = pending.pop() {
+            if current == task_id {
+                return Err(KernelError::DependencyUnavailable(
+                    "task dependency would create a cycle".into(),
+                ));
+            }
+            if !visited.insert(current) {
+                continue;
+            }
+            if let Some(task) = by_id.get(current) {
+                pending.extend(task.dependency_ids.iter().map(String::as_str));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn dependencies_completed(
+    conn: &Connection,
+    workflow_id: &str,
+    dependency_ids: &[String],
+) -> Result<(), KernelError> {
+    for dependency_id in dependency_ids {
+        let status = conn
+            .query_row(
+                "SELECT status FROM task WHERE workflow_id = ?1 AND task_id = ?2",
+                params![workflow_id, dependency_id],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(storage)?
+            .ok_or_else(|| {
+                KernelError::DependencyUnavailable(format!(
+                    "dependency {dependency_id} is not part of this workflow"
+                ))
+            })?;
+        if status != "completed" {
+            return Err(KernelError::DependencyUnavailable(format!(
+                "dependency {dependency_id} is not completed"
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn actor_wire(a: ActorType) -> &'static str {
@@ -267,7 +412,7 @@ impl SqliteStore {
 }
 
 impl Store for SqliteStore {
-    fn add_task(&self, req: TaskAddRequest) -> Result<TaskAddOutcome, KernelError> {
+    fn add_task(&self, req: TaskAddRequest) -> Result<TaskMutationOutcome, KernelError> {
         let mut conn = self.lock()?;
         let tx = conn
             .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -311,7 +456,7 @@ impl Store for SqliteStore {
                     .ok_or_else(|| internal("task event has no task snapshot"))?,
             )
             .map_err(|e| internal(format!("task event snapshot is invalid: {e}")))?;
-            return Ok(TaskAddOutcome {
+            return Ok(TaskMutationOutcome {
                 task,
                 workflow_revision: revision
                     .ok_or_else(|| internal("task command has no resulting revision"))?,
@@ -333,20 +478,12 @@ impl Store for SqliteStore {
             return Err(KernelError::RevisionConflict);
         }
 
-        for dependency_id in &req.input.dependency_ids {
-            let exists: bool = tx
-                .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM task WHERE workflow_id = ?1 AND task_id = ?2)",
-                    params![req.workflow_id, dependency_id],
-                    |row| row.get(0),
-                )
-                .map_err(storage)?;
-            if !exists {
-                return Err(KernelError::DependencyUnavailable(format!(
-                    "dependency {dependency_id} is not part of this workflow"
-                )));
-            }
-        }
+        ensure_task_dependencies(
+            &tx,
+            &req.workflow_id,
+            &req.task_id,
+            &req.input.dependency_ids,
+        )?;
         for source_ref in &req.source_refs {
             let exists: bool = tx
                 .query_row(
@@ -472,9 +609,209 @@ impl Store for SqliteStore {
         .map_err(storage)?;
         tx.commit().map_err(storage)?;
 
-        Ok(TaskAddOutcome {
+        Ok(TaskMutationOutcome {
             task,
             workflow_revision,
+            event_id: req.event_id,
+            replayed: false,
+        })
+    }
+
+    fn mutate_task(&self, req: TaskMutationRequest) -> Result<TaskMutationOutcome, KernelError> {
+        let mut conn = self.lock()?;
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(storage)?;
+        if let Some(outcome) = replay_task_mutation(&tx, &req.command_id, &req.fingerprint)? {
+            return Ok(outcome);
+        }
+
+        let workflow_revision = tx
+            .query_row(
+                "SELECT revision FROM workflow WHERE workflow_id = ?1 AND owner_id = ?2",
+                params![req.workflow_id, req.principal_id],
+                |row| row.get::<_, i64>(0),
+            )
+            .optional()
+            .map_err(storage)?
+            .ok_or(KernelError::NotFound)?;
+        if workflow_revision != req.expected_revision {
+            return Err(KernelError::RevisionConflict);
+        }
+        let mut task = load_tasks(&tx, &req.workflow_id)?
+            .into_iter()
+            .find(|task| task.task_id == req.task_id)
+            .ok_or(KernelError::NotFound)?;
+
+        let (event_type, event_details) = match req.mutation {
+            TaskMutation::Update(changes) => {
+                if let Some(dependencies) = &changes.dependency_ids {
+                    if task.status != TaskStatus::Proposed {
+                        return Err(KernelError::Forbidden(
+                            "task dependencies can only be changed while proposed".into(),
+                        ));
+                    }
+                    ensure_task_dependencies(&tx, &req.workflow_id, &req.task_id, dependencies)?;
+                }
+                let changed_fields: Vec<&str> = [
+                    changes.title.as_ref().map(|_| "title"),
+                    changes.description.as_ref().map(|_| "description"),
+                    changes.priority.as_ref().map(|_| "priority"),
+                    changes.dependency_ids.as_ref().map(|_| "dependency_ids"),
+                    changes.due_at.as_ref().map(|_| "due_at"),
+                ]
+                .into_iter()
+                .flatten()
+                .collect();
+                if let Some(title) = changes.title {
+                    task.title = title;
+                }
+                if let Some(description) = changes.description {
+                    task.description = Some(description);
+                }
+                if let Some(priority) = changes.priority {
+                    task.priority = priority;
+                }
+                if let Some(dependency_ids) = changes.dependency_ids {
+                    task.dependency_ids = dependency_ids;
+                }
+                if let Some(due_at) = changes.due_at {
+                    task.due_at = Some(due_at);
+                }
+                (
+                    "task.updated".to_string(),
+                    serde_json::json!({ "changed_fields": changed_fields }),
+                )
+            }
+            TaskMutation::Transition {
+                operation,
+                event_type,
+                target_status,
+                allowed_from,
+                require_completed_dependencies,
+                reason,
+                completion_note,
+            } => {
+                if !allowed_from.contains(&task.status) {
+                    return Err(KernelError::Forbidden(format!(
+                        "{operation} is not allowed from task status {}",
+                        task_status_wire(task.status),
+                    )));
+                }
+                if require_completed_dependencies {
+                    dependencies_completed(&tx, &req.workflow_id, &task.dependency_ids)?;
+                }
+                let from = task.status;
+                task.status = target_status;
+                (
+                    event_type,
+                    serde_json::json!({
+                        "from": task_status_wire(from),
+                        "to": task_status_wire(target_status),
+                        "reason": reason,
+                        "completion_note": completion_note,
+                    }),
+                )
+            }
+        };
+
+        task.revision += 1;
+        task.updated_at = req.now.clone();
+        let next_workflow_revision = workflow_revision + 1;
+        let dependencies = serde_json::to_string(&task.dependency_ids)
+            .map_err(|e| internal(format!("task dependencies serialize: {e}")))?;
+        let source_refs = serde_json::to_string(&task.source_refs)
+            .map_err(|e| internal(format!("task sources serialize: {e}")))?;
+        let changed = tx
+            .execute(
+                "UPDATE workflow SET revision = revision + 1, updated_at = ?1 \
+                 WHERE workflow_id = ?2 AND owner_id = ?3 AND revision = ?4",
+                params![
+                    req.now,
+                    req.workflow_id,
+                    req.principal_id,
+                    req.expected_revision
+                ],
+            )
+            .map_err(storage)?;
+        if changed != 1 {
+            return Err(KernelError::RevisionConflict);
+        }
+        let changed = tx
+            .execute(
+                "UPDATE task SET title = ?1, description = ?2, status = ?3, priority = ?4, \
+                 dependency_ids = ?5, due_at = ?6, source_refs = ?7, revision = ?8, updated_at = ?9 \
+                 WHERE workflow_id = ?10 AND task_id = ?11 AND revision = ?12",
+                params![
+                    task.title,
+                    task.description,
+                    task_status_wire(task.status),
+                    task_priority_wire(task.priority),
+                    dependencies,
+                    task.due_at,
+                    source_refs,
+                    task.revision,
+                    req.now,
+                    req.workflow_id,
+                    req.task_id,
+                    task.revision - 1,
+                ],
+            )
+            .map_err(storage)?;
+        if changed != 1 {
+            return Err(KernelError::RevisionConflict);
+        }
+        let sequence: i64 = tx
+            .query_row(
+                "SELECT COALESCE(MAX(sequence), 0) + 1 FROM workflow_event \
+                 WHERE workflow_id = ?1",
+                params![req.workflow_id],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        let payload = serde_json::json!({
+            "task": task,
+            "workflow_revision": next_workflow_revision,
+            "details": event_details,
+        })
+        .to_string();
+        tx.execute(
+            "INSERT INTO workflow_event \
+             (event_id, workflow_id, sequence, event_type, actor_type, actor_ref, \
+              command_id, occurred_at, payload) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                req.event_id,
+                req.workflow_id,
+                sequence,
+                event_type,
+                actor_wire(req.actor_type),
+                req.actor_ref,
+                req.command_id,
+                req.now,
+                payload,
+            ],
+        )
+        .map_err(storage)?;
+        tx.execute(
+            "INSERT INTO command_log \
+             (command_id, fingerprint, workflow_id, base_revision, new_revision, event_id) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                req.command_id,
+                req.fingerprint,
+                req.workflow_id,
+                req.expected_revision,
+                next_workflow_revision,
+                req.event_id,
+            ],
+        )
+        .map_err(storage)?;
+        tx.commit().map_err(storage)?;
+
+        Ok(TaskMutationOutcome {
+            task,
+            workflow_revision: next_workflow_revision,
             event_id: req.event_id,
             replayed: false,
         })

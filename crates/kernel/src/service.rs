@@ -3,11 +3,12 @@
 use pad_domain::{
     ActorType, COMMAND_VERSION, DataClass, KernelCommand, KernelError, MutationOutcome,
     ProjectCreateInput, ProjectListInput, ProjectStatus, ProjectTransitionInput,
-    ProjectUpdateChanges, ProjectUpdateInput, Task, TaskAddInput, Workflow, new_id, now_rfc3339,
+    ProjectUpdateChanges, ProjectUpdateInput, Task, TaskActionInput, TaskAddInput, TaskStatus,
+    TaskTransitionInput, TaskUpdateChanges, TaskUpdateInput, Workflow, new_id, now_rfc3339,
 };
 
-use crate::Store;
 use crate::validation;
+use crate::{Store, TaskMutationOutcome};
 
 /// A validated, authorized `project.create` request handed to the store.
 #[derive(Debug, Clone)]
@@ -87,6 +88,35 @@ pub struct TaskAddRequest {
     pub now: String,
 }
 
+#[derive(Debug, Clone)]
+pub struct TaskMutationRequest {
+    pub command_id: String,
+    pub principal_id: String,
+    pub fingerprint: String,
+    pub workflow_id: String,
+    pub expected_revision: i64,
+    pub task_id: String,
+    pub event_id: String,
+    pub mutation: TaskMutation,
+    pub actor_type: ActorType,
+    pub actor_ref: Option<String>,
+    pub now: String,
+}
+
+#[derive(Debug, Clone)]
+pub enum TaskMutation {
+    Update(TaskUpdateChanges),
+    Transition {
+        operation: String,
+        event_type: String,
+        target_status: TaskStatus,
+        allowed_from: Vec<TaskStatus>,
+        require_completed_dependencies: bool,
+        reason: Option<String>,
+        completion_note: Option<String>,
+    },
+}
+
 /// Stable, serializable result of a command.
 #[derive(Debug, Clone)]
 pub struct CommandResult {
@@ -125,6 +155,10 @@ impl<S: Store> ApplicationService<S> {
             "project.list" => self.list_projects(cmd),
             "project.update" => self.update_project(cmd),
             "task.add" => self.add_task(cmd),
+            "task.update" => self.update_task(cmd),
+            "task.ready" | "task.start" | "task.wait" | "task.complete" | "task.cancel" => {
+                self.transition_task(cmd)
+            }
             "project.activate" | "project.pause" | "project.resume" | "project.block"
             | "project.unblock" | "project.cancel" | "project.archive" => {
                 self.transition_project(cmd)
@@ -132,6 +166,26 @@ impl<S: Store> ApplicationService<S> {
             other => Err(KernelError::Forbidden(format!(
                 "operation not implemented in this slice: {other}"
             ))),
+        }
+    }
+
+    fn task_mutation_result(
+        cmd: &KernelCommand,
+        workflow_id: String,
+        outcome: TaskMutationOutcome,
+    ) -> CommandResult {
+        CommandResult {
+            status: "completed",
+            command_id: cmd.command_id.clone(),
+            operation: cmd.operation.clone(),
+            workflow_id: Some(workflow_id),
+            new_revision: Some(outcome.workflow_revision),
+            event_id: Some(outcome.event_id),
+            replayed: outcome.replayed,
+            state: None,
+            task: Some(outcome.task),
+            workflows: None,
+            next_cursor: None,
         }
     }
 
@@ -323,6 +377,137 @@ impl<S: Store> ApplicationService<S> {
             workflows: None,
             next_cursor: None,
         })
+    }
+
+    fn update_task(&self, cmd: &KernelCommand) -> Result<CommandResult, KernelError> {
+        let input: TaskUpdateInput = serde_json::from_value(cmd.input.clone())
+            .map_err(|e| KernelError::SchemaViolation(format!("task.update input: {e}")))?;
+        let changes = &input.changes;
+        if changes.title.is_none()
+            && changes.description.is_none()
+            && changes.priority.is_none()
+            && changes.dependency_ids.is_none()
+            && changes.due_at.is_none()
+        {
+            return Err(KernelError::SchemaViolation(
+                "task.update changes must contain at least one field".into(),
+            ));
+        }
+        self.mutate_task(cmd, &input.task_id, TaskMutation::Update(input.changes))
+    }
+
+    fn transition_task(&self, cmd: &KernelCommand) -> Result<CommandResult, KernelError> {
+        let (task_id, mutation) = match cmd.operation.as_str() {
+            "task.ready" | "task.start" | "task.wait" => {
+                let input: TaskTransitionInput = serde_json::from_value(cmd.input.clone())
+                    .map_err(|e| {
+                        KernelError::SchemaViolation(format!("{} input: {e}", cmd.operation))
+                    })?;
+                let (target_status, event_type, allowed_from, require_dependencies) =
+                    match cmd.operation.as_str() {
+                        "task.ready" => (
+                            TaskStatus::Ready,
+                            "task.ready",
+                            vec![TaskStatus::Proposed, TaskStatus::Waiting],
+                            true,
+                        ),
+                        "task.start" => (
+                            TaskStatus::InProgress,
+                            "task.started",
+                            vec![TaskStatus::Ready, TaskStatus::Waiting],
+                            true,
+                        ),
+                        "task.wait" => (
+                            TaskStatus::Waiting,
+                            "task.waiting",
+                            vec![TaskStatus::Ready, TaskStatus::InProgress],
+                            false,
+                        ),
+                        _ => unreachable!(),
+                    };
+                (
+                    input.task_id,
+                    TaskMutation::Transition {
+                        operation: cmd.operation.clone(),
+                        event_type: event_type.into(),
+                        target_status,
+                        allowed_from,
+                        require_completed_dependencies: require_dependencies,
+                        reason: input.reason,
+                        completion_note: None,
+                    },
+                )
+            }
+            "task.complete" | "task.cancel" => {
+                let input: TaskActionInput =
+                    serde_json::from_value(cmd.input.clone()).map_err(|e| {
+                        KernelError::SchemaViolation(format!("{} input: {e}", cmd.operation))
+                    })?;
+                let (target_status, event_type, allowed_from, require_dependencies) =
+                    if cmd.operation == "task.complete" {
+                        (
+                            TaskStatus::Completed,
+                            "task.completed",
+                            vec![TaskStatus::InProgress],
+                            true,
+                        )
+                    } else {
+                        (
+                            TaskStatus::Cancelled,
+                            "task.cancelled",
+                            vec![
+                                TaskStatus::Proposed,
+                                TaskStatus::Ready,
+                                TaskStatus::InProgress,
+                                TaskStatus::Waiting,
+                            ],
+                            false,
+                        )
+                    };
+                (
+                    input.task_id,
+                    TaskMutation::Transition {
+                        operation: cmd.operation.clone(),
+                        event_type: event_type.into(),
+                        target_status,
+                        allowed_from,
+                        require_completed_dependencies: require_dependencies,
+                        reason: input.reason,
+                        completion_note: input.completion_note,
+                    },
+                )
+            }
+            _ => unreachable!("dispatch only calls transition_task for task transitions"),
+        };
+        self.mutate_task(cmd, &task_id, mutation)
+    }
+
+    fn mutate_task(
+        &self,
+        cmd: &KernelCommand,
+        task_id: &str,
+        mutation: TaskMutation,
+    ) -> Result<CommandResult, KernelError> {
+        let workflow_id = cmd.workflow_id.clone().ok_or_else(|| {
+            KernelError::InvalidEnvelope(format!("{} requires workflow_id", cmd.operation))
+        })?;
+        let expected_revision = cmd.expected_revision.ok_or_else(|| {
+            KernelError::InvalidEnvelope(format!("{} requires expected_revision", cmd.operation))
+        })?;
+        let outcome = self.store.mutate_task(TaskMutationRequest {
+            command_id: cmd.command_id.clone(),
+            principal_id: cmd.principal_id.clone(),
+            fingerprint: cmd.fingerprint(),
+            workflow_id: workflow_id.clone(),
+            expected_revision,
+            task_id: task_id.into(),
+            event_id: new_id("evt"),
+            mutation,
+            actor_type: cmd.actor_type(),
+            actor_ref: cmd.actor_ref(),
+            now: now_rfc3339(),
+        })?;
+        Ok(Self::task_mutation_result(cmd, workflow_id, outcome))
     }
 
     fn transition_project(&self, cmd: &KernelCommand) -> Result<CommandResult, KernelError> {

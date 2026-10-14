@@ -34,6 +34,13 @@ and `docs/specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md`.
   and optional `due_at`; the envelope's `source_refs` carries provenance. New
   tasks start `proposed`; dependencies and source references must resolve
   within the target workflow.
+- **task.update**: `task_id` plus non-empty `changes` limited to title,
+  description, priority, dependencies and due date. Dependency changes are
+  allowed only in `proposed` and reject unknown, cross-workflow and cyclic
+  references.
+- **task.ready**, **task.start**, **task.wait**, **task.complete** and
+  **task.cancel**: `task_id` and optional reason/note as defined by the
+  canonical schema. Dependency guards are checked against current task state.
 
 ## Workflow (persisted)
 
@@ -54,6 +61,8 @@ and `docs/specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md`.
 
 `task.add` increments the workflow aggregate revision and creates a task at
 local revision 1. It records the task, event and command result atomically.
+Every task update or transition increments the task-local revision and workflow
+aggregate revision, with its event and idempotency result committed atomically.
 
 ## WorkflowEvent (persisted, append-only)
 

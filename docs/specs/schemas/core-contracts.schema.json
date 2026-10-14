@@ -1724,6 +1724,7 @@
         "changes": {
           "type": "object",
           "additionalProperties": false,
+          "minProperties": 1,
           "required": [],
           "properties": {
             "title": {
@@ -1755,6 +1756,22 @@
               "$ref": "#/$defs/UtcDateTime"
             }
           }
+        }
+      }
+    },
+    "TaskTransitionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id"
+      ],
+      "properties": {
+        "task_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 2048
         }
       }
     },
@@ -1865,6 +1882,9 @@
             "project.archive",
             "task.add",
             "task.update",
+            "task.ready",
+            "task.start",
+            "task.wait",
             "task.complete",
             "task.cancel",
             "decision.record",
@@ -2176,6 +2196,29 @@
           "if": {
             "properties": {
               "operation": {
+                "enum": [
+                  "task.ready",
+                  "task.start",
+                  "task.wait"
+                ]
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "$ref": "#/$defs/TaskTransitionInput"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
                 "const": "task.complete"
               }
             },
@@ -2283,6 +2326,9 @@
                 "project.archive",
                 "task.add",
                 "task.update",
+                "task.ready",
+                "task.start",
+                "task.wait",
                 "task.complete",
                 "task.cancel",
                 "decision.record",

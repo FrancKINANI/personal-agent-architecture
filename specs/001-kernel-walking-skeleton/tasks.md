@@ -17,9 +17,9 @@ listed before its implementation tasks. The delivered order was foundation →
 implementation → tests, so the checkboxes record what exists, not a red-green
 sequence.
 
-**Status**: Create, read, list, revision-guarded update and supported project
-transitions, and `task.add` are implemented; `project.complete` and the
-remaining schema operations are not implemented.
+**Status**: Create, read, list, revision-guarded updates and supported project
+transitions, `task.add`, task updates and task lifecycle transitions are
+implemented; `project.complete` and the remaining schema operations are not.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -136,6 +136,12 @@ conflict; mutation on a stale revision → revision conflict.
 - [x] T035 Add a task in `proposed` state with revision-guarded workflow updates, same-workflow dependencies, retained event references, and atomic event/idempotency persistence.
 - [x] T036 Test owner scoping, dependency/source validation, aggregate revision conflicts and idempotent replay.
 
+## Phase 11: Task updates and transitions
+
+- [x] T037 Define dedicated task transition commands and reject empty task updates in the canonical schema.
+- [x] T038 Implement task update, task state transitions, dependency guards/cycle checks, atomic revisions, events and idempotent replay.
+- [x] T039 Test allowed/forbidden transitions, blocked dependencies, cycle prevention, owner scope and replay.
+
 ---
 
 ## Historical verification record
@@ -166,13 +172,13 @@ Refusal paths verified through the CLI: unknown `input` field and invalid
 JSON, unreadable file and a CLI/command operation mismatch → `invalid_envelope`;
 unknown `workflow_id` → `not_found`. All exit 1 and persist nothing.
 
-Current verification after T035/T036:
+Current verification after T037-T039:
 
 | Check | Result |
 |---|---|
-| `cargo fmt --all` | clean |
-| `cargo test --workspace` | 25 tests passed, 0 failed |
-| `npm run check` (`tools/contract-check`) | 29 valid accepted, 49 invalid rejected, transition examples passed |
+| `cargo fmt --all --check` | clean |
+| `cargo test --workspace` | 28 tests passed, 0 failed |
+| `npm run check` (`tools/contract-check`) | 32 valid accepted, 50 invalid rejected, transition examples passed |
 | `git diff --check` | clean |
 
 ## Dependencies & Execution Order

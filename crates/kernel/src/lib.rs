@@ -9,8 +9,8 @@ pub mod service;
 pub mod validation;
 
 pub use service::{
-    ApplicationService, CommandResult, CreateRequest, ListRequest, TaskAddRequest,
-    TransitionRequest, UpdateRequest,
+    ApplicationService, CommandResult, CreateRequest, ListRequest, TaskAddRequest, TaskMutation,
+    TaskMutationRequest, TransitionRequest, UpdateRequest,
 };
 
 pub use pad_domain as domain;
@@ -18,7 +18,7 @@ pub use pad_domain as domain;
 use pad_domain::{KernelError, MutationOutcome, Task, Workflow};
 
 #[derive(Debug, Clone)]
-pub struct TaskAddOutcome {
+pub struct TaskMutationOutcome {
     pub task: Task,
     pub workflow_revision: i64,
     pub event_id: String,
@@ -41,7 +41,10 @@ pub trait Store: Send + Sync {
     fn transition_project(&self, req: TransitionRequest) -> Result<MutationOutcome, KernelError>;
 
     /// Add a proposed task to an existing workflow.
-    fn add_task(&self, req: TaskAddRequest) -> Result<TaskAddOutcome, KernelError>;
+    fn add_task(&self, req: TaskAddRequest) -> Result<TaskMutationOutcome, KernelError>;
+
+    /// Update or transition a task with the workflow's aggregate revision.
+    fn mutate_task(&self, req: TaskMutationRequest) -> Result<TaskMutationOutcome, KernelError>;
 
     /// Read authoritative state for one owner's workflow.
     fn get_workflow(
@@ -72,8 +75,12 @@ impl<T: Store + ?Sized> Store for std::sync::Arc<T> {
         (**self).transition_project(req)
     }
 
-    fn add_task(&self, req: TaskAddRequest) -> Result<TaskAddOutcome, KernelError> {
+    fn add_task(&self, req: TaskAddRequest) -> Result<TaskMutationOutcome, KernelError> {
         (**self).add_task(req)
+    }
+
+    fn mutate_task(&self, req: TaskMutationRequest) -> Result<TaskMutationOutcome, KernelError> {
+        (**self).mutate_task(req)
     }
 
     fn get_workflow(

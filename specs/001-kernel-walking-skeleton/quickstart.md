@@ -118,14 +118,6 @@ Expected: `idempotency_conflict`, with no state change. To test a stale revision
 use a new command ID and set `expected_revision` back to `1`; expected:
 `revision_conflict`, with no state or event change.
 
-## 9. Add a proposed task
-
-Submit `task.add` with the current workflow revision, a title, priority,
-`dependency_ids` and optional description/due date. Provenance references go in
-the envelope's `source_refs`. The command returns the created task in
-`proposed` state; `project.get` includes persisted tasks in the workflow state.
-Dependencies and source references must belong to the same workflow.
-
 ## 8. Activate, cancel and archive a project
 
 For a draft project, `project.activate` moves it to `active` at revision 2.
@@ -135,3 +127,22 @@ use `project.cancel` with a reason. `project.archive` can then archive the
 cancelled project. Each transition adds exactly one audit event. An invalid
 transition (for example, pausing a draft project) is refused without changing
 state.
+
+## 9. Create and move tasks
+
+Submit `task.add` with the current workflow revision, a title, priority,
+`dependency_ids` and optional description/due date. Provenance references go in
+the envelope's `source_refs`. The command returns the created task in
+`proposed` state; `project.get` includes persisted tasks in the workflow state.
+Dependencies and source references must belong to the same workflow.
+
+Use `task.ready` to move a proposed task to ready, `task.start` to begin it,
+`task.wait` to pause it, then `task.ready` or `task.start` to resume. Use
+`task.complete` from `in_progress` or `task.cancel` from any non-terminal
+state. Each command uses the latest workflow `expected_revision`. Dependencies
+must be completed before a task can become ready/start or complete.
+
+`task.update` changes only title, description, priority, due date or
+dependencies; dependency changes are allowed only while the task is
+`proposed` and reject unknown tasks or cycles. Every successful change
+increments both task and workflow revisions.

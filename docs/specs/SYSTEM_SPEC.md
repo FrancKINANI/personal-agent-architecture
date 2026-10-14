@@ -116,8 +116,8 @@ transport:
 - `project.cancel`: `draft`/`active`/`waiting`/`blocked` → `cancelled` (requires
   a reason);
 - `project.archive`: `active`/`completed`/`cancelled` → `archived`;
-- `task.add`, `task.update`, `task.complete`, `task.cancel`: task mutations bound
-  to a workflow;
+- `task.add`, `task.update`, `task.ready`, `task.start`, `task.wait`,
+  `task.complete`, `task.cancel`: task mutations bound to a workflow;
 - `decision.record`: record a decision attributed to its author and source;
 - `project.export`: produce a readable export of the workflow;
 - `project.delete`: delete working data and active events with a minimal
@@ -128,15 +128,17 @@ in-place mutations); the mapping above is normative. A transition not listed in
 the state matrix is refused.
 
 The current kernel implementation supports `project.create`, `project.get`,
-`project.list`, `project.update`, `task.add`, `project.activate`, `project.pause`,
-`project.resume`, `project.block`, `project.unblock`, `project.cancel` and
-`project.archive`. `project.complete` remains unsupported until retained-source
-references can be resolved and checked against every completion criterion.
-Other schema-defined commands are contracts only and are refused by the current
-implementation. `task.add` creates a `proposed` task; dependencies must already
-belong to the target workflow, and supplied source references must resolve to
-retained workflow events. Moving a task to `ready` remains unsupported until
-task transitions are implemented.
+`project.list`, `project.update`, `task.add`, `task.update`, `task.ready`,
+`task.start`, `task.wait`, `task.complete`, `task.cancel`, `project.activate`,
+`project.pause`, `project.resume`, `project.block`, `project.unblock`,
+`project.cancel` and `project.archive`. `project.complete` remains unsupported
+until retained-source references can be resolved and checked against every
+completion criterion. Other schema-defined commands are contracts only and are
+refused by the current implementation. Task dependencies must be distinct
+tasks in the same workflow, must not form a cycle, and must be completed before
+a guarded ready/start/complete transition succeeds. `task.add` creates a
+`proposed` task; its `source_refs` must resolve to retained events in that
+workflow.
 
 Natural-language commands are first interpreted into proposed commands. The
 kernel does not turn an ambiguous suggestion into a durable mutation without
@@ -202,6 +204,14 @@ unknown references and cycles are refused. The transitions `ready` →
 does not satisfy a dependency. An unfinished dependency places the dependent
 task in `waiting`; its resolution permits the explicit move to `ready`.
 
+The command mapping is explicit: `task.ready` performs `proposed`/`waiting` →
+`ready`; `task.start` performs `ready`/`waiting` → `in_progress`;
+`task.wait` performs `ready`/`in_progress` → `waiting`; `task.complete` and
+`task.cancel` perform their corresponding terminal transitions. `task.update`
+changes only title, description, priority, due date or dependencies. Updating
+dependencies is permitted only while a task is `proposed`, validates
+same-workflow membership and rejects cycles.
+
 The contract check also verifies the machine-readable guards of the matrix:
 criteria verified before project completion, dependencies satisfied before the
 protected task transitions, a valid approval before module activation, and
@@ -260,7 +270,8 @@ them.
 | `project.cancel` | `reason` | Cancels without deleting history |
 | `project.archive` | optional `reason` | Archives an active, completed or cancelled workflow |
 | `task.add` | `title`, optional `description`, `priority`, `dependency_ids`, optional `due_at`; provenance in envelope `source_refs` | Creates a `proposed` task |
-| `task.update` | `task_id`, changes to title, description, priority, due date or dependencies | Updates only that task |
+| `task.update` | `task_id`, non-empty `changes` to title, description, priority, due date or dependencies (dependencies only while `proposed`) | Updates the task and its workflow revision |
+| `task.ready` / `task.start` / `task.wait` | `task_id`, optional `reason` | Applies the named allowed transition |
 | `task.complete` | `task_id`, optional `completion_note` | Completes if mandatory dependencies are satisfied; otherwise returns `dependency_unavailable` with a reason |
 | `task.cancel` | `task_id`, `reason` | Cancels the task; dependent tasks stay explicitly blocked |
 | `decision.record` | `content` | Records a decision confirmed by the owner; an agent proposal alone is not enough |

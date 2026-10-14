@@ -9,7 +9,7 @@ invalid examples for every schema.
 
 | Path | Meaning |
 |---|---|
-| `valid/` | Instances that must validate, each matching exactly one root document of the `oneOf` in [`../core-contracts.schema.json`](../core-contracts.schema.json) (29 current examples). |
+| `valid/` | Instances that must validate, each matching exactly one root document of the `oneOf` in [`../core-contracts.schema.json`](../core-contracts.schema.json) (32 current examples). |
 | `invalid/` | Instances that must be rejected, each for the specific reason declared in `cases.json`. |
 | `cases.json` | Declares, per invalid example, the root branch it targets (`def`) and the error that must be reported (`expect`: `instancePath` + JSON Schema `keyword`). |
 | `../state-transitions.json` | Machine-readable allowed edges for project, task and module activation lifecycles. |
@@ -32,7 +32,7 @@ The same check runs in CI on every push and pull request
 - All nine root documents: `UserRequest`, `CommandDecision`, `ModuleInvocation`,
   `ModuleResponse`, `ModuleManifest`, `ApprovalRequest`, `WorkflowState`,
   `WorkflowEvent`, `KernelCommand`.
-- All **nineteen** kernel operations, each with a typed `input` selected through
+- All **twenty-two** kernel operations, each with a typed `input` selected through
   the conditional branches of `KernelCommand`. The target (`workflow_id`) and the
   concurrency precondition (`expected_revision`) live only on the envelope; the
   operation `input` carries payload only.

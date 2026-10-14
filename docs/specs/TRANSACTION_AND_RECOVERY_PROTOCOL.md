@@ -79,6 +79,11 @@ requests is not a shared snapshot.
    revision, and writes the task, `task.proposed` event and idempotency record in
    the same transaction. Dependency IDs and source references must resolve
    inside that workflow.
+   `task.update` and every task transition increment both the task-local and
+   workflow aggregate revisions, then persist the task snapshot, event and
+   idempotency record atomically. Dependency changes are checked for
+   same-workflow membership and cycles; guarded transitions re-read dependency
+   statuses under the write transaction.
 6. **Deletion branch.** After the idempotency and revision checks, but before
    deleting any SQLite rows, `project.delete` appends a minimal, durable
    deletion intent to the independent deletion ledger. The ledger must confirm

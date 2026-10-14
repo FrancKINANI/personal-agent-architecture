@@ -75,9 +75,10 @@ and acceptance gates in the roadmap and limitations ledger.
 
 The Rust workspace in `crates/` implements a growing deterministic kernel
 foundation: create, read, owner-scoped list, field update, proposed task
-creation and supported project lifecycle transitions. Schema-defined
-operations not explicitly implemented are refused. The CLI is not
-authenticated and is not ready for real project data.
+creation, task updates and task lifecycle transitions, and supported project
+lifecycle transitions. Schema-defined operations not explicitly implemented
+are refused. The CLI is not authenticated and is not ready for real project
+data.
 `mise install`
 provisions the pinned tools, then `mise run ci` runs everything CI runs (the
 contract checker plus the workspace build and tests). Equivalent direct

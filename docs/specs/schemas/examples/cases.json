@@ -69,6 +69,10 @@
       "def": "KernelCommand",
       "expect": [{ "instancePath": "/input", "keyword": "required" }]
     },
+    "KernelCommand.task.update.empty_changes.json": {
+      "def": "KernelCommand",
+      "expect": [{ "instancePath": "/input/changes", "keyword": "minProperties" }]
+    },
     "KernelCommand.project.delete.missing_confirmation_id.json": {
       "def": "KernelCommand",
       "expect": [{ "instancePath": "/input", "keyword": "required" }]
