@@ -1,0 +1,154 @@
+---
+description: "Task list for the kernel walking skeleton"
+---
+
+# Tasks: Kernel Walking Skeleton (Project Tracking)
+
+**Input**: Design documents from `specs/001-kernel-walking-skeleton/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/
+
+**Tests**: Included — SC-004 requires validator agreement with the canonical
+examples, and SC-002/SC-003 require reproducible assertions, so tests are
+explicitly requested.
+
+**Organization**: Tasks are grouped by user story, with the tests for a story
+listed before its implementation tasks. The delivered order was foundation →
+implementation → tests, so the checkboxes record what exists, not a red-green
+sequence.
+
+**Status**: All tasks delivered except the revision-conflict half of US3, which
+cannot be exercised until a mutation operation exists (see T021/T022).
+
+## Format: `[ID] [P?] [Story] Description`
+
+## Phase 1: Setup (Shared Infrastructure)
+
+- [x] T001 Create the Rust workspace and four crates (`Cargo.toml`, `crates/domain`, `crates/kernel`, `crates/store`, `crates/app`)
+- [x] T002 [P] Pin workspace dependencies (serde, serde_json, thiserror, time, uuid, sha2, jsonschema, rusqlite)
+- [x] T003 [P] Add `.mise.toml` tasks (`contract-check`, `build`, `test`, `ci`) and a CI job running `cargo test`
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+- [x] T004 Define domain types in `crates/domain/src/lib.rs` (ids, DataClass, ProjectStatus + allowed transitions, KernelCommand envelope, event, error taxonomy)
+- [x] T005 Define the `Store` trait and normalized `KernelError` codes in `crates/kernel/src/lib.rs`
+- [x] T006 Load and compile the canonical schema in `crates/kernel/src/validation.rs`
+- [x] T007 Open SQLite in `crates/store/src/sqlite.rs` (WAL, `synchronous = FULL`, foreign keys, schema DDL)
+- [x] T008 Create the CLI skeleton in `crates/app/src/main.rs` (parse `--db`, read command JSON, print JSON)
+
+**Checkpoint**: Workspace compiles and the CLI parses a command.
+
+---
+
+## Phase 3: User Story 1 - Create a project (Priority: P1) 🎯 MVP
+
+**Goal**: A valid `project.create` persists a `draft` workflow at revision 1 with
+its event atomically; an identical replay changes nothing.
+
+**Independent Test**: Run `project.create`, assert one workflow and one event;
+run it again, assert `replayed: true` and no new rows.
+
+### Tests for User Story 1
+
+- [x] T009 [P] [US1] Validator-agreement test in `crates/kernel/tests/schema_conformance.rs` over every canonical valid/invalid example
+- [x] T010 [P] [US1] Atomic-create integration test in `crates/store/tests/create.rs` (state + event in one commit; no partial state on error)
+- [x] T011 [P] [US1] Idempotent-replay test in `crates/store/tests/idempotency.rs` (same `command_id`, identical content)
+
+### Implementation for User Story 1
+
+- [x] T012 [US1] Implement `project.create` payload type and fingerprint canonicalization in `crates/domain/src/lib.rs`
+- [x] T013 [US1] Implement command validation in `crates/kernel/src/validation.rs`
+- [x] T014 [US1] Implement `create_project` in `crates/kernel/src/service.rs` (validate → authorize → store → result)
+- [x] T015 [US1] Implement the transactional create in `crates/store/src/sqlite.rs` (`BEGIN IMMEDIATE`, guarded insert, event, command log)
+- [x] T016 [US1] Wire `project.create` through `crates/app/src/main.rs`
+
+**Checkpoint**: User Story 1 is fully functional and independently testable.
+
+---
+
+## Phase 4: User Story 2 - Read authoritative state (Priority: P1)
+
+**Goal**: `project.get` renders persisted state in a fresh process.
+
+**Independent Test**: Create in one process, read in another against the same db.
+
+### Tests for User Story 2
+
+- [x] T017 [P] [US2] Read test (round-trips objective, criteria, status, revision; not-found is safe). **Placed in `crates/store/tests/create.rs`** rather than a separate `get.rs`: the read-back assertions belong with the write that produces the state, and a second file would duplicate the same harness. Cross-process reading is covered by T026.
+
+### Implementation for User Story 2
+
+- [x] T018 [US2] Implement read path in `crates/store/src/sqlite.rs`
+- [x] T019 [US2] Implement `get_project` and state rendering in `crates/kernel/src/service.rs`
+- [x] T020 [US2] Wire `project.get` through `crates/app/src/main.rs`
+
+**Checkpoint**: User Stories 1 and 2 both work independently.
+
+---
+
+## Phase 5: User Story 3 - Refuse conflicting writes (Priority: P2)
+
+**Goal**: Idempotency conflict and revision conflict are distinct, observable
+errors that change nothing.
+
+**Independent Test**: Same `command_id` with different content → idempotency
+conflict; mutation on a stale revision → revision conflict.
+
+### Tests for User Story 3
+
+- [x] T021 [P] [US3] Conflict tests in `crates/store/tests/conflicts.rs`. Covers the idempotency conflict (nothing persisted on refusal) and owner scoping. **The revision-conflict case is not written**: no mutation operation exists yet, so `expected_revision` can never be stale. It is deferred to the first update operation, which is where it becomes reachable.
+
+### Implementation for User Story 3
+
+- [x] T022 [US3] Implement fingerprint comparison in `crates/store/src/sqlite.rs`. **The revision guard is not implemented**, for the same reason: there is no operation that can present a stale `expected_revision`. `KernelError::RevisionConflict` exists in the taxonomy and is unused.
+- [x] T023 [US3] Map store outcomes to normalized error codes in `crates/kernel/src/service.rs`
+
+**Checkpoint**: All user stories independently functional.
+
+---
+
+## Phase 6: Polish & Cross-Cutting Concerns
+
+- [x] T024 [P] Update `TREE.md`, `README.md` and `.gitignore` for the new workspace. `.gitignore` gained `/target/`; `.pi/` and `.specify/` are committed, not ignored, because they carry the Spec Kit prompts and constitution.
+- [x] T025 [P] Add a CI job that runs `cargo test --workspace` alongside `contract-check` (`.github/workflows/rust.yml`)
+- [x] T026 Run the `quickstart.md` scenarios end to end and record the result
+
+## Verification record
+
+Run on 2026-10-14 against the workspace as it stands after T024/T025:
+
+| Check | Result |
+|---|---|
+| `cargo fmt --all --check` | clean |
+| `cargo build --workspace` | success |
+| `cargo test --workspace` | 9 tests passed, 0 failed (11 suites, doc-tests empty) |
+| `npm run check` (`tools/contract-check`) | 28 valid accepted, 49 invalid rejected, 41 allowed / 13 forbidden transitions |
+| `mise run ci` | passed |
+| `mise run spec-kit-check` | Spec Kit CLI ready |
+
+End-to-end `quickstart.md` run, all against a fresh database:
+
+| Step | Observed |
+|---|---|
+| create | `status: completed`, `new_revision: 1`, `replayed: false`, one `event_id` |
+| identical replay | `replayed: true`, same `workflow_id`, same revision, still 1 workflow / 1 event |
+| `project.get` in a fresh process | `state.status: draft`, `revision: 1`, title round-tripped |
+| same `command_id`, changed content | `idempotency_conflict`, exit 1, still 1 workflow / 1 event |
+
+Refusal paths verified through the CLI: unknown `input` field and invalid
+`maximum_data_class` → `schema_violation`; unknown top-level field, malformed
+JSON, unreadable file and a CLI/command operation mismatch → `invalid_envelope`;
+unknown `workflow_id` → `not_found`. All exit 1 and persist nothing.
+
+## Dependencies & Execution Order
+
+- Setup (Phase 1) → Foundational (Phase 2) → User Stories.
+- US1 and US2 are both P1; US2 depends only on the foundation and the same store.
+- US3 hardens the store built for US1.
+
+## Implementation Strategy
+
+MVP = Setup + Foundational + User Story 1. Deliver incrementally, validating each
+checkpoint with `cargo test`.

@@ -1,0 +1,329 @@
+//! Pure domain types for the personal-agent kernel.
+//!
+//! This crate has no I/O and no policy authority. It defines the canonical
+//! shapes, the project state machine and the error taxonomy that the kernel and
+//! the store share. Field names mirror
+//! `docs/specs/schemas/core-contracts.schema.json`.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+
+/// Contract version this build speaks.
+pub const COMMAND_VERSION: &str = "1.0";
+
+/// Data sensitivity classes, most restrictive last.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DataClass {
+    #[serde(rename = "D0")]
+    D0,
+    #[serde(rename = "D1")]
+    D1,
+    #[serde(rename = "D2")]
+    D2,
+    #[serde(rename = "D3")]
+    D3,
+    #[serde(rename = "unknown")]
+    Unknown,
+}
+
+impl DataClass {
+    /// Rank by restrictiveness, used to take the most restrictive of a set.
+    pub fn rank(self) -> u8 {
+        match self {
+            DataClass::D0 => 0,
+            DataClass::D1 => 1,
+            DataClass::D2 => 2,
+            DataClass::D3 => 3,
+            DataClass::Unknown => 4,
+        }
+    }
+}
+
+/// Who authored a command or event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ActorType {
+    Owner,
+    Kernel,
+    Module,
+    Agent,
+    Adapter,
+}
+
+/// Attribution for a command whose author differs from the owner principal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Origin {
+    pub actor_type: ActorType,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal_ref: Option<String>,
+}
+
+/// Project lifecycle states (see `state-transitions.json`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProjectStatus {
+    Draft,
+    Active,
+    Waiting,
+    Blocked,
+    Completed,
+    Cancelled,
+    Archived,
+}
+
+impl ProjectStatus {
+    /// Whether the project state machine allows a direct transition.
+    pub fn can_transition_to(self, to: ProjectStatus) -> bool {
+        use ProjectStatus::*;
+        matches!(
+            (self, to),
+            (Draft, Active)
+                | (Draft, Cancelled)
+                | (Active, Waiting)
+                | (Active, Blocked)
+                | (Active, Completed)
+                | (Active, Cancelled)
+                | (Active, Archived)
+                | (Waiting, Active)
+                | (Waiting, Blocked)
+                | (Waiting, Cancelled)
+                | (Blocked, Active)
+                | (Blocked, Cancelled)
+                | (Completed, Archived)
+                | (Cancelled, Archived)
+        )
+    }
+}
+
+/// The command envelope. `workflow_id` and `expected_revision` live here and
+/// nowhere else; `input` carries operation payload only.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KernelCommand {
+    pub command_version: String,
+    pub command_id: String,
+    pub request_id: String,
+    pub principal_id: String,
+    pub operation: String,
+    pub workflow_id: Option<String>,
+    pub expected_revision: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+    pub input: Value,
+    #[serde(default)]
+    pub source_refs: Vec<String>,
+    pub trace_id: String,
+}
+
+impl KernelCommand {
+    /// Canonical request fingerprint over every semantically relevant field.
+    ///
+    /// `serde_json` serializes object keys in sorted order, so this
+    /// serialization is stable for a given value.
+    pub fn fingerprint(&self) -> String {
+        let canonical = serde_json::json!({
+            "principal_id": self.principal_id,
+            "origin": self.origin,
+            "operation": self.operation,
+            "workflow_id": self.workflow_id,
+            "expected_revision": self.expected_revision,
+            "input": self.input,
+            "source_refs": self.source_refs,
+        });
+        let bytes = serde_json::to_vec(&canonical).unwrap_or_default();
+        let digest = Sha256::digest(&bytes);
+        format!("sha256:{digest:x}")
+    }
+
+    /// Actor kind recorded on the produced event.
+    pub fn actor_type(&self) -> ActorType {
+        self.origin
+            .as_ref()
+            .map(|o| o.actor_type)
+            .unwrap_or(ActorType::Owner)
+    }
+
+    /// Actor reference (`id@version`) recorded on the produced event.
+    pub fn actor_ref(&self) -> Option<String> {
+        let o = self.origin.as_ref()?;
+        match (&o.actor_id, &o.actor_version) {
+            (Some(id), Some(v)) => Some(format!("{id}@{v}")),
+            (Some(id), None) => Some(id.clone()),
+            _ => None,
+        }
+    }
+}
+
+/// The `project.create` payload extracted after validation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectCreateInput {
+    pub title: String,
+    pub objective: String,
+    pub completion_criteria: Vec<String>,
+    pub maximum_data_class: DataClass,
+}
+
+/// Authoritative project state, as persisted and rendered.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Workflow {
+    pub workflow_id: String,
+    pub owner_id: String,
+    pub title: String,
+    pub objective: String,
+    pub completion_criteria: Vec<String>,
+    pub status: ProjectStatus,
+    pub maximum_data_class: DataClass,
+    pub revision: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// An append-only, attributed audit event.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WorkflowEvent {
+    pub event_id: String,
+    pub workflow_id: String,
+    pub sequence: i64,
+    pub event_type: String,
+    pub actor_type: ActorType,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_ref: Option<String>,
+    pub command_id: String,
+    pub occurred_at: String,
+    pub payload: Value,
+}
+
+/// Outcome of an applied or replayed mutation.
+#[derive(Debug, Clone)]
+pub enum MutationOutcome {
+    Applied {
+        workflow_id: String,
+        new_revision: i64,
+        event_id: String,
+    },
+    Replayed {
+        workflow_id: String,
+        new_revision: i64,
+        event_id: String,
+    },
+}
+
+/// Normalized kernel error taxonomy. Each maps to a stable wire code.
+#[derive(Debug, thiserror::Error)]
+pub enum KernelError {
+    #[error("invalid envelope: {0}")]
+    InvalidEnvelope(String),
+    #[error("schema violation: {0}")]
+    SchemaViolation(String),
+    #[error("unsupported version: {0}")]
+    UnsupportedVersion(String),
+    #[error("forbidden: {0}")]
+    Forbidden(String),
+    #[error("revision conflict")]
+    RevisionConflict,
+    #[error("idempotency conflict")]
+    IdempotencyConflict,
+    #[error("storage unavailable: {0}")]
+    StorageUnavailable(String),
+    #[error("not found")]
+    NotFound,
+    #[error("internal error: {0}")]
+    Internal(String),
+}
+
+impl KernelError {
+    /// Stable wire code for this error.
+    pub fn code(&self) -> &'static str {
+        match self {
+            KernelError::InvalidEnvelope(_) => "invalid_envelope",
+            KernelError::SchemaViolation(_) => "schema_violation",
+            KernelError::UnsupportedVersion(_) => "unsupported_version",
+            KernelError::Forbidden(_) => "forbidden",
+            KernelError::RevisionConflict => "revision_conflict",
+            KernelError::IdempotencyConflict => "idempotency_conflict",
+            KernelError::StorageUnavailable(_) => "storage_unavailable",
+            KernelError::NotFound => "not_found",
+            KernelError::Internal(_) => "internal_error",
+        }
+    }
+
+    /// Whether a caller may sensibly retry. Never implies an automatic retry.
+    pub fn retryable(&self) -> bool {
+        matches!(self, KernelError::StorageUnavailable(_))
+    }
+}
+
+/// Generate an opaque, prefixed identifier.
+pub fn new_id(prefix: &str) -> String {
+    format!("{prefix}-{}", uuid::Uuid::new_v4())
+}
+
+/// Current UTC time as an RFC 3339 timestamp.
+pub fn now_rfc3339() -> String {
+    time::OffsetDateTime::now_utc()
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap_or_else(|_| "1970-01-01T00:00:00Z".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cmd() -> KernelCommand {
+        serde_json::from_value(serde_json::json!({
+            "command_version": "1.0",
+            "command_id": "cmd-1",
+            "request_id": "req-1",
+            "principal_id": "owner-1",
+            "operation": "project.create",
+            "workflow_id": null,
+            "expected_revision": null,
+            "input": {"title": "t", "objective": "o", "completion_criteria": ["c"], "maximum_data_class": "D2"},
+            "source_refs": [],
+            "trace_id": "trace-1"
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn fingerprint_is_stable_and_covers_provenance() {
+        let a = cmd();
+        assert_eq!(a.fingerprint(), cmd().fingerprint());
+
+        let mut b = cmd();
+        b.source_refs.push("evt-9".into());
+        assert_ne!(
+            a.fingerprint(),
+            b.fingerprint(),
+            "provenance must affect the fingerprint"
+        );
+
+        let mut c = cmd();
+        c.origin = Some(Origin {
+            actor_type: ActorType::Agent,
+            actor_id: Some("agent-x".into()),
+            actor_version: Some("1.0.0".into()),
+            proposal_ref: None,
+        });
+        assert_ne!(
+            a.fingerprint(),
+            c.fingerprint(),
+            "origin must affect the fingerprint"
+        );
+    }
+
+    #[test]
+    fn project_state_machine_matches_matrix() {
+        assert!(ProjectStatus::Draft.can_transition_to(ProjectStatus::Active));
+        assert!(ProjectStatus::Active.can_transition_to(ProjectStatus::Archived));
+        assert!(!ProjectStatus::Draft.can_transition_to(ProjectStatus::Completed));
+        assert!(!ProjectStatus::Archived.can_transition_to(ProjectStatus::Active));
+    }
+}

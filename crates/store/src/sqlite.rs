@@ -1,0 +1,323 @@
+//! SQLite persistence implementing the transaction/recovery protocol:
+//! `BEGIN IMMEDIATE`, guarded writes, state + event + command log in one commit.
+
+use std::path::Path;
+use std::sync::Mutex;
+
+use pad_domain::{ActorType, DataClass, KernelError, MutationOutcome, ProjectStatus, Workflow};
+use pad_kernel::{CreateRequest, Store};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+
+const DDL: &str = "
+PRAGMA journal_mode=WAL;
+PRAGMA synchronous=FULL;
+PRAGMA foreign_keys=ON;
+CREATE TABLE IF NOT EXISTS workflow (
+    workflow_id         TEXT PRIMARY KEY,
+    owner_id            TEXT NOT NULL,
+    title               TEXT NOT NULL,
+    objective           TEXT NOT NULL,
+    completion_criteria TEXT NOT NULL,
+    status              TEXT NOT NULL,
+    maximum_data_class  TEXT NOT NULL,
+    revision            INTEGER NOT NULL,
+    created_at          TEXT NOT NULL,
+    updated_at          TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS workflow_event (
+    event_id    TEXT PRIMARY KEY,
+    workflow_id TEXT NOT NULL,
+    sequence    INTEGER NOT NULL,
+    event_type  TEXT NOT NULL,
+    actor_type  TEXT NOT NULL,
+    actor_ref   TEXT,
+    command_id  TEXT NOT NULL,
+    occurred_at TEXT NOT NULL,
+    payload     TEXT NOT NULL,
+    UNIQUE (workflow_id, sequence)
+);
+CREATE TABLE IF NOT EXISTS command_log (
+    command_id    TEXT PRIMARY KEY,
+    fingerprint   TEXT NOT NULL,
+    workflow_id   TEXT,
+    base_revision INTEGER,
+    new_revision  INTEGER,
+    event_id      TEXT
+);
+";
+
+fn storage(e: rusqlite::Error) -> KernelError {
+    KernelError::StorageUnavailable(e.to_string())
+}
+
+fn internal(msg: impl Into<String>) -> KernelError {
+    KernelError::Internal(msg.into())
+}
+
+fn status_wire(s: ProjectStatus) -> &'static str {
+    match s {
+        ProjectStatus::Draft => "draft",
+        ProjectStatus::Active => "active",
+        ProjectStatus::Waiting => "waiting",
+        ProjectStatus::Blocked => "blocked",
+        ProjectStatus::Completed => "completed",
+        ProjectStatus::Cancelled => "cancelled",
+        ProjectStatus::Archived => "archived",
+    }
+}
+
+fn status_parse(s: &str) -> Result<ProjectStatus, KernelError> {
+    Ok(match s {
+        "draft" => ProjectStatus::Draft,
+        "active" => ProjectStatus::Active,
+        "waiting" => ProjectStatus::Waiting,
+        "blocked" => ProjectStatus::Blocked,
+        "completed" => ProjectStatus::Completed,
+        "cancelled" => ProjectStatus::Cancelled,
+        "archived" => ProjectStatus::Archived,
+        other => {
+            return Err(internal(format!(
+                "unknown project status in store: {other}"
+            )));
+        }
+    })
+}
+
+fn class_wire(c: DataClass) -> &'static str {
+    match c {
+        DataClass::D0 => "D0",
+        DataClass::D1 => "D1",
+        DataClass::D2 => "D2",
+        DataClass::D3 => "D3",
+        DataClass::Unknown => "unknown",
+    }
+}
+
+fn class_parse(s: &str) -> Result<DataClass, KernelError> {
+    Ok(match s {
+        "D0" => DataClass::D0,
+        "D1" => DataClass::D1,
+        "D2" => DataClass::D2,
+        "D3" => DataClass::D3,
+        "unknown" => DataClass::Unknown,
+        other => return Err(internal(format!("unknown data class in store: {other}"))),
+    })
+}
+
+fn actor_wire(a: ActorType) -> &'static str {
+    match a {
+        ActorType::Owner => "owner",
+        ActorType::Kernel => "kernel",
+        ActorType::Module => "module",
+        ActorType::Agent => "agent",
+        ActorType::Adapter => "adapter",
+    }
+}
+
+/// A single-writer SQLite store.
+pub struct SqliteStore {
+    conn: Mutex<Connection>,
+}
+
+impl SqliteStore {
+    /// Open (creating if needed) the database and apply pragmas and schema.
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, KernelError> {
+        let conn = Connection::open(path).map_err(storage)?;
+        conn.execute_batch(DDL).map_err(storage)?;
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
+    }
+
+    /// Open an in-memory database (tests).
+    pub fn open_in_memory() -> Result<Self, KernelError> {
+        let conn = Connection::open_in_memory().map_err(storage)?;
+        conn.execute_batch(DDL).map_err(storage)?;
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
+    }
+
+    fn lock(&self) -> Result<std::sync::MutexGuard<'_, Connection>, KernelError> {
+        self.conn
+            .lock()
+            .map_err(|_| internal("store mutex poisoned"))
+    }
+
+    /// Number of workflow rows. Used by tests and diagnostics.
+    pub fn count_workflows(&self) -> Result<i64, KernelError> {
+        self.lock()?
+            .query_row("SELECT COUNT(*) FROM workflow", [], |r| r.get(0))
+            .map_err(storage)
+    }
+
+    /// Number of event rows. Used by tests and diagnostics.
+    pub fn count_events(&self) -> Result<i64, KernelError> {
+        self.lock()?
+            .query_row("SELECT COUNT(*) FROM workflow_event", [], |r| r.get(0))
+            .map_err(storage)
+    }
+}
+
+impl Store for SqliteStore {
+    fn create_project(&self, req: CreateRequest) -> Result<MutationOutcome, KernelError> {
+        let mut conn = self.lock()?;
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(storage)?;
+
+        // 1. Idempotency check on the primary key.
+        let existing = tx
+            .query_row(
+                "SELECT fingerprint, workflow_id, new_revision, event_id \
+                 FROM command_log WHERE command_id = ?1",
+                params![req.command_id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, Option<String>>(1)?,
+                        row.get::<_, Option<i64>>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(storage)?;
+
+        if let Some((fingerprint, workflow_id, revision, event_id)) = existing {
+            if fingerprint == req.fingerprint {
+                return Ok(MutationOutcome::Replayed {
+                    workflow_id: workflow_id.unwrap_or_default(),
+                    new_revision: revision.unwrap_or(0),
+                    event_id: event_id.unwrap_or_default(),
+                });
+            }
+            return Err(KernelError::IdempotencyConflict);
+        }
+
+        // 2. Insert the workflow at revision 1.
+        let criteria = serde_json::to_string(&req.completion_criteria)
+            .map_err(|e| internal(format!("criteria serialize: {e}")))?;
+        tx.execute(
+            "INSERT INTO workflow \
+             (workflow_id, owner_id, title, objective, completion_criteria, status, \
+              maximum_data_class, revision, created_at, updated_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?8)",
+            params![
+                req.workflow_id,
+                req.principal_id,
+                req.title,
+                req.objective,
+                criteria,
+                status_wire(ProjectStatus::Draft),
+                class_wire(req.maximum_data_class),
+                req.now,
+            ],
+        )
+        .map_err(storage)?;
+
+        // 3. Insert the matching event, sequence 1.
+        let payload = serde_json::json!({ "status": "draft", "revision": 1 }).to_string();
+        tx.execute(
+            "INSERT INTO workflow_event \
+             (event_id, workflow_id, sequence, event_type, actor_type, actor_ref, \
+              command_id, occurred_at, payload) \
+             VALUES (?1, ?2, 1, 'project.created', ?3, ?4, ?5, ?6, ?7)",
+            params![
+                req.event_id,
+                req.workflow_id,
+                actor_wire(req.actor_type),
+                req.actor_ref,
+                req.command_id,
+                req.now,
+                payload,
+            ],
+        )
+        .map_err(storage)?;
+
+        // 4. Insert the command log entry.
+        tx.execute(
+            "INSERT INTO command_log \
+             (command_id, fingerprint, workflow_id, base_revision, new_revision, event_id) \
+             VALUES (?1, ?2, ?3, NULL, 1, ?4)",
+            params![
+                req.command_id,
+                req.fingerprint,
+                req.workflow_id,
+                req.event_id
+            ],
+        )
+        .map_err(storage)?;
+
+        tx.commit().map_err(storage)?;
+
+        Ok(MutationOutcome::Applied {
+            workflow_id: req.workflow_id,
+            new_revision: 1,
+            event_id: req.event_id,
+        })
+    }
+
+    fn get_workflow(
+        &self,
+        owner_id: &str,
+        workflow_id: &str,
+    ) -> Result<Option<Workflow>, KernelError> {
+        let conn = self.lock()?;
+        let raw = conn
+            .query_row(
+                "SELECT workflow_id, owner_id, title, objective, completion_criteria, \
+                        status, maximum_data_class, revision, created_at, updated_at \
+                 FROM workflow WHERE workflow_id = ?1 AND owner_id = ?2",
+                params![workflow_id, owner_id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, i64>(7)?,
+                        row.get::<_, String>(8)?,
+                        row.get::<_, String>(9)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(storage)?;
+
+        let Some((
+            id,
+            owner,
+            title,
+            objective,
+            criteria,
+            status,
+            class,
+            revision,
+            created,
+            updated,
+        )) = raw
+        else {
+            return Ok(None);
+        };
+
+        let completion_criteria: Vec<String> = serde_json::from_str(&criteria)
+            .map_err(|e| internal(format!("criteria parse: {e}")))?;
+
+        Ok(Some(Workflow {
+            workflow_id: id,
+            owner_id: owner,
+            title,
+            objective,
+            completion_criteria,
+            status: status_parse(&status)?,
+            maximum_data_class: class_parse(&class)?,
+            revision,
+            created_at: created,
+            updated_at: updated,
+        }))
+    }
+}

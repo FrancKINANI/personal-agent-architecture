@@ -1,0 +1,132 @@
+//! Application services: the kernel's command path.
+
+use pad_domain::{
+    ActorType, COMMAND_VERSION, DataClass, KernelCommand, KernelError, MutationOutcome,
+    ProjectCreateInput, Workflow, new_id, now_rfc3339,
+};
+
+use crate::Store;
+use crate::validation;
+
+/// A validated, authorized `project.create` request handed to the store.
+#[derive(Debug, Clone)]
+pub struct CreateRequest {
+    pub command_id: String,
+    pub principal_id: String,
+    pub fingerprint: String,
+    pub workflow_id: String,
+    pub event_id: String,
+    pub title: String,
+    pub objective: String,
+    pub completion_criteria: Vec<String>,
+    pub maximum_data_class: DataClass,
+    pub actor_type: ActorType,
+    pub actor_ref: Option<String>,
+    pub now: String,
+}
+
+/// Stable, serializable result of a command.
+#[derive(Debug, Clone)]
+pub struct CommandResult {
+    pub status: &'static str,
+    pub command_id: String,
+    pub operation: String,
+    pub workflow_id: Option<String>,
+    pub new_revision: Option<i64>,
+    pub event_id: Option<String>,
+    pub replayed: bool,
+    pub state: Option<Workflow>,
+}
+
+/// Executes commands against a store. Holds no authoritative state itself.
+pub struct ApplicationService<S: Store> {
+    store: S,
+}
+
+impl<S: Store> ApplicationService<S> {
+    pub fn new(store: S) -> Self {
+        Self { store }
+    }
+
+    /// Validate, authorize and dispatch one command.
+    pub fn execute(&self, cmd: &KernelCommand) -> Result<CommandResult, KernelError> {
+        if cmd.command_version != COMMAND_VERSION {
+            return Err(KernelError::UnsupportedVersion(cmd.command_version.clone()));
+        }
+        validation::validate_command(cmd)?;
+        match cmd.operation.as_str() {
+            "project.create" => self.create_project(cmd),
+            "project.get" => self.get_project(cmd),
+            other => Err(KernelError::Forbidden(format!(
+                "operation not implemented in this slice: {other}"
+            ))),
+        }
+    }
+
+    fn create_project(&self, cmd: &KernelCommand) -> Result<CommandResult, KernelError> {
+        let input: ProjectCreateInput = serde_json::from_value(cmd.input.clone())
+            .map_err(|e| KernelError::SchemaViolation(format!("project.create input: {e}")))?;
+
+        let request = CreateRequest {
+            command_id: cmd.command_id.clone(),
+            principal_id: cmd.principal_id.clone(),
+            fingerprint: cmd.fingerprint(),
+            workflow_id: new_id("wf"),
+            event_id: new_id("evt"),
+            title: input.title,
+            objective: input.objective,
+            completion_criteria: input.completion_criteria,
+            maximum_data_class: input.maximum_data_class,
+            actor_type: cmd.actor_type(),
+            actor_ref: cmd.actor_ref(),
+            now: now_rfc3339(),
+        };
+
+        let outcome = self.store.create_project(request)?;
+        let (workflow_id, new_revision, event_id, replayed) = match outcome {
+            MutationOutcome::Applied {
+                workflow_id,
+                new_revision,
+                event_id,
+            } => (workflow_id, new_revision, event_id, false),
+            MutationOutcome::Replayed {
+                workflow_id,
+                new_revision,
+                event_id,
+            } => (workflow_id, new_revision, event_id, true),
+        };
+
+        Ok(CommandResult {
+            status: "completed",
+            command_id: cmd.command_id.clone(),
+            operation: cmd.operation.clone(),
+            workflow_id: Some(workflow_id),
+            new_revision: Some(new_revision),
+            event_id: Some(event_id),
+            replayed,
+            state: None,
+        })
+    }
+
+    fn get_project(&self, cmd: &KernelCommand) -> Result<CommandResult, KernelError> {
+        let workflow_id = cmd.workflow_id.clone().ok_or_else(|| {
+            KernelError::InvalidEnvelope("project.get requires workflow_id".into())
+        })?;
+
+        let state = self
+            .store
+            .get_workflow(&cmd.principal_id, &workflow_id)?
+            .ok_or(KernelError::NotFound)?;
+
+        Ok(CommandResult {
+            status: "completed",
+            command_id: cmd.command_id.clone(),
+            operation: cmd.operation.clone(),
+            workflow_id: Some(workflow_id),
+            new_revision: Some(state.revision),
+            event_id: None,
+            replayed: false,
+            state: Some(state),
+        })
+    }
+}

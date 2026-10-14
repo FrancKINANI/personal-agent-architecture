@@ -1,0 +1,79 @@
+# Phase 1 Data Model: Kernel Walking Skeleton
+
+Field names and constraints mirror `docs/specs/schemas/core-contracts.schema.json`
+and `docs/specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md`.
+
+## KernelCommand (envelope)
+
+| Field | Type | Constraint |
+|---|---|---|
+| `command_version` | string | const `"1.0"` |
+| `command_id` | id | required, opaque, unique |
+| `request_id` | id | required |
+| `principal_id` | id | required; the owner principal |
+| `operation` | enum | one of the implemented operations |
+| `workflow_id` | string \| null | target; **envelope only** |
+| `expected_revision` | integer \| null | concurrency precondition; **envelope only** |
+| `origin` | object \| null | `actor_type`, `actor_id`, `actor_version`, `proposal_ref` |
+| `input` | object | operation payload only |
+| `source_refs` | id[] | provenance |
+| `trace_id` | id | required |
+
+## Operation payloads (input)
+
+- **project.create**: `title` (1..512), `objective` (0..10000),
+  `completion_criteria` (1..100 strings), `maximum_data_class` (D0..D3|unknown).
+- **project.get**: empty object.
+
+## Workflow (persisted)
+
+| Field | Type | Rule |
+|---|---|---|
+| `workflow_id` | id | primary key |
+| `owner_id` | id | the owner principal |
+| `title` | string | required |
+| `objective` | string | required |
+| `completion_criteria` | string[] | at least one |
+| `status` | enum | `draft`…`archived`; created as `draft` |
+| `maximum_data_class` | enum | D0..D3 or unknown |
+| `revision` | integer | starts at 1, monotonic |
+| `created_at` / `updated_at` | timestamp | RFC 3339 UTC |
+
+## WorkflowEvent (persisted, append-only)
+
+| Field | Type | Rule |
+|---|---|---|
+| `event_id` | id | primary key |
+| `workflow_id` | id | foreign key (during workflow lifetime) |
+| `sequence` | integer | 1.., `UNIQUE(workflow_id, sequence)` |
+| `event_type` | string | e.g. `project.created` |
+| `actor_type` | enum | `owner`/`kernel`/`module`/`agent`/`adapter` |
+| `actor_ref` | string | actor id@version when applicable |
+| `command_id` | id | the command that produced it |
+| `occurred_at` | timestamp | RFC 3339 UTC |
+| `payload` | object | minimal |
+
+## CommandLog (persisted)
+
+| Field | Type | Rule |
+|---|---|---|
+| `command_id` | id | primary key |
+| `fingerprint` | string | SHA-256 of the canonical request |
+| `workflow_id` | id \| null | resulting workflow |
+| `base_revision` | integer \| null | expected revision |
+| `new_revision` | integer \| null | resulting revision |
+| `event_id` | id \| null | resulting event |
+
+## State transition (this slice)
+
+- `project.create` inserts a workflow at `draft`, revision 1, and event
+  `project.created` at sequence 1.
+- `project.get` performs no mutation.
+
+## Validation rules
+
+- Unknown fields are rejected at every level (`additionalProperties: false`).
+- Text lengths and array sizes are bounded as in the schema.
+- `expected_revision` must equal the stored revision for any mutation.
+- A repeated `command_id` with the same fingerprint returns the stored result;
+  with a different fingerprint it is refused as an idempotency conflict.

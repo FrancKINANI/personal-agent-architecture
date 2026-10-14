@@ -28,8 +28,15 @@ architecture.
 
 ## Current state
 
-The repository is documentation-first: there is no application code and no
-deployment. The product is a kernel-based system, not a single agent: project
+The repository is documentation-first: the decisions, contracts and
+specifications come before the code, and there is no deployment. The first
+executable slice now exists under `crates/`: a Rust workspace that implements
+project creation as a kernel walking skeleton, from the validated command to the
+SQLite transaction. It covers only what
+[`specs/001-kernel-walking-skeleton/spec.md`](specs/001-kernel-walking-skeleton/spec.md)
+fixes; the rest of the vision is still specification.
+
+The product is a kernel-based system, not a single agent: project
 tracking is the first domain, and several agents can contribute to one common
 authoritative history through the views and permissions computed by the kernel.
 The product is private and is not planned for open-source publication; the
@@ -59,7 +66,18 @@ specifications are coherent and the owner accepts the known limits.
 10. [Limitations and open questions](docs/architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md)
 11. [Decision register](docs/architecture/DECISION_REGISTER.md)
 
+## Working on the code
+
+The Rust workspace in `crates/` implements the first slice. `mise install`
+provisions the pinned tools, then `mise run ci` runs everything CI runs (the
+contract checker plus the workspace build and tests). Equivalent direct
+commands are `cargo test --workspace` from the repository root and
+`npm run check` inside `tools/contract-check/`. The end-to-end command line is
+documented in the [walking skeleton
+quickstart](specs/001-kernel-walking-skeleton/quickstart.md).
+
 ## Actual tree
 
-See [TREE.md](TREE.md). The repository stays documentation-first: the code, test
-and deployment directories are not yet present.
+See [TREE.md](TREE.md). The repository stays documentation-first: no deployment
+or runtime service is present yet, and the executable code is limited to the
+kernel walking skeleton.
