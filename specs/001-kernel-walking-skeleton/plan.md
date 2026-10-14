@@ -7,13 +7,14 @@
 ## Summary
 
 Build the thinnest end-to-end path through the kernel: typed commands for
-`project.create`, `project.get`, revision-guarded `project.update` and the
-supported explicit project transitions are validated against the canonical
-JSON Schema, authorized against the owner principal, and persisted so state,
-revision and audit event are written in one atomic step. Reads render
-authoritative storage only. Idempotency by `command_id` and optimistic
-concurrency by `expected_revision` are proven by tests. No modules, models,
-external effects or remote traffic are involved.
+`project.create`, `project.get`, owner-scoped `project.list`, revision-guarded
+`project.update` and supported explicit project transitions are validated
+against the canonical JSON Schema and persisted with state, revision and audit
+event in one atomic step. Reads render authoritative storage only. Idempotency
+by `command_id` and optimistic concurrency by `expected_revision` are proven by
+tests. The current CLI scopes data by the submitted principal ID but does not
+authenticate that principal. No modules, models, external effects or remote
+traffic are involved.
 
 ## Technical Context
 
@@ -33,7 +34,7 @@ external effects or remote traffic are involved.
 
 **Constraints**: no network access during tests; no external effect; bounded input sizes; fail closed on unknown/invalid input
 
-**Scale/Scope**: one owner, one host; create/get/update and explicit project
+**Scale/Scope**: one host; create/get/list/update and explicit project
 transitions except `project.complete` (pending retained-source evidence checks)
 
 ## Constitution Check
@@ -48,8 +49,8 @@ transitions except `project.complete` (pending retained-source evidence checks)
 | IV. Human control | Only owner-principal commands are accepted; the actor is recorded on every mutation. |
 | V. Data must survive change | State + revision + event are written in one SQLite transaction; recovery reads authoritative state. |
 | VI. Test-first at the contract boundary | A validator-agreement test over the canonical examples is written before the store code. |
-| VII. Least privilege | No capability is granted beyond the two operations; no ambient access. |
-| VIII. Simplicity | Four small crates, two operations, no speculative abstraction. |
+| VII. Least privilege | The CLI exposes no capability plugins or external effects; owner authentication is not implemented. |
+| VIII. Simplicity | Four small crates, a deliberately partial command set, no speculative abstraction. |
 
 No violations; Complexity Tracking is not required.
 

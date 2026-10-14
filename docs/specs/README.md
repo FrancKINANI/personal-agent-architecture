@@ -1,8 +1,9 @@
 # Implementation specifications
 
-These documents are the normative basis to re-read before code begins.
-Architecture documents explain choices and rationale; specifications define the
-required behavior.
+These documents are the normative basis for implementation. Architecture
+documents explain choices and rationale; specifications define the required
+behavior. A specified operation is not necessarily implemented; consult the
+feature's implementation status and tests.
 
 ## Reading order
 
@@ -35,8 +36,10 @@ required behavior.
 
 - **Specified:** the required behavior or boundary is documented; it is not
   implemented or proven merely because it is written.
-- **Open before code:** must be decided or explicitly bounded before the first
-  application implementation begins.
+- **Open before pilot:** blocks real-data use or the named feature, not
+  continued work on the deterministic kernel foundation.
+- **Implemented subset:** only the operations listed in the current implementation
+  status are executable; the larger canonical schema does not imply support.
 - **Validate before pilot:** a design exists but evidence is still required.
 - **Open before feature:** blocks only the named future capability.
 - **Deferred:** intentionally outside the present scope until a trigger appears.

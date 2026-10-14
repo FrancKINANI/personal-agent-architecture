@@ -4,8 +4,14 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use pad_domain::{ActorType, DataClass, KernelError, MutationOutcome, ProjectStatus, Workflow};
-use pad_kernel::{CreateRequest, Store, TransitionRequest, UpdateRequest};
+use pad_domain::{
+    ActorType, DataClass, Decision, KernelError, MutationOutcome, ProjectStatus, Task,
+    TaskPriority, TaskStatus, Workflow,
+};
+use pad_kernel::{
+    CreateRequest, ListRequest, Store, TaskAddOutcome, TaskAddRequest, TransitionRequest,
+    UpdateRequest,
+};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 
 const DDL: &str = "
@@ -23,6 +29,20 @@ CREATE TABLE IF NOT EXISTS workflow (
     revision            INTEGER NOT NULL,
     created_at          TEXT NOT NULL,
     updated_at          TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS task (
+    task_id         TEXT PRIMARY KEY,
+    workflow_id     TEXT NOT NULL REFERENCES workflow(workflow_id),
+    title           TEXT NOT NULL,
+    description     TEXT,
+    status          TEXT NOT NULL,
+    priority        TEXT NOT NULL,
+    dependency_ids  TEXT NOT NULL,
+    due_at          TEXT,
+    source_refs     TEXT NOT NULL,
+    revision        INTEGER NOT NULL,
+    created_at      TEXT NOT NULL,
+    updated_at      TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS workflow_event (
     event_id    TEXT PRIMARY KEY,
@@ -104,6 +124,86 @@ fn class_parse(s: &str) -> Result<DataClass, KernelError> {
     })
 }
 
+fn task_status_parse(s: &str) -> Result<TaskStatus, KernelError> {
+    Ok(match s {
+        "proposed" => TaskStatus::Proposed,
+        "ready" => TaskStatus::Ready,
+        "in_progress" => TaskStatus::InProgress,
+        "waiting" => TaskStatus::Waiting,
+        "completed" => TaskStatus::Completed,
+        "cancelled" => TaskStatus::Cancelled,
+        other => return Err(internal(format!("unknown task status in store: {other}"))),
+    })
+}
+
+fn task_priority_parse(s: &str) -> Result<TaskPriority, KernelError> {
+    Ok(match s {
+        "low" => TaskPriority::Low,
+        "normal" => TaskPriority::Normal,
+        "high" => TaskPriority::High,
+        "urgent" => TaskPriority::Urgent,
+        other => return Err(internal(format!("unknown task priority in store: {other}"))),
+    })
+}
+
+fn load_tasks(conn: &Connection, workflow_id: &str) -> Result<Vec<Task>, KernelError> {
+    let mut statement = conn
+        .prepare(
+            "SELECT task_id, title, description, status, priority, dependency_ids, due_at, \
+                    source_refs, revision, created_at, updated_at \
+             FROM task WHERE workflow_id = ?1 ORDER BY task_id",
+        )
+        .map_err(storage)?;
+    let rows = statement
+        .query_map(params![workflow_id], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Option<String>>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, String>(4)?,
+                row.get::<_, String>(5)?,
+                row.get::<_, Option<String>>(6)?,
+                row.get::<_, String>(7)?,
+                row.get::<_, i64>(8)?,
+                row.get::<_, String>(9)?,
+                row.get::<_, String>(10)?,
+            ))
+        })
+        .map_err(storage)?;
+    rows.map(|row| {
+        let (
+            task_id,
+            title,
+            description,
+            status,
+            priority,
+            dependency_ids,
+            due_at,
+            source_refs,
+            revision,
+            created_at,
+            updated_at,
+        ) = row.map_err(storage)?;
+        Ok(Task {
+            task_id,
+            title,
+            description,
+            status: task_status_parse(&status)?,
+            priority: task_priority_parse(&priority)?,
+            dependency_ids: serde_json::from_str(&dependency_ids)
+                .map_err(|e| internal(format!("task dependencies parse: {e}")))?,
+            due_at,
+            source_refs: serde_json::from_str(&source_refs)
+                .map_err(|e| internal(format!("task sources parse: {e}")))?,
+            revision,
+            created_at,
+            updated_at,
+        })
+    })
+    .collect()
+}
+
 fn actor_wire(a: ActorType) -> &'static str {
     match a {
         ActorType::Owner => "owner",
@@ -157,9 +257,229 @@ impl SqliteStore {
             .query_row("SELECT COUNT(*) FROM workflow_event", [], |r| r.get(0))
             .map_err(storage)
     }
+
+    /// Number of task rows. Used by tests and diagnostics.
+    pub fn count_tasks(&self) -> Result<i64, KernelError> {
+        self.lock()?
+            .query_row("SELECT COUNT(*) FROM task", [], |r| r.get(0))
+            .map_err(storage)
+    }
 }
 
 impl Store for SqliteStore {
+    fn add_task(&self, req: TaskAddRequest) -> Result<TaskAddOutcome, KernelError> {
+        let mut conn = self.lock()?;
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(storage)?;
+
+        let existing = tx
+            .query_row(
+                "SELECT fingerprint, workflow_id, new_revision, event_id \
+                 FROM command_log WHERE command_id = ?1",
+                params![req.command_id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, Option<String>>(1)?,
+                        row.get::<_, Option<i64>>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(storage)?;
+        if let Some((fingerprint, workflow_id, revision, event_id)) = existing {
+            if fingerprint != req.fingerprint {
+                return Err(KernelError::IdempotencyConflict);
+            }
+            let workflow_id = workflow_id.unwrap_or_default();
+            let event_id = event_id.unwrap_or_default();
+            let payload: String = tx
+                .query_row(
+                    "SELECT payload FROM workflow_event WHERE event_id = ?1 AND workflow_id = ?2",
+                    params![event_id, workflow_id],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+            let value: serde_json::Value = serde_json::from_str(&payload)
+                .map_err(|e| internal(format!("task event payload is invalid: {e}")))?;
+            let task: Task = serde_json::from_value(
+                value
+                    .get("task")
+                    .cloned()
+                    .ok_or_else(|| internal("task event has no task snapshot"))?,
+            )
+            .map_err(|e| internal(format!("task event snapshot is invalid: {e}")))?;
+            return Ok(TaskAddOutcome {
+                task,
+                workflow_revision: revision
+                    .ok_or_else(|| internal("task command has no resulting revision"))?,
+                event_id,
+                replayed: true,
+            });
+        }
+
+        let revision = tx
+            .query_row(
+                "SELECT revision FROM workflow WHERE workflow_id = ?1 AND owner_id = ?2",
+                params![req.workflow_id, req.principal_id],
+                |row| row.get::<_, i64>(0),
+            )
+            .optional()
+            .map_err(storage)?
+            .ok_or(KernelError::NotFound)?;
+        if revision != req.expected_revision {
+            return Err(KernelError::RevisionConflict);
+        }
+
+        for dependency_id in &req.input.dependency_ids {
+            let exists: bool = tx
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM task WHERE workflow_id = ?1 AND task_id = ?2)",
+                    params![req.workflow_id, dependency_id],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+            if !exists {
+                return Err(KernelError::DependencyUnavailable(format!(
+                    "dependency {dependency_id} is not part of this workflow"
+                )));
+            }
+        }
+        for source_ref in &req.source_refs {
+            let exists: bool = tx
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM workflow_event WHERE workflow_id = ?1 AND event_id = ?2)",
+                    params![req.workflow_id, source_ref],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+            if !exists {
+                return Err(KernelError::DependencyUnavailable(format!(
+                    "source {source_ref} is not retained in this workflow"
+                )));
+            }
+        }
+
+        let changed = tx
+            .execute(
+                "UPDATE workflow SET revision = revision + 1, updated_at = ?1 \
+                 WHERE workflow_id = ?2 AND owner_id = ?3 AND revision = ?4",
+                params![
+                    req.now,
+                    req.workflow_id,
+                    req.principal_id,
+                    req.expected_revision
+                ],
+            )
+            .map_err(storage)?;
+        if changed != 1 {
+            return Err(KernelError::RevisionConflict);
+        }
+        let workflow_revision = revision + 1;
+        let task = Task {
+            task_id: req.task_id.clone(),
+            title: req.input.title.clone(),
+            description: req.input.description.clone(),
+            status: TaskStatus::Proposed,
+            priority: req.input.priority,
+            dependency_ids: req.input.dependency_ids.clone(),
+            due_at: req.input.due_at.clone(),
+            source_refs: req.source_refs.clone(),
+            revision: 1,
+            created_at: req.now.clone(),
+            updated_at: req.now.clone(),
+        };
+        let dependencies = serde_json::to_string(&task.dependency_ids)
+            .map_err(|e| internal(format!("task dependencies serialize: {e}")))?;
+        let source_refs = serde_json::to_string(&task.source_refs)
+            .map_err(|e| internal(format!("task sources serialize: {e}")))?;
+        let status = serde_json::to_value(task.status)
+            .map_err(|e| internal(format!("task status serialize: {e}")))?
+            .as_str()
+            .ok_or_else(|| internal("task status did not serialize as text"))?
+            .to_string();
+        let priority = match task.priority {
+            TaskPriority::Low => "low",
+            TaskPriority::Normal => "normal",
+            TaskPriority::High => "high",
+            TaskPriority::Urgent => "urgent",
+        };
+        tx.execute(
+            "INSERT INTO task \
+             (task_id, workflow_id, title, description, status, priority, dependency_ids, \
+              due_at, source_refs, revision, created_at, updated_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, ?10, ?10)",
+            params![
+                task.task_id,
+                req.workflow_id,
+                task.title,
+                task.description,
+                status,
+                priority,
+                dependencies,
+                task.due_at,
+                source_refs,
+                req.now,
+            ],
+        )
+        .map_err(storage)?;
+
+        let sequence: i64 = tx
+            .query_row(
+                "SELECT COALESCE(MAX(sequence), 0) + 1 FROM workflow_event \
+                 WHERE workflow_id = ?1",
+                params![req.workflow_id],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        let payload = serde_json::json!({
+            "task": task,
+            "workflow_revision": workflow_revision,
+        })
+        .to_string();
+        tx.execute(
+            "INSERT INTO workflow_event \
+             (event_id, workflow_id, sequence, event_type, actor_type, actor_ref, \
+              command_id, occurred_at, payload) \
+             VALUES (?1, ?2, ?3, 'task.proposed', ?4, ?5, ?6, ?7, ?8)",
+            params![
+                req.event_id,
+                req.workflow_id,
+                sequence,
+                actor_wire(req.actor_type),
+                req.actor_ref,
+                req.command_id,
+                req.now,
+                payload,
+            ],
+        )
+        .map_err(storage)?;
+        tx.execute(
+            "INSERT INTO command_log \
+             (command_id, fingerprint, workflow_id, base_revision, new_revision, event_id) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                req.command_id,
+                req.fingerprint,
+                req.workflow_id,
+                req.expected_revision,
+                workflow_revision,
+                req.event_id,
+            ],
+        )
+        .map_err(storage)?;
+        tx.commit().map_err(storage)?;
+
+        Ok(TaskAddOutcome {
+            task,
+            workflow_revision,
+            event_id: req.event_id,
+            replayed: false,
+        })
+    }
+
     fn create_project(&self, req: CreateRequest) -> Result<MutationOutcome, KernelError> {
         let mut conn = self.lock()?;
         let tx = conn
@@ -549,8 +869,11 @@ impl Store for SqliteStore {
         owner_id: &str,
         workflow_id: &str,
     ) -> Result<Option<Workflow>, KernelError> {
-        let conn = self.lock()?;
-        let raw = conn
+        let mut conn = self.lock()?;
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Deferred)
+            .map_err(storage)?;
+        let raw = tx
             .query_row(
                 "SELECT workflow_id, owner_id, title, objective, completion_criteria, \
                         status, maximum_data_class, revision, created_at, updated_at \
@@ -592,6 +915,8 @@ impl Store for SqliteStore {
 
         let completion_criteria: Vec<String> = serde_json::from_str(&criteria)
             .map_err(|e| internal(format!("criteria parse: {e}")))?;
+        let tasks = load_tasks(&tx, &id)?;
+        tx.commit().map_err(storage)?;
 
         Ok(Some(Workflow {
             workflow_id: id,
@@ -604,7 +929,109 @@ impl Store for SqliteStore {
             revision,
             created_at: created,
             updated_at: updated,
+            tasks,
+            decisions: Vec::<Decision>::new(),
+            source_refs: Vec::new(),
         }))
+    }
+
+    fn list_workflows(
+        &self,
+        req: ListRequest,
+    ) -> Result<(Vec<Workflow>, Option<String>), KernelError> {
+        let mut conn = self.lock()?;
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Deferred)
+            .map_err(storage)?;
+        let status = req.status.map(status_wire);
+        let mut statement = tx
+            .prepare(
+                "SELECT workflow_id, owner_id, title, objective, completion_criteria, \
+                        status, maximum_data_class, revision, created_at, updated_at \
+                 FROM workflow \
+                 WHERE owner_id = ?1 \
+                   AND (?2 IS NULL OR status = ?2) \
+                   AND (?3 IS NULL OR instr(lower(title), lower(?3)) > 0 \
+                        OR instr(lower(objective), lower(?3)) > 0) \
+                   AND (?4 IS NULL OR workflow_id > ?4) \
+                 ORDER BY workflow_id \
+                 LIMIT ?5",
+            )
+            .map_err(storage)?;
+        let rows = statement
+            .query_map(
+                params![
+                    req.principal_id,
+                    status,
+                    req.text_query,
+                    req.cursor,
+                    req.limit + 1
+                ],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, i64>(7)?,
+                        row.get::<_, String>(8)?,
+                        row.get::<_, String>(9)?,
+                    ))
+                },
+            )
+            .map_err(storage)?;
+        let raw: Vec<_> = rows.collect::<Result<_, _>>().map_err(storage)?;
+        drop(statement);
+        let has_more = raw.len() as i64 > req.limit;
+        let workflows = raw
+            .into_iter()
+            .take(req.limit as usize)
+            .map(
+                |(
+                    id,
+                    owner,
+                    title,
+                    objective,
+                    criteria,
+                    status,
+                    class,
+                    revision,
+                    created,
+                    updated,
+                )| {
+                    let completion_criteria = serde_json::from_str(&criteria)
+                        .map_err(|e| internal(format!("criteria parse: {e}")))?;
+                    let tasks = load_tasks(&tx, &id)?;
+                    Ok(Workflow {
+                        workflow_id: id,
+                        owner_id: owner,
+                        title,
+                        objective,
+                        completion_criteria,
+                        status: status_parse(&status)?,
+                        maximum_data_class: class_parse(&class)?,
+                        revision,
+                        created_at: created,
+                        updated_at: updated,
+                        tasks,
+                        decisions: Vec::<Decision>::new(),
+                        source_refs: Vec::new(),
+                    })
+                },
+            )
+            .collect::<Result<Vec<_>, KernelError>>()?;
+        let next_cursor = if has_more {
+            workflows
+                .last()
+                .map(|workflow| workflow.workflow_id.clone())
+        } else {
+            None
+        };
+        tx.commit().map_err(storage)?;
+        Ok((workflows, next_cursor))
     }
 }
 

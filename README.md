@@ -28,11 +28,12 @@ architecture.
 
 ## Current state
 
-The repository is documentation-first: the decisions, contracts and
-specifications come before the code, and there is no deployment. The first
-executable slice now exists under `crates/`: a Rust workspace that implements
-project creation, reading, field updates and supported lifecycle transitions as
-a kernel walking skeleton, from the validated command to the SQLite transaction.
+The repository is documentation-first in its governance: decisions, contracts
+and specifications define the code, and there is no deployment. A deterministic
+kernel foundation now exists under `crates/`: a Rust workspace that implements
+project creation, reading, owner-scoped listing, field updates, proposed task
+creation and supported project lifecycle transitions, from the validated
+command to the SQLite transaction.
 It covers only what
 [`specs/001-kernel-walking-skeleton/spec.md`](specs/001-kernel-walking-skeleton/spec.md)
 fixes; the rest of the vision is still specification. SQLite is a trusted
@@ -54,9 +55,9 @@ each source of truth lives.
 
 ## Reading path
 
-Code does not begin before the documentation gate defined in the roadmap is
-closed: the decisions needed for the first path are taken or bounded, the
-specifications are coherent and the owner accepts the known limits.
+The deterministic kernel foundation is under implementation. Before treating
+the system as a pilot or storing real project data, close the identity, recovery
+and acceptance gates in the roadmap and limitations ledger.
 
 1. [Roadmap](ROADMAP.md)
 2. [Documentation guide](docs/README.md)
@@ -72,7 +73,12 @@ specifications are coherent and the owner accepts the known limits.
 
 ## Working on the code
 
-The Rust workspace in `crates/` implements the first slice. `mise install`
+The Rust workspace in `crates/` implements a growing deterministic kernel
+foundation: create, read, owner-scoped list, field update, proposed task
+creation and supported project lifecycle transitions. Schema-defined
+operations not explicitly implemented are refused. The CLI is not
+authenticated and is not ready for real project data.
+`mise install`
 provisions the pinned tools, then `mise run ci` runs everything CI runs (the
 contract checker plus the workspace build and tests). Equivalent direct
 commands are `cargo test --workspace` from the repository root and

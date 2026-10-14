@@ -17,18 +17,18 @@ personal-agent-architecture/
 ├── README.md
 ├── ROADMAP.md
 ├── TREE.md
-├── crates/                   (Rust workspace: the kernel walking skeleton)
+├── crates/                   (Rust workspace: deterministic kernel foundation)
 │   ├── domain/               (pure domain model, no I/O)
 │   │   ├── Cargo.toml
 │   │   └── src/lib.rs
-│   ├── kernel/               (command validation and application service)
+│   ├── kernel/               (command validation, service and persistence contract)
 │   │   ├── Cargo.toml
 │   │   ├── src/
 │   │   │   ├── lib.rs
 │   │   │   ├── service.rs
 │   │   │   └── validation.rs
 │   │   └── tests/schema_conformance.rs
-│   ├── store/                (SQLite adapter: transactions and idempotency)
+│   ├── store/                (trusted SQLite persistence adapter)
 │   │   ├── Cargo.toml
 │   │   ├── src/
 │   │   │   ├── lib.rs
@@ -37,7 +37,11 @@ personal-agent-architecture/
 │   │       ├── common/mod.rs
 │   │       ├── conflicts.rs
 │   │       ├── create.rs
-│   │       └── idempotency.rs
+│   │       ├── idempotency.rs
+│   │       ├── list.rs
+│       │   ├── tasks.rs
+│       │   ├── transitions.rs
+│   │       └── update.rs
 │   └── app/                  (CLI adapter: pad-app)
 │       ├── Cargo.toml
 │       └── src/main.rs
@@ -108,7 +112,7 @@ personal-agent-architecture/
 │               ├── README.md
 │               ├── cases.json
 │               ├── transitions.json
-│               ├── valid/     (28 accepted canonical instances)
+│               ├── valid/     (29 accepted canonical instances)
 │               └── invalid/   (49 rejected instances with declared reasons)
 └── tools/
     └── contract-check/
@@ -126,7 +130,9 @@ slice of the kernel: `crates/` is a Rust workspace whose `domain` crate holds
 the pure state machines and command types, `kernel` validates commands against
 `docs/specs/schemas/core-contracts.schema.json` and runs the application
 service, `store` implements SQLite transactional persistence with idempotency
-and revision checks, and `app` is the CLI adapter. The scope of that slice is
+and revision checks, and `app` is the unauthenticated CLI adapter. The current
+command set includes project create/get/list/update and selected lifecycle
+transitions; it is not ready for real project data. The scope of that slice is
 fixed by [`specs/001-kernel-walking-skeleton/spec.md`](specs/001-kernel-walking-skeleton/spec.md)
 and its plan, tasks and contracts.
 

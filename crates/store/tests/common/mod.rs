@@ -39,6 +39,7 @@ pub fn create_command(command_id: &str, title: &str) -> KernelCommand {
     .expect("valid project.create command")
 }
 
+#[allow(dead_code)]
 pub fn get_command(command_id: &str, principal_id: &str, workflow_id: &str) -> KernelCommand {
     serde_json::from_value(json!({
         "command_version": "1.0",

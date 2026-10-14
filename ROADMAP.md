@@ -54,8 +54,8 @@ These principles apply at every horizon:
 
 | Horizon | Product outcome | Main work | Exit evidence |
 |---|---|---|---|
-| **Now — documentation gate** | A coherent, reviewable specification ready for implementation planning | Reconcile the open-questions ledger; record the proposed local identity/bootstrap, schema migration, observability, and first-slice profile; keep model evaluation and module isolation gates attached to the later features they govern | Every item marked “before code” is decided or explicitly bounded; cross-document references agree; the owner accepts the scope and unresolved risks |
-| **0–1 year — dependable local foundation** | A private single-owner agent system with shared authoritative history and reliable project tracking | Implement one deterministic vertical slice in Rust; establish agent identity/provenance and kernel-built history projections; SQLite transactions and migrations; local interface; export/delete/backup/recovery; schema and transition conformance; measure a bounded model/harness only with synthetic data and zero-spend access | Acceptance and security gates pass; agents read/write only through kernel grants; shared history remains coherent and attributed; backup restoration and deletion recovery are demonstrated; no unapproved effects |
+| **Now — deterministic kernel foundation** | A reviewable local command path with authoritative project state | Continue the Rust kernel slice: validated project commands, owner-scoped reads, explicit transitions, atomic SQLite adapter, idempotency and revision checks; keep authentication, UI, agents, modules and external effects out until their contracts are implemented | Kernel behavior conforms to schemas and transition rules; persistence and conflict tests pass; limitations are accurately documented; no claim of pilot readiness or authorization for real project data |
+| **0–1 year — dependable local foundation** | A private single-owner agent system with shared authoritative history and reliable project tracking | Establish authenticated owner identity and agent provenance; kernel-built history projections; SQLite migrations; local interface; export/delete/backup/recovery; schema and transition conformance; evaluate a bounded model/harness only with synthetic data and zero-spend access | Acceptance and security gates pass; agents read/write only through kernel grants; shared history remains coherent and attributed; backup restoration and deletion recovery are demonstrated; no unapproved effects |
 | **1–5 years — controlled capability platform** | A maintainable personal system with replaceable models, plugins and specialized agent workers, and optional stronger owner-controlled hardware | Add a tested harness, agent profiles, capability broker, versioned package registry and rollback; isolate executable workers; add integrations one at a time; evaluate local and approved hosted models on the same corpus; preserve export/import across storage changes | Each agent/plugin/integration has narrow grants, provenance, version compatibility, adversarial and task evaluations, budget/stop behavior, rollback and measured resource limits; no worker writes around the kernel |
 | **5–10 years — broader personal infrastructure, if wanted** | A durable system that can use better hardware, modalities and trusted devices without losing one policy authority | Revisit multi-device synchronization, independent agent identities, delegated work, key rotation, recovery, backup regions, and conflict semantics; adopt mature inter-agent standards through adapters; replace single-host storage only when measurements justify it | Concurrent effects and revocations remain auditable and recoverable; cross-device policy is consistent; standards can evolve without replacing internal authority; operational complexity is justified by demonstrated use |
 
@@ -70,19 +70,20 @@ and safety rules should change. Preserve replaceable adapters, bounded grants,
 portable state and evaluation evidence; choose concrete runtimes and protocols
 when the corresponding capability is needed.
 
-## What must be settled before the first code
+## What must be settled before pilot use or the corresponding feature
 
-The architecture is intentionally not at a “start coding everything” point.
-Before implementation begins, close or explicitly bound these questions:
+Implementation of the deterministic kernel foundation is in progress. That is
+not authorization to deploy a pilot or entrust it with real project data.
+Resolve these questions before enabling the relevant surface:
 
 - the local owner identity and bootstrap/recovery path for a localhost-only
-  application;
-- the Rust workspace and dependency policy, including the JSON Schema
-  validator and conformance command;
+  user-facing application (the current CLI trusts `principal_id` in the
+  submitted command and is not an authenticated interface);
 - database schema versioning and migration/rollback rules;
 - the first interface's approval, correction, clarification, and error flows;
 - the audit/event fields, redaction policy, diagnostics, and trace lifetime;
-- which first vertical slice is in scope and what remains explicitly excluded.
+- export, deletion, backup and restore, including the independent deletion
+  ledger required by the persistence specification.
 
 The executable module sandbox, external secrets broker, remote OIDC provider,
 multi-device synchronization, and deployment vendor do not block a
@@ -94,26 +95,29 @@ The 50-case synthetic model corpus and candidate runs are required before
 model-generated proposals can influence workflows, not before a deterministic
 first slice that excludes model assistance.
 
-## Build sequence after the documentation gate
+## Build sequence for the kernel foundation and pilot
 
 1. **Prove contracts first.** Turn the existing schema examples and transition
-   matrix into automated conformance checks in the Rust workspace. Fail closed
-   on unknown fields, invalid formats, forbidden transitions, and missing
-   guards.
-2. **Build a thin vertical slice.** Normalize a local request, produce a
-   typed command, validate it, persist one project mutation and its event
-   atomically, then render the resulting state from storage.
-3. **Add recovery before relying on data.** Implement migrations, idempotency,
-   export, deletion ledger, backup, and restore exercises before real project
-   data is entrusted to the application.
-4. **Add model assistance behind an adapter.** Begin with deterministic
+   matrix into automated conformance checks in the Rust workspace. **In
+   progress:** the checker covers canonical examples; the kernel slice is
+   expanding to implement selected commands rather than every schema operation.
+2. **Complete core project commands.** Implement owner-scoped list/read,
+   revision-guarded mutations and explicit state transitions. Keep unsupported
+   operations refused; do not infer behavior from the schema alone.
+3. **Add recovery before relying on data.** Implement migrations, export,
+   deletion ledger, backup, and restore exercises before real project data is
+   entrusted to the application.
+4. **Add an authenticated local interface.** Bind identity to a verified owner
+   session instead of trusting command-supplied principal identifiers; expose
+   distinct validation, conflict and storage-failure outcomes.
+5. **Add model assistance behind an adapter.** Begin with deterministic
    behavior and a mock provider. Use NVIDIA NIM only for synthetic evaluation
    while its developer/trial access and free quota permit; never expose private
    project data or incur cost without owner approval.
-5. **Add modules and integrations one at a time.** Declarative capabilities
+6. **Add modules and integrations one at a time.** Declarative capabilities
    precede executable modules. External effects remain out of scope until the
    broker, approval binding, idempotency, and reconciliation are demonstrated.
-6. **Release through evidence.** Version contracts, dependencies, evaluation
+7. **Release through evidence.** Version contracts, dependencies, evaluation
    sets, and migration records. Keep a release dossier and a tested rollback
    path. Security failures block promotion regardless of quality averages.
 

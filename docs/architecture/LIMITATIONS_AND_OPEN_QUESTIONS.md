@@ -9,8 +9,8 @@ is the compact accepted/open decision index; this file tracks closure criteria.
 
 - **Specified:** the required behavior or boundary is documented. It is not
   implemented or proven merely because it is written.
-- **Open before code:** must be decided or explicitly bounded before the first
-  application implementation begins.
+- **Open before pilot:** blocks using the application with real project data,
+  not continued deterministic kernel implementation.
 - **Validate before pilot:** a design exists, but evidence from the real
   environment or a conformance/security/recovery exercise is still required.
 - **Open before feature:** blocks only the named future capability.
@@ -34,22 +34,21 @@ to their source documents and the decision register.
 | Model use now | NVIDIA NIM hosted API is only an evaluation candidate for synthetic data; no paid use or real project data | [Model evaluation protocol](../specs/MODEL_EVALUATION_PROTOCOL.md), [deployment profile](DEPLOYMENT_AND_MODEL_DECISIONS.md) |
 | Growth approach | Preserve replaceable boundaries, portable data and migration paths; add remote hosting, sync or multi-user behavior only after a concrete need | [Roadmap](../../ROADMAP.md) |
 
-## Open before the first code
+## Open before pilot use
 
-Review the recommended defaults in the
-[first implementation profile](FIRST_IMPLEMENTATION_PROFILE.md), then accept,
-change, or explicitly bound each one to the first vertical slice. These
-decisions should not expand the pilot into a production platform.
+The deterministic CLI/kernel implementation is in progress. It is not an
+authenticated owner interface and is not ready for real project data. Review
+the profile and close these deployment and operational gates before pilot use.
 
-| Question | Closure required | Why it blocks the first slice |
+| Question | Closure required | Why it blocks pilot use |
 |---|---|---|
-| Local owner authentication and bootstrap | Review the proposed local passphrase, session, and recovery path; explicitly defer OIDC/MFA to remote access | Identity and approval authority need a concrete path even without remote access |
+| Local owner authentication and bootstrap | Implement and review the proposed passphrase, session, CSRF and recovery path; explicitly defer OIDC/MFA to remote access. The current CLI accepts caller-supplied `principal_id` and does not authenticate it. | The current command path is suitable for deterministic development only; it cannot establish who owns a command. |
 | Database schema migrations | Review the proposed ordered, checksummed, forward-only migrations, backup-before-migration, and failure/restore behavior | Durable data cannot be entrusted to an evolving schema without a recovery rule |
-| Rust workspace and boundary dependencies | Accept the proposed small workspace and dependency policy; select a Draft 2020-12 validator after confirming format enforcement, limits, and canonical-example compatibility | Avoid accidental framework choices that change the protocol or security boundary |
-| First user interaction flows | Review the proposed project-ledger workflow, create/correct/cancel/export/delete paths, and visible error outcomes; approve/reject is reserved for model proposals or later capabilities | The approval model needs a usable and unambiguous presentation before it is implemented |
-| Shared history and agent attribution | The command contract now carries attribution: `KernelCommand.origin` records `actor_type`/`actor_id`/`actor_version`/`proposal_ref` and `WorkflowEvent` mirrors it. Still define/accept the `AgentProfile` and kernel-issued invocation contract; use shared kernel-owned history with per-invocation projections, distinct agent identity/version and revision conflicts; include two profiles in first-slice acceptance | This is the central system model; the project workflow must not become separate agent-owned memories |
+| Rust workspace and schema validation | The workspace and Draft 2020-12 validator are selected and canonical examples pass; keep input-size/depth limits under review before exposing a network-facing interface. | A schema check alone does not bound all resource use at an external trust boundary. |
+| First user interaction flows | Implement the local interface's correction, clarification, approval and error flows; approve/reject is reserved for model proposals or later capabilities. | The CLI is an engineering adapter, not the intended owner-facing interface. |
+| Shared history and agent attribution | `KernelCommand.origin` and `WorkflowEvent` carry attribution fields. Still define the `AgentProfile` and kernel-issued invocation contract, per-invocation projections, and distinct agent identity/version before agent execution. | No agent runtime or agent-authorized command path is implemented. |
 | Audit and diagnostics details | Review the proposed event fields, trace correlation, redaction, 30-day operational-log retention, and local-only diagnostics export | Existing policy says what to log, but operational diagnosis needs a precise first profile |
-| First vertical slice and exclusions | Accept or adjust the project-ledger workflow and exclusions in the first implementation profile; keep external effects, executable third-party modules, remote access, and paid models out | Keeps implementation bounded while exercising the central architecture |
+| Export, deletion and recovery | Implement the portable archive, durable deletion ledger, encrypted backups and clean-location restore procedure before storing real data. | SQLite transactions do not by themselves satisfy portability, deletion or recovery requirements. |
 
 ## Validate before real project data or pilot use
 
@@ -152,21 +151,13 @@ evolution without promising that every capability will be built.
 
 ## Readiness status
 
-The architecture and roadmap are organized for review, but the documentation
-gate is **not yet closed**. The [first implementation profile](FIRST_IMPLEMENTATION_PROFILE.md)
-provides recommended defaults, not accepted owner decisions. Before the first
-application code, the owner must review and accept the first-slice boundary,
-and the items in “Open before the first code” must either be specified or
-explicitly excluded. The 50-case corpus is a separate gate before any
-model-assisted capability; it is not required for a deterministic first slice
-that explicitly excludes model-generated proposals.
+The deterministic kernel foundation is authorized and under implementation;
+the system is **not pilot-ready**. Its CLI trusts a caller-provided principal,
+several schema operations remain unimplemented, and migrations, authenticated
+UI, export, deletion, backup and restore are absent. Do not use it as the
+authoritative store for real project data. The 50-case corpus remains a separate
+gate before any model-assisted capability.
 
-After that review, update this ledger and the
-[decision register](DECISION_REGISTER.md) together. A decision may be recorded
-as accepted, bounded to a later feature, or deferred with a trigger. Keep the
-implementation gate in the [roadmap](../../ROADMAP.md) closed until that work
-and the applicable [acceptance requirements](../specs/ACCEPTANCE_AND_RELEASE_SPEC.md)
-are satisfied.
-
-No item in this ledger authorizes application code. The implementation gate is
-defined in [the roadmap](../../ROADMAP.md) and [acceptance specification](../specs/ACCEPTANCE_AND_RELEASE_SPEC.md).
+Update this ledger and the [decision register](DECISION_REGISTER.md) when these
+gates close or their scope changes. Application implementation and pilot
+readiness are separate states.

@@ -94,6 +94,7 @@ second event.
 - **FR-010**: The system MUST refuse any operation outside the implemented slice rather than approximate it.
 - **FR-011**: The kernel MUST depend on a kernel-defined persistence contract, not on SQLite APIs. The application MUST compose the initial SQLite adapter outside the kernel; this slice MUST NOT claim runtime plugin loading or grant plugins direct database access.
 - **FR-012**: The kernel MUST apply only explicitly supported project transitions allowed by the canonical state matrix; each successful transition MUST update status, revision, event and idempotency record atomically.
+- **FR-013**: `project.list` MUST return only workflows owned by the principal, in deterministic `workflow_id` order, with schema-bounded filters and exclusive keyset pagination.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -118,3 +119,4 @@ second event.
 - SQLite is the initial store, chosen to satisfy the atomicity requirement without a server.
 - SQLite is a trusted infrastructure adapter selected at application composition time. Capability-plugin discovery, installation, activation and execution are outside this slice.
 - This slice supports `project.activate`, `project.pause`, `project.resume`, `project.block`, `project.unblock`, `project.cancel` and `project.archive`. `project.complete` remains refused until the kernel can resolve completion evidence against retained workflow sources.
+- `project.list` defaults to 50 rows (maximum 100), optionally filters by status and literal substring in title/objective, and returns `workflows` plus an exclusive `next_cursor`. Substring matching follows SQLite's built-in ASCII case-insensitive behavior in this initial adapter.

@@ -1,7 +1,8 @@
 # First implementation profile
 
-**Status:** proposed baseline for owner review; no application code is
-authorized by this document.
+**Status:** implementation reference for the deterministic kernel foundation.
+Only the documented subset is currently implemented; this profile does not
+claim pilot readiness or authorize real project data.
 
 This document turns the accepted local-first architecture into a bounded,
 reviewable first slice. The product is a personal system with a central kernel

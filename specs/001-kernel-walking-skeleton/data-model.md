@@ -27,6 +27,13 @@ and `docs/specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md`.
 - **project.update**: `changes` with at least one of `title`, `objective`, or
   `completion_criteria`; no other workflow fields may be changed by this
   operation.
+- **project.list**: optional `status`, `text_query`, `limit` (default 50,
+  maximum 100), and exclusive `cursor` (`workflow_id` from the preceding
+  page). Results are ordered by `workflow_id` and scoped to the principal.
+- **task.add**: `title`, optional `description`, `priority`, `dependency_ids`,
+  and optional `due_at`; the envelope's `source_refs` carries provenance. New
+  tasks start `proposed`; dependencies and source references must resolve
+  within the target workflow.
 
 ## Workflow (persisted)
 
@@ -41,6 +48,12 @@ and `docs/specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md`.
 | `maximum_data_class` | enum | D0..D3 or unknown |
 | `revision` | integer | starts at 1, monotonic |
 | `created_at` / `updated_at` | timestamp | RFC 3339 UTC |
+| `tasks` | `Task[]` | persisted tasks in stable task-ID order |
+| `decisions` | `Decision[]` | persisted confirmed decisions |
+| `source_refs` | `id[]` | retained workflow source references |
+
+`task.add` increments the workflow aggregate revision and creates a task at
+local revision 1. It records the task, event and command result atomically.
 
 ## WorkflowEvent (persisted, append-only)
 

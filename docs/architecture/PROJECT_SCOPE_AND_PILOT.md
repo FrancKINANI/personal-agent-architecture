@@ -3,8 +3,8 @@
 ## Status
 
 This specification fixes the first vertical slice from ADR 0004; it does not
-reduce the product to that single domain. It is a design basis to validate
-before implementation and adds no software behavior.
+reduce the product to that single domain. It describes the intended pilot, not
+the current implementation or evidence of pilot readiness.
 
 The intended product is a **private personal system with a central kernel**, for
 one main owner. It may host several specialized agents and several capabilities;
@@ -103,23 +103,23 @@ quality thresholds are defined as a proposal in [Acceptance and
 release](../specs/ACCEPTANCE_AND_RELEASE_SPEC.md) and must be validated by the
 owner before implementation.
 
-## Phases after documentary validation
+## Implementation sequence
 
 The horizons, objectives and exit criteria are maintained in the [root
-roadmap](../../ROADMAP.md). The initial work order is:
+roadmap](../../ROADMAP.md). The initial documentary and contract gates have
+supported implementation of the deterministic kernel foundation. The remaining
+work order is:
 
-1. Close the documentation gate: accept or correct the local identity profile,
-   migrations, diagnostics and first-path limits; record the retained decisions.
-   The corpus and model trials are a separate gate before any model-based
-   feature.
-2. Review the contracts and verify the canonical examples before opening the
-   implementation work.
-3. Build a single local vertical path, with deterministic rendering of state and
-   without external effects or executable modules.
-4. Add backup, restore, export and deletion before real data; then measure the
-   security and quality properties.
-5. Extend to models, modules, integrations and devices only after closing the
-   gates specific to each capability.
+1. Continue closing specified deterministic kernel operations and keep their
+   contracts, implementation and tests aligned.
+2. Resolve identity, migration and diagnostics gaps before exposing the kernel
+   through an authenticated interface.
+3. Add and verify backup, restore, export and deletion before any use with real
+   data; then measure the security and quality properties.
+4. Treat corpus/model trials as a separate gate before any model-based feature.
+5. Extend to modules, integrations and devices only after closing the gates
+   specific to each capability.
 
-No phase assumes opening the source code. The present stage remains
-documentation; this list is not an authorization to start coding.
+The deterministic kernel foundation is under implementation. This does not
+authorize pilot use with real data: the identity, recovery, authenticated
+interface and acceptance gates above still apply.

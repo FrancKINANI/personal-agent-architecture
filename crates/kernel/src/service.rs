@@ -2,8 +2,8 @@
 
 use pad_domain::{
     ActorType, COMMAND_VERSION, DataClass, KernelCommand, KernelError, MutationOutcome,
-    ProjectCreateInput, ProjectStatus, ProjectTransitionInput, ProjectUpdateChanges,
-    ProjectUpdateInput, Workflow, new_id, now_rfc3339,
+    ProjectCreateInput, ProjectListInput, ProjectStatus, ProjectTransitionInput,
+    ProjectUpdateChanges, ProjectUpdateInput, Task, TaskAddInput, Workflow, new_id, now_rfc3339,
 };
 
 use crate::Store;
@@ -60,6 +60,33 @@ pub struct TransitionRequest {
     pub now: String,
 }
 
+/// A validated `project.list` query.
+#[derive(Debug, Clone)]
+pub struct ListRequest {
+    pub principal_id: String,
+    pub status: Option<ProjectStatus>,
+    pub text_query: Option<String>,
+    pub limit: i64,
+    pub cursor: Option<String>,
+}
+
+/// A validated, authorized `task.add` request handed to the store.
+#[derive(Debug, Clone)]
+pub struct TaskAddRequest {
+    pub command_id: String,
+    pub principal_id: String,
+    pub fingerprint: String,
+    pub workflow_id: String,
+    pub expected_revision: i64,
+    pub task_id: String,
+    pub event_id: String,
+    pub input: TaskAddInput,
+    pub source_refs: Vec<String>,
+    pub actor_type: ActorType,
+    pub actor_ref: Option<String>,
+    pub now: String,
+}
+
 /// Stable, serializable result of a command.
 #[derive(Debug, Clone)]
 pub struct CommandResult {
@@ -71,6 +98,9 @@ pub struct CommandResult {
     pub event_id: Option<String>,
     pub replayed: bool,
     pub state: Option<Workflow>,
+    pub task: Option<Task>,
+    pub workflows: Option<Vec<Workflow>>,
+    pub next_cursor: Option<String>,
 }
 
 /// Executes commands against a store. Holds no authoritative state itself.
@@ -92,7 +122,9 @@ impl<S: Store> ApplicationService<S> {
         match cmd.operation.as_str() {
             "project.create" => self.create_project(cmd),
             "project.get" => self.get_project(cmd),
+            "project.list" => self.list_projects(cmd),
             "project.update" => self.update_project(cmd),
+            "task.add" => self.add_task(cmd),
             "project.activate" | "project.pause" | "project.resume" | "project.block"
             | "project.unblock" | "project.cancel" | "project.archive" => {
                 self.transition_project(cmd)
@@ -145,6 +177,9 @@ impl<S: Store> ApplicationService<S> {
             event_id: Some(event_id),
             replayed,
             state: None,
+            task: None,
+            workflows: None,
+            next_cursor: None,
         })
     }
 
@@ -167,6 +202,36 @@ impl<S: Store> ApplicationService<S> {
             event_id: None,
             replayed: false,
             state: Some(state),
+            task: None,
+            workflows: None,
+            next_cursor: None,
+        })
+    }
+
+    fn list_projects(&self, cmd: &KernelCommand) -> Result<CommandResult, KernelError> {
+        let input: ProjectListInput = serde_json::from_value(cmd.input.clone())
+            .map_err(|e| KernelError::SchemaViolation(format!("project.list input: {e}")))?;
+        let limit = input.limit.unwrap_or(50);
+        let (workflows, next_cursor) = self.store.list_workflows(ListRequest {
+            principal_id: cmd.principal_id.clone(),
+            status: input.status,
+            text_query: input.text_query,
+            limit,
+            cursor: input.cursor,
+        })?;
+
+        Ok(CommandResult {
+            status: "completed",
+            command_id: cmd.command_id.clone(),
+            operation: cmd.operation.clone(),
+            workflow_id: None,
+            new_revision: None,
+            event_id: None,
+            replayed: false,
+            state: None,
+            task: None,
+            workflows: Some(workflows),
+            next_cursor,
         })
     }
 
@@ -214,6 +279,49 @@ impl<S: Store> ApplicationService<S> {
             event_id: Some(event_id),
             replayed,
             state: None,
+            task: None,
+            workflows: None,
+            next_cursor: None,
+        })
+    }
+
+    fn add_task(&self, cmd: &KernelCommand) -> Result<CommandResult, KernelError> {
+        let workflow_id = cmd
+            .workflow_id
+            .clone()
+            .ok_or_else(|| KernelError::InvalidEnvelope("task.add requires workflow_id".into()))?;
+        let expected_revision = cmd.expected_revision.ok_or_else(|| {
+            KernelError::InvalidEnvelope("task.add requires expected_revision".into())
+        })?;
+        let input: TaskAddInput = serde_json::from_value(cmd.input.clone())
+            .map_err(|e| KernelError::SchemaViolation(format!("task.add input: {e}")))?;
+        let outcome = self.store.add_task(TaskAddRequest {
+            command_id: cmd.command_id.clone(),
+            principal_id: cmd.principal_id.clone(),
+            fingerprint: cmd.fingerprint(),
+            workflow_id: workflow_id.clone(),
+            expected_revision,
+            task_id: new_id("task"),
+            event_id: new_id("evt"),
+            input,
+            source_refs: cmd.source_refs.clone(),
+            actor_type: cmd.actor_type(),
+            actor_ref: cmd.actor_ref(),
+            now: now_rfc3339(),
+        })?;
+
+        Ok(CommandResult {
+            status: "completed",
+            command_id: cmd.command_id.clone(),
+            operation: cmd.operation.clone(),
+            workflow_id: Some(workflow_id),
+            new_revision: Some(outcome.workflow_revision),
+            event_id: Some(outcome.event_id),
+            replayed: outcome.replayed,
+            state: None,
+            task: Some(outcome.task),
+            workflows: None,
+            next_cursor: None,
         })
     }
 
@@ -312,6 +420,9 @@ impl<S: Store> ApplicationService<S> {
             event_id: Some(event_id),
             replayed,
             state: None,
+            task: None,
+            workflows: None,
+            next_cursor: None,
         })
     }
 }

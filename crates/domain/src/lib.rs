@@ -197,6 +197,73 @@ pub struct ProjectTransitionInput {
     pub reason: Option<String>,
 }
 
+/// Filters and pagination for `project.list`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectListInput {
+    #[serde(default)]
+    pub status: Option<ProjectStatus>,
+    #[serde(default)]
+    pub text_query: Option<String>,
+    #[serde(default)]
+    pub limit: Option<i64>,
+    #[serde(default)]
+    pub cursor: Option<String>,
+}
+
+/// Statuses used by the task state machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskStatus {
+    Proposed,
+    Ready,
+    InProgress,
+    Waiting,
+    Completed,
+    Cancelled,
+}
+
+/// Relative urgency assigned to a task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TaskPriority {
+    Low,
+    Normal,
+    High,
+    Urgent,
+}
+
+/// The `task.add` payload extracted after validation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskAddInput {
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub priority: TaskPriority,
+    pub dependency_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due_at: Option<String>,
+}
+
+/// Authoritative task state.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Task {
+    pub task_id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub status: TaskStatus,
+    pub priority: TaskPriority,
+    pub dependency_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due_at: Option<String>,
+    pub source_refs: Vec<String>,
+    pub revision: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 /// Authoritative project state, as persisted and rendered.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Workflow {
@@ -210,6 +277,21 @@ pub struct Workflow {
     pub revision: i64,
     pub created_at: String,
     pub updated_at: String,
+    pub tasks: Vec<Task>,
+    pub decisions: Vec<Decision>,
+    pub source_refs: Vec<String>,
+}
+
+/// An owner-confirmed or observed workflow decision.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Decision {
+    pub decision_id: String,
+    pub content: String,
+    pub author_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_ref: Option<String>,
+    pub created_at: String,
+    pub source_refs: Vec<String>,
 }
 
 /// An append-only, attributed audit event.
@@ -257,6 +339,8 @@ pub enum KernelError {
     RevisionConflict,
     #[error("idempotency conflict")]
     IdempotencyConflict,
+    #[error("dependency unavailable: {0}")]
+    DependencyUnavailable(String),
     #[error("storage unavailable: {0}")]
     StorageUnavailable(String),
     #[error("not found")]
@@ -275,6 +359,7 @@ impl KernelError {
             KernelError::Forbidden(_) => "forbidden",
             KernelError::RevisionConflict => "revision_conflict",
             KernelError::IdempotencyConflict => "idempotency_conflict",
+            KernelError::DependencyUnavailable(_) => "dependency_unavailable",
             KernelError::StorageUnavailable(_) => "storage_unavailable",
             KernelError::NotFound => "not_found",
             KernelError::Internal(_) => "internal_error",

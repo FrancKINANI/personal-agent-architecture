@@ -78,7 +78,13 @@ cargo run -p pad-app -- project.get --db "$db" --command /tmp/get.json
 Expected: the rendered `state` matches the created project, including `draft`
 status and revision 1.
 
-## 5. Update a project (User Story 3)
+## 5. List projects
+
+Submit `project.list` with `workflow_id: null`, `expected_revision: null`, and
+`input: { "limit": 10 }`. The response contains an owner-scoped `workflows`
+array ordered by workflow ID and a `next_cursor` when another page is available.
+
+## 6. Update a project (User Story 3)
 
 Create `/tmp/update.json` using the `workflow_id` from step 2:
 
@@ -105,14 +111,22 @@ Expected: `new_revision: 2`; a subsequent `project.get` shows the new title.
 Replaying the identical command returns the same event and revision without
 adding another event.
 
-## 6. Revision and idempotency conflicts (User Story 3)
+## 7. Revision and idempotency conflicts (User Story 3)
 
 Change the title in `/tmp/update.json` but keep `command_id: cmd-demo-3`.
 Expected: `idempotency_conflict`, with no state change. To test a stale revision,
 use a new command ID and set `expected_revision` back to `1`; expected:
 `revision_conflict`, with no state or event change.
 
-## 7. Activate, cancel and archive a project
+## 9. Add a proposed task
+
+Submit `task.add` with the current workflow revision, a title, priority,
+`dependency_ids` and optional description/due date. Provenance references go in
+the envelope's `source_refs`. The command returns the created task in
+`proposed` state; `project.get` includes persisted tasks in the workflow state.
+Dependencies and source references must belong to the same workflow.
+
+## 8. Activate, cancel and archive a project
 
 For a draft project, `project.activate` moves it to `active` at revision 2.
 Then `project.pause` moves it to `waiting`, and `project.resume` returns it to

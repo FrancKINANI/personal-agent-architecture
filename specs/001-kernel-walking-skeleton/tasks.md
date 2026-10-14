@@ -17,7 +17,9 @@ listed before its implementation tasks. The delivered order was foundation →
 implementation → tests, so the checkboxes record what exists, not a red-green
 sequence.
 
-**Status**: Create, read and revision-guarded `project.update` are implemented.
+**Status**: Create, read, list, revision-guarded update and supported project
+transitions, and `task.add` are implemented; `project.complete` and the
+remaining schema operations are not implemented.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -106,6 +108,12 @@ conflict; mutation on a stale revision → revision conflict.
 
 **Checkpoint**: All user stories independently functional.
 
+## Phase 6: Polish & Cross-Cutting Concerns
+
+- [x] T024 [P] Update `TREE.md`, `README.md` and `.gitignore` for the new workspace. `.gitignore` gained `/target/`; `.pi/` and `.specify/` are committed, not ignored, because they carry the Spec Kit prompts and constitution.
+- [x] T025 [P] Add a CI job that runs `cargo test --workspace` alongside `contract-check` (`.github/workflows/rust.yml`)
+- [x] T026 Run the `quickstart.md` scenarios end to end and record the result
+
 ## Phase 7: Revision-guarded project update
 
 - [x] T027 Define `ProjectUpdateInput` and whitelisted field changes in `crates/domain/src/lib.rs`; dispatch `project.update` through the kernel and CLI.
@@ -118,17 +126,22 @@ conflict; mutation on a stale revision → revision conflict.
 - [x] T031 Persist transition state, audit event and idempotency receipt atomically; test invalid transitions, required reasons and replay.
 - [ ] T032 Implement `project.complete` only after retained workflow sources and completion evidence resolution are available.
 
+## Phase 9: Owner-scoped project listing
+
+- [x] T033 Implement `project.list` with status/text filters, deterministic keyset pagination and owner scoping.
+- [x] T034 Test filtering, pagination and cross-owner isolation.
+
+## Phase 10: Proposed task creation
+
+- [x] T035 Add a task in `proposed` state with revision-guarded workflow updates, same-workflow dependencies, retained event references, and atomic event/idempotency persistence.
+- [x] T036 Test owner scoping, dependency/source validation, aggregate revision conflicts and idempotent replay.
+
 ---
 
-## Phase 6: Polish & Cross-Cutting Concerns
+## Historical verification record
 
-- [x] T024 [P] Update `TREE.md`, `README.md` and `.gitignore` for the new workspace. `.gitignore` gained `/target/`; `.pi/` and `.specify/` are committed, not ignored, because they carry the Spec Kit prompts and constitution.
-- [x] T025 [P] Add a CI job that runs `cargo test --workspace` alongside `contract-check` (`.github/workflows/rust.yml`)
-- [x] T026 Run the `quickstart.md` scenarios end to end and record the result
-
-## Verification record
-
-Run on 2026-10-14 against the workspace as it stands after T024/T025:
+Initial verification record from 2026-10-14 after T024/T025 (before the update,
+transition and list implementations):
 
 | Check | Result |
 |---|---|
@@ -152,6 +165,15 @@ Refusal paths verified through the CLI: unknown `input` field and invalid
 `maximum_data_class` → `schema_violation`; unknown top-level field, malformed
 JSON, unreadable file and a CLI/command operation mismatch → `invalid_envelope`;
 unknown `workflow_id` → `not_found`. All exit 1 and persist nothing.
+
+Current verification after T035/T036:
+
+| Check | Result |
+|---|---|
+| `cargo fmt --all` | clean |
+| `cargo test --workspace` | 25 tests passed, 0 failed |
+| `npm run check` (`tools/contract-check`) | 29 valid accepted, 49 invalid rejected, transition examples passed |
+| `git diff --check` | clean |
 
 ## Dependencies & Execution Order
 

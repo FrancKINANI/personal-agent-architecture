@@ -2,7 +2,8 @@
 
 mod common;
 
-use common::{create_command, harness};
+use common::{create_command, get_command, harness};
+use pad_domain::ProjectStatus;
 
 #[test]
 fn identical_command_replays_without_side_effects() {
@@ -24,4 +25,13 @@ fn identical_command_replays_without_side_effects() {
 
     assert_eq!(h.store.count_workflows().unwrap(), 1, "no second workflow");
     assert_eq!(h.store.count_events().unwrap(), 1, "no second event");
+
+    let workflow_id = first.workflow_id.expect("workflow id");
+    let read = h
+        .service
+        .execute(&get_command("cmd-get", "owner-0001", &workflow_id))
+        .expect("read created project");
+    let state = read.state.expect("state");
+    assert_eq!(state.status, ProjectStatus::Draft);
+    assert_eq!(state.revision, 1);
 }

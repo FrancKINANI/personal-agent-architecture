@@ -103,7 +103,8 @@ The kernel exposes the following conceptual operations, independent of
 transport:
 
 - `project.create`: create a workflow with objective and scope;
-- `project.get`: read an authorized workflow;
+- `project.get`: read an authorized workflow, including persisted tasks and
+  decisions;
 - `project.list`: list only the owner's workflows;
 - `project.update`: change permitted fields from an expected revision;
 - `project.activate`: `draft` → `active`;
@@ -125,6 +126,17 @@ transport:
 Every command maps to exactly one transition edge (or to none, for reads and
 in-place mutations); the mapping above is normative. A transition not listed in
 the state matrix is refused.
+
+The current kernel implementation supports `project.create`, `project.get`,
+`project.list`, `project.update`, `task.add`, `project.activate`, `project.pause`,
+`project.resume`, `project.block`, `project.unblock`, `project.cancel` and
+`project.archive`. `project.complete` remains unsupported until retained-source
+references can be resolved and checked against every completion criterion.
+Other schema-defined commands are contracts only and are refused by the current
+implementation. `task.add` creates a `proposed` task; dependencies must already
+belong to the target workflow, and supplied source references must resolve to
+retained workflow events. Moving a task to `ready` remains unsupported until
+task transitions are implemented.
 
 Natural-language commands are first interpreted into proposed commands. The
 kernel does not turn an ambiguous suggestion into a durable mutation without
@@ -247,13 +259,21 @@ them.
 | `project.complete` | `completion_note`, `completion_evidence` | Completes only if every current criterion has exactly one evidence entry and every `source_ref` resolves to a retained source of the workflow |
 | `project.cancel` | `reason` | Cancels without deleting history |
 | `project.archive` | optional `reason` | Archives an active, completed or cancelled workflow |
-| `task.add` | title, description, priority, dependencies and optional provenance | Creates a `proposed` or `ready` task per its preconditions |
+| `task.add` | `title`, optional `description`, `priority`, `dependency_ids`, optional `due_at`; provenance in envelope `source_refs` | Creates a `proposed` task |
 | `task.update` | `task_id`, changes to title, description, priority, due date or dependencies | Updates only that task |
 | `task.complete` | `task_id`, optional `completion_note` | Completes if mandatory dependencies are satisfied; otherwise returns `dependency_unavailable` with a reason |
 | `task.cancel` | `task_id`, `reason` | Cancels the task; dependent tasks stay explicitly blocked |
 | `decision.record` | `content` | Records a decision confirmed by the owner; an agent proposal alone is not enough |
 | `project.export` | `format` (`markdown` or `json`) | No mutation; export of the single authorized workflow |
 | `project.delete` | `confirmation_id` (single-use) | Local destruction; requires a separate confirmation showing the scope and the backup purge |
+
+For `project.list`, results are ordered by `workflow_id` ascending. `cursor` is
+exclusive and contains the last workflow ID from the preceding page; the
+default page size is 50 and the maximum is 100. `text_query` is a literal
+substring search over title and objective, using SQLite's ASCII
+case-insensitive behavior in the initial adapter. The result carries
+`workflows` and `next_cursor`; a missing cursor means there are no more results.
+Each page is a separate read and is not a snapshot across concurrent changes.
 
 `project.create` receives neither a target workflow nor an expected revision. All
 mutating operations other than create/delete require `workflow_id` and

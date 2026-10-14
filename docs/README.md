@@ -49,8 +49,8 @@ to override a contract.
 
 - **Accepted:** a decision is the current design baseline; it can be revised
   only by updating its source document and rationale.
-- **Open before code:** the decision affects the first implementation slice
-  and must be resolved or explicitly bounded before implementation starts.
+- **Open before implementation:** the decision blocks the next implementation
+  slice until it is resolved or explicitly bounded.
 - **Open before feature:** the decision blocks only the named later feature.
 - **Validate before pilot:** the design exists but needs evidence on the actual
   machine or through a restore/security/evaluation exercise.
@@ -59,9 +59,12 @@ to override a contract.
 
 ## Current project state
 
-The repository is documentation-first. There is no application implementation
-or deployment. The first environment is the owner's current Linux laptop, with
-local-only access and SQLite. NVIDIA NIM is a synthetic-data evaluation
-candidate only; there is no production model route and no paid use in the
-current profile. See the [decision register](architecture/DECISION_REGISTER.md)
-and [roadmap](../ROADMAP.md) for the current boundaries.
+The repository remains documentation-first in its governance: contracts and
+specifications define the implementation, and there is no deployment. A
+deterministic kernel foundation is now implemented under `crates/`; it is not
+pilot-ready and must not be used with real project data. The first environment
+is the owner's current Linux laptop, with local-only access and SQLite.
+NVIDIA NIM is a synthetic-data evaluation candidate only; there is no
+production model route and no paid use in the current profile. See the
+[decision register](architecture/DECISION_REGISTER.md) and
+[roadmap](../ROADMAP.md) for the current boundaries.

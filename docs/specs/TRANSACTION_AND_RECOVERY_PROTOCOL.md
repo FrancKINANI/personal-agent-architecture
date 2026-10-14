@@ -19,7 +19,7 @@ documents; storage types are omitted.
 | Table | Key | Notes |
 |---|---|---|
 | `workflow` | `workflow_id` | Holds `revision`, `status`, `maximum_data_class`, `updated_at`. |
-| `task` | `task_id` | Foreign key to `workflow_id`; carries a task-local `revision`. |
+| `task` | `task_id` | Foreign key to `workflow_id`; carries a task-local `revision`, dependency IDs and source references. |
 | `decision` | `decision_id` | Foreign key to `workflow_id`; `author_type` distinguishes owner, agent and imported source. |
 | `workflow_event` | `event_id` | Append-only during workflow lifetime. `UNIQUE(workflow_id, sequence)`; owner deletion purges its events. |
 | `deletion_tombstone` | `workflow_id` | No foreign key to the purged workflow. Holds only `workflow_id`, `command_id`, `deleted_at`, `final_revision`. |
@@ -36,6 +36,12 @@ deletion also uses the separately durable intent step described below. Reads
 (`project.get`, `project.list`, `project.export`) use a separate read path.
 `project.export` holds a consistent read snapshot for the full export so records
 cannot come from different committed revisions.
+
+`project.list` is owner-scoped, orders by `workflow_id`, applies the optional
+status and literal substring filters before an exclusive keyset cursor, and
+reads at most `limit + 1` rows to determine whether to return `next_cursor`.
+Each page is internally consistent as one statement; pagination across separate
+requests is not a shared snapshot.
 
 1. `BEGIN IMMEDIATE`. Take the write lock up front, before reading. In deferred
    mode a read-then-write transaction can fail on lock upgrade, and the
@@ -69,6 +75,10 @@ cannot come from different committed revisions.
    `project.create` inserts the initial workflow instead. These guarded writes
    make a lost update impossible even if a read raced, so correctness never
    rests on the lock alone.
+   `task.add` starts the task in `proposed`, increments the workflow aggregate
+   revision, and writes the task, `task.proposed` event and idempotency record in
+   the same transaction. Dependency IDs and source references must resolve
+   inside that workflow.
 6. **Deletion branch.** After the idempotency and revision checks, but before
    deleting any SQLite rows, `project.delete` appends a minimal, durable
    deletion intent to the independent deletion ledger. The ledger must confirm

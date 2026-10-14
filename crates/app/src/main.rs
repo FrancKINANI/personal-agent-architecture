@@ -173,6 +173,9 @@ fn main() -> ExitCode {
                 "event_id": result.event_id,
                 "replayed": result.replayed,
                 "state": result.state,
+                "task": result.task,
+                "workflows": result.workflows,
+                "next_cursor": result.next_cursor,
             });
             println!("{out}");
             ExitCode::SUCCESS
