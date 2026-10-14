@@ -1,51 +1,84 @@
-# Persistance et reprise
+# Persistence and recovery
 
-## Objectif
+## Purpose
 
-Les workflows doivent survivre aux sessions et aux redémarrages sans rejouer aveuglément les actions. Le stockage est un détail d'implémentation futur; ce contrat fixe les propriétés attendues, en cohérence avec le [contrat de workflow](../contracts/WORKFLOW_CONTRACT.md).
+Workflows must survive sessions and restarts without blindly replaying actions.
+Storage is a future implementation detail; this contract fixes the expected
+properties, consistent with the [workflow contract](../contracts/WORKFLOW_CONTRACT.md).
 
-## État durable
+## Durable state
 
-Pour chaque workflow, préserver de manière cohérente :
+For each workflow, preserve coherently:
 
-- identifiant, propriétaire, objectif, portée et classification;
-- état courant et révision;
-- tâches, dépendances, préconditions, décisions et références nécessaires;
-- versions des modules et capacités impliqués;
-- approbations, leur portée, paramètres liés et expiration;
-- événements d'exécution, résultats, erreurs et marqueurs de reprise;
-- références d'idempotence et état de réconciliation des effets externes.
+- identifier, owner, objective, scope and classification;
+- current state and revision;
+- tasks, dependencies, preconditions, decisions and necessary references;
+- versions of the modules and capabilities involved;
+- approvals, their scope, bound parameters and expiry;
+- execution events, results, errors and recovery markers;
+- idempotency references and reconciliation state of external effects.
 
-Ne conserver que les données nécessaires, selon la politique définie dans [ADR 0005](../adr/0005-initial-implementation-profile.md) : workflows jusqu'à suppression du propriétaire, journaux 30 jours, sauvegardes quotidiennes chiffrées 30 jours. Les secrets ne sont pas copiés dans l'état ordinaire ou le journal.
+Keep only the necessary data, per the policy defined in [ADR
+0005](../adr/0005-initial-implementation-profile.md): workflows until owner
+deletion, logs 30 days, encrypted daily backups 30 days. Secrets are not copied
+into ordinary state or the log.
 
-## Événements et transitions
+## Events and transitions
 
-Chaque transition conservée est attribuée, horodatée et liée à une révision précédente. La mise à jour de l'état et l'enregistrement de l'événement correspondant doivent être atomiques ou récupérables sans ambiguïté. Les transitions invalides, concurrentes ou basées sur une révision périmée sont refusées. La suppression explicite d'un workflow purge ses événements conformément à la politique de rétention.
+Every retained transition is attributed, timestamped and linked to a previous
+revision. Updating the state and recording the corresponding event must be
+atomic or unambiguously recoverable. Invalid, concurrent or stale-revision
+transitions are refused. Explicit deletion of a workflow purges its events per
+the retention policy.
 
-Le format métier est indépendant du moteur de stockage. L'export complet utilise le format portable défini par [ADR 0005](../adr/0005-initial-implementation-profile.md) : archive ZIP versionnée avec manifeste JSON UTF-8, données structurées et pièces jointes vérifiées. Les migrations entre versions sont documentées et explicites. L'import valide l'archive avant écriture, présente les collisions, exige confirmation et ne rend jamais exécutables des sessions, permissions ou approbations importées.
+The business format is independent of the storage engine. A complete export uses
+the portable format defined by [ADR
+0005](../adr/0005-initial-implementation-profile.md): a versioned ZIP archive
+with a UTF-8 JSON manifest, structured data and verified attachments. Migrations
+between versions are documented and explicit. An import validates the archive
+before writing, reports collisions, requires confirmation and never makes
+imported sessions, permissions or approvals executable.
 
-Les approbations sont des enregistrements durables, mais ne valent que pour la proposition exacte. Une reprise revérifie expiration, identité, politique, module et paramètres; elle ne traite jamais la simple présence d'une ancienne approbation comme un droit général.
+Approvals are durable records, but hold only for the exact proposal. A resume
+re-checks expiry, identity, policy, module and parameters; it never treats the
+mere presence of an old approval as a general right.
 
-## Reprise après interruption
+## Recovery after interruption
 
-Au démarrage ou après perte de connexion, le noyau relit l'état autoritaire et marque les opérations interrompues comme à réconcilier. Pour chacune :
+At startup or after a connection loss, the kernel re-reads the authoritative
+state and marks interrupted operations as needing reconciliation. For each:
 
-1. déterminer si elle n'a pas commencé, est terminée ou demeure incertaine;
-2. vérifier l'état du système externe lorsque cela est possible;
-3. réutiliser la clé d'idempotence si l'opération le permet;
-4. reprendre uniquement si autorisation, classification et approbation restent valides;
-5. sinon, demander une décision à l'utilisateur ou laisser le workflow en attente.
+1. determine whether it did not start, is finished or remains uncertain;
+2. check the external system's state where possible;
+3. reuse the idempotency key if the operation allows it;
+4. resume only if authorization, classification and approval remain valid;
+5. otherwise ask the user for a decision or leave the workflow waiting.
 
-Une opération non idempotente au résultat incertain n'est pas répétée automatiquement. La disponibilité d'une API de vérification externe ne peut pas être supposée.
+A non-idempotent operation with an uncertain result is not retried
+automatically. The availability of an external verification API cannot be
+assumed.
 
-## Sauvegarde et restauration
+## Backup and restore
 
-Les sauvegardes couvrent l'état, les événements et les métadonnées nécessaires à la cohérence. Elles doivent être protégées, versionnées, contrôlées contre la corruption et restaurables. La restauration conserve les identifiants d'événements ou rend explicite le point de reprise; elle ne réactive pas les approbations expirées et ne répète pas les effets externes.
+Backups cover the state, events and metadata needed for coherent recovery. They
+must be protected, versioned, corruption-checked and restorable. A restore
+preserves event identifiers or makes the recovery point explicit; it does not
+reactivate expired approvals and does not repeat external effects.
 
-La suppression écrit d'abord une intention minimale dans un registre indépendant, durablement synchronisé avec la cible de sauvegarde. Chaque sauvegarde porte le numéro de séquence du registre. Une restauration applique les suppressions postérieures au point restauré avant d'accepter les requêtes; elle échoue fermée si le registre exigé n'est pas disponible. Le registre ne contient aucun texte de workflow et ses reçus suivent la fenêtre de sauvegarde.
+Deletion first writes a minimal intent into an independent ledger, durably
+synchronized with the backup target. Each backup carries the ledger's sequence
+number. A restore applies deletions newer than the restored point before
+accepting requests; it fails closed if the required ledger is unavailable. The
+ledger contains no workflow text and its receipts follow the backup window.
 
-La restauration est suivie d'une réconciliation des workflows et des systèmes externes avant toute reprise. Les stratégies de réplication, de cohérence, de chiffrement et de séparation géographique restent à décider.
+A restore is followed by reconciliation of workflows and external systems before
+any resumption. Replication, coherence, encryption and geographic-separation
+strategies remain to be decided.
 
-## Disponibilité et objectifs
+## Availability and objectives
 
-La haute disponibilité et tout serveur distant sont reportés; le premier profil s'exécute sur le portable Linux du propriétaire. L'ADR 0005 fixe des sauvegardes quotidiennes et des objectifs initiaux RPO/RTO de 24 heures au plus, à démontrer sur un support distinct avant les données utiles. Tant que l'état durable ou le statut d'une action est incertain, le système privilégie l'arrêt sûr à une reprise risquant un doublon.
+High availability and any remote server are deferred; the first profile runs on
+the owner's Linux laptop. ADR 0005 fixes daily backups and initial RPO/RTO
+objectives of at most 24 hours, to be demonstrated on a separate target before
+useful data. As long as the durable state or an action's status is uncertain, the
+system prefers a safe stop to a resumption risking a duplicate.

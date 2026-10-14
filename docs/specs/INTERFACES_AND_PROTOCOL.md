@@ -1,63 +1,88 @@
-# Spécification des interfaces et du protocole des modules
+# Interfaces and module protocol specification
 
-## Statut
+## Status
 
-Le format conceptuel devient un contrat d'échange agnostique du transport. La représentation canonique est un objet JSON UTF-8 validé par [JSON Schema Draft 2020-12](schemas/core-contracts.schema.json). Le validateur doit appliquer la vérification du format `date-time`, pas seulement l'annoter. Les champs inconnus sont rejetés dans les messages de contrôle; les extensions passent par un espace `extensions` explicitement versionné. Le transport entre noyau et composants reste un choix technique, mais ne modifie pas la sémantique ci-dessous.
+The conceptual format becomes a transport-agnostic exchange contract. The
+canonical representation is a UTF-8 JSON object validated by [JSON Schema Draft
+2020-12](schemas/core-contracts.schema.json). The validator must enforce the
+`date-time` format, not merely annotate it. Unknown fields are rejected in
+control messages; extensions go through an explicitly versioned `extensions`
+space. The transport between kernel and components remains a technical choice,
+but it does not change the semantics below.
 
-Les identifiants sont opaques, uniques et non réutilisés. Les horodatages sont UTC avec fuseau explicite. Les nombres non finis, clés dupliquées, contenu au-delà de la limite configurée et messages non valides sont rejetés.
+Identifiers are opaque, unique and never reused. Timestamps are UTC with an
+explicit zone. Non-finite numbers, duplicate keys, content beyond the configured
+limit and invalid messages are rejected.
 
-## Enveloppe de requête
+## Request envelope
 
-Les schémas canoniques des structures principales se trouvent dans [`schemas/core-contracts.schema.json`](schemas/core-contracts.schema.json); les règles ci-dessous précisent leur sémantique. Champs obligatoires :
+The canonical schemas of the main structures are in
+[`schemas/core-contracts.schema.json`](schemas/core-contracts.schema.json); the
+rules below specify their semantics. Required fields:
 
-| Champ | Type conceptuel | Règle |
+| Field | Conceptual type | Rule |
 |---|---|---|
-| `protocol_version` | chaîne | Version majeure/mineure prise en charge |
-| `request_id` | identifiant | Identifiant créé par le noyau pour la demande utilisateur |
-| `invocation_id` | identifiant | Unique pour cette invocation de module |
-| `module` | objet `{id, version, digest}` | Révision exacte autorisée par le registre |
-| `operation` | chaîne | Opération déclarée dans le manifeste |
-| `input` | objet JSON | Entrée validée selon le schéma versionné de l'opération |
-| `context` | tableau de références/valeurs | Chaque élément porte `ref`, `class`, `source` et contenu minimal |
-| `workflow` | objet ou `null` | `{id, revision}`; requis si l'opération concerne un projet |
-| `granted_capabilities` | tableau | Grants issus du noyau, limités à l'invocation |
-| `deadline_at` | horodatage | Échéance absolue; aucune prolongation par le module |
-| `trace_id` | identifiant | Corrélation des événements internes sans exposer le contenu privé |
-| `extensions` | objet | Absent par défaut; chaque extension nomme son propriétaire et sa version |
+| `protocol_version` | string | Supported major/minor version |
+| `request_id` | identifier | Identifier created by the kernel for the user request |
+| `invocation_id` | identifier | Unique for this module invocation |
+| `module` | object `{id, version, digest}` | Exact revision authorized by the registry |
+| `operation` | string | Operation declared in the manifest |
+| `input` | JSON object | Input validated against the versioned operation schema; payload only, no target or revision |
+| `context` | array of references/values | Each element carries `ref`, `class`, `source` and minimal content |
+| `workflow` | object or `null` | `{id, revision}`; required if the operation concerns a project |
+| `granted_capabilities` | array | Kernel-issued grants, limited to the invocation |
+| `deadline_at` | timestamp | Absolute deadline; the module cannot extend it |
+| `trace_id` | identifier | Correlation of internal events without exposing private content |
+| `extensions` | object | Absent by default; each extension names its owner and version |
 
-Une invocation interrompue reçoit un signal de cancellation du runtime; le module ne contrôle pas le signal ni le délai. Le noyau invalide l'appel à l'échéance même si l'exécution continue.
+An interrupted invocation receives a cancellation signal from the runtime; the
+module controls neither the signal nor the deadline. The kernel invalidates the
+call at the deadline even if execution continues.
 
-## Objet de grant
+## Grant object
 
-Un élément de `granted_capabilities` contient : `grant_id`, `capability_id`, `resource_scope`, `purpose`, `allowed_data_classes`, `impact_ceiling`, `limits`, `issued_at` et `expires_at`. Il identifie la décision du noyau; le module ne peut le modifier ni le réutiliser dans une invocation ultérieure.
+An element of `granted_capabilities` contains: `grant_id`, `capability_id`,
+`resource_scope`, `purpose`, `allowed_data_classes`, `impact_ceiling`, `limits`,
+`issued_at` and `expires_at`. It identifies the kernel's decision; the module
+cannot modify it or reuse it in a later invocation.
 
-## Enveloppe de réponse
+## Response envelope
 
-Champs obligatoires : `protocol_version`, `request_id`, `invocation_id`, `module`, `status`, `result`, `proposed_actions`, `evidence` et `errors`.
+Required fields: `protocol_version`, `request_id`, `invocation_id`, `module`,
+`status`, `result`, `proposed_actions`, `evidence` and `errors`.
 
-`status` vaut exactement l'un de : `succeeded`, `failed`, `cancelled`, `timed_out`, `partial`, `uncertain`. `result` est absent/null en cas d'échec complet et ne peut pas être interprété comme une autorisation. `partial` indique explicitement les sous-résultats valides et les éléments manquants. `uncertain` interdit une répétition automatique d'un effet.
+`status` is exactly one of: `succeeded`, `failed`, `cancelled`, `timed_out`,
+`partial`, `uncertain`. `result` is absent/null on complete failure and cannot be
+interpreted as an authorization. `partial` explicitly lists the valid
+sub-results and the missing elements. `uncertain` forbids an automatic repeat of
+an effect.
 
-Chaque référence de preuve contient `source_ref`, `claim_ref` facultatif, `provenance`, `observed_at` facultatif et une note de limite. La preuve fournie par un module reste non fiable et est vérifiée par l'appelant selon le domaine.
+Each evidence reference contains `source_ref`, an optional `claim_ref`,
+`provenance`, an optional `observed_at` and a limitation note. Evidence supplied
+by a module remains untrusted and is verified by the caller according to the
+domain.
 
-## Proposition d'action
+## Proposed action
 
-Chaque action proposée contient :
+Each proposed action contains:
 
-- `action_id` unique dans la réponse;
-- `capability_id` déclarée et ressource cible;
-- paramètres complets et versionnés;
-- classes des données lues et envoyées;
-- niveau d'impact I0–I4 et justification;
-- effets attendus, conséquences, risques et réversibilité;
-- préconditions, dépendances et échéance;
-- `idempotency_key` si le service le permet;
-- référence de données/provenance utilisée.
+- a `action_id` unique within the response;
+- a declared `capability_id` and target resource;
+- complete, versioned parameters;
+- the data classes read and sent;
+- an impact level I0–I4 and its justification;
+- expected effects, consequences, risks and reversibility;
+- preconditions, dependencies and a deadline;
+- an `idempotency_key` if the service supports one;
+- the data/provenance reference used.
 
-Une proposition n'est jamais une commande d'exécution. Le noyau recalcule classes, impact, cible et permissions; les valeurs du module sont des indications, non une autorité.
+A proposal is never an execution command. The kernel recomputes classes, impact,
+target and permissions; the module's values are indications, not authority.
 
-## Format d'erreur
+## Error format
 
-Chaque erreur a `code`, `message`, `retryable`, `details` facultatif et `correlation_id`. Codes de noyau normalisés :
+Each error has `code`, `message`, `retryable`, an optional `details` and a
+`correlation_id`. Normalized kernel codes:
 
 - `invalid_envelope`, `unsupported_version`, `schema_violation`;
 - `unauthenticated`, `forbidden`, `capability_denied`, `scope_exceeded`;
@@ -68,110 +93,199 @@ Chaque erreur a `code`, `message`, `retryable`, `details` facultatif et `correla
 - `deadline_exceeded`, `cancelled`, `resource_limit_exceeded`;
 - `storage_unavailable`, `state_uncertain`, `internal_error`.
 
-Le message destiné à l'utilisateur ne contient pas de secret. `retryable=true` n'implique jamais un nouvel essai automatique; la politique de répétition doit être sûre et explicite.
+A user-facing message contains no secret. `retryable=true` never implies an
+automatic retry; the repetition policy must be safe and explicit.
 
-## Contrat des adaptateurs
+## Adapter contracts
 
-### Adaptateur de communication
+### Communication adapter
 
-Entrée normalisée : `principal_id`, `session_id`, `message_id`, `received_at`, `text_or_attachment_refs`, `channel_metadata` filtrées. Sortie : `response_id`, texte/éléments présentables, références de workflow, demandes d'approbation séparées. L'adaptateur authentifie le principal et transmet les métadonnées de transport minimales; il ne décide ni accès ni accord.
+Normalized input: `principal_id`, `session_id`, `message_id`, `received_at`,
+`text_or_attachment_refs`, filtered `channel_metadata`. Output: `response_id`,
+presentable text/elements, workflow references, separate approval requests. The
+adapter authenticates the principal and transmits minimal transport metadata; it
+decides neither access nor agreement.
 
-### Adaptateur de modèle
+### Model adapter
 
-Entrée : `provider_profile_id`, `purpose`, `prompt_parts` classés, schéma de sortie attendu, limites et échéance. Sortie : contenu généré, références aux entrées, usage technique et statut. L'adaptateur ne reçoit pas de secrets D3. Toute sortie est non fiable. Le noyau vérifie le profil avant l'appel.
+Input: `provider_profile_id`, `purpose`, classified `prompt_parts`, expected
+output schema, limits and deadline. Output: generated content, references to
+inputs, technical usage and status. The adapter receives no D3 secrets. All
+output is untrusted. The kernel verifies the profile before the call.
 
-### Runtime de module
+### Module runtime
 
-Opérations : `describe`, `invoke`, `cancel`, `health`. `describe` doit correspondre au manifeste approuvé. `invoke` reçoit uniquement une enveloppe noyau. `cancel` est idempotent. `health` n'accorde aucun privilège.
+Operations: `describe`, `invoke`, `cancel`, `health`. `describe` must match the
+approved manifest. `invoke` receives only a kernel envelope. `cancel` is
+idempotent. `health` grants no privilege.
 
-### Courtier de capacités
+### Capability broker
 
-Opérations : `authorize`, `execute`, `reconcile`, `revoke`. `execute` exige une référence de grant et, si nécessaire, une approbation non consommée liée à une empreinte d'action. Le courtier ne reçoit jamais une instruction arbitraire de module sans vérification de politique.
+Operations: `authorize`, `execute`, `reconcile`, `revoke`. `execute` requires a
+grant reference and, if necessary, an unconsumed approval bound to an action
+fingerprint. The broker never receives an arbitrary module instruction without a
+policy check.
 
-## Manifeste et versionnement
+## Manifest and versioning
 
-Le manifeste associe chaque entrée à un identifiant, version, schéma d'entrée, schéma de sortie, capacités déclarées, classes de données, dépendances, évaluations, provenance et digest de l'artefact. Une version majeure incompatible exige une nouvelle révision évaluée et approuvée. Les versions mineures n'ajoutent aucune permission par défaut. Une dépendance ou une permission ajoutée est une modification matérielle même si le numéro déclaré prétend le contraire.
+The manifest binds each entry to an identifier, version, input schema, output
+schema, declared capabilities, data classes, dependencies, evaluations,
+provenance and artifact digest. An incompatible major version requires a new
+evaluated and approved revision. Minor versions add no permission by default. A
+dependency or permission added is a material change even if the declared number
+claims otherwise.
 
-## Limites
+## Limits
 
-Aucune taille, durée ou consommation n'est illimitée. Le profil d'exécution fixe des plafonds globaux et par module avant activation; le manifeste peut demander des limites plus strictes, jamais relever un plafond global. Le runtime retourne `resource_limit_exceeded` si une limite est dépassée. Les valeurs numériques sont un paramètre de déploiement documenté, à approuver avant le premier module exécutable.
+No size, duration or consumption is unlimited. The execution profile fixes
+global and per-module ceilings before activation; the manifest may request
+stricter limits, never raise a global ceiling. The runtime returns
+`resource_limit_exceeded` if a limit is exceeded. Numeric values are a documented
+deployment parameter, to be approved before the first executable module.
 
-## Commande normalisée du propriétaire
+## Normalized owner command
 
-L'adaptateur remet au noyau une `UserRequest` comprenant :
+The adapter hands the kernel a `UserRequest` comprising:
 
-| Champ | Type conceptuel | Règle |
+| Field | Conceptual type | Rule |
 |---|---|---|
-| `request_version` | chaîne | Version de ce contrat |
-| `request_id` | identifiant | Unique; déduplique les reprises de transport |
-| `principal_id`, `session_id` | identifiants | Références authentifiées; jamais fournis par le texte libre |
-| `channel_id` | chaîne | Identifiant de l'adaptateur déclaré |
-| `received_at` | horodatage | Émis par l'adaptateur de confiance |
-| `message` | objet | Texte et références de pièces jointes, pas de contenu binaire implicite |
-| `workflow_ref` | identifiant ou `null` | Workflow concerné si résolu; sinon le noyau peut demander une clarification |
-| `expected_revision` | entier ou `null` | Obligatoire pour une commande de mutation résolue |
-| `locale` | chaîne ou `null` | Préférence de rendu, ne change pas la politique |
-| `trace_id` | identifiant | Corrélation interne |
+| `request_version` | string | Version of this contract |
+| `request_id` | identifier | Unique; deduplicates transport retries |
+| `principal_id`, `session_id` | identifiers | Authenticated references; never supplied by free text |
+| `channel_id` | string | Identifier of the declared adapter |
+| `received_at` | timestamp | Issued by the trusted adapter |
+| `message` | object | Text and attachment references, no implicit binary content |
+| `workflow_ref` | identifier or `null` | Concerned workflow if resolved; otherwise the kernel may ask for clarification |
+| `expected_revision` | integer or `null` | Mandatory for a resolved mutation command |
+| `locale` | string or `null` | Render preference, does not change policy |
+| `trace_id` | identifier | Internal correlation |
 
-Le noyau produit une `CommandDecision` avec `request_id`, `status`, `intent`, `workflow_ref`, `base_revision`, `proposed_changes`, `questions`, `response`, `provenance_refs` et `errors`. `status` vaut `completed`, `needs_clarification`, `proposal_ready`, `rejected` ou `failed`. Une demande de clarification ou proposition ne modifie pas l'état autoritaire. Une réponse `completed` inclut la révision nouvelle et l'événement persistant, le cas échéant.
+The kernel produces a `CommandDecision` with `request_id`, `status`, `intent`,
+`workflow_ref`, `base_revision`, `proposed_changes`, `questions`, `response`,
+`provenance_refs` and `errors`. `status` is `completed`,
+`needs_clarification`, `proposal_ready`, `rejected` or `failed`. A clarification
+request or proposal does not modify authoritative state. A `completed` response
+includes the new revision and the persistent event, where applicable.
 
-`project.complete` demande une `completion_evidence` par critère courant : `criterion_index` (index dans le tableau de critères de la révision attendue) et au moins un `source_ref`. Les index doivent former exactement `0..N-1` sans doublon; toute source doit résoudre dans le workflow. L'opération est une confirmation explicite du propriétaire que les sources satisfont les critères; le noyau vérifie la complétude et la portée des références, pas la vérité d'une source externe.
+`project.complete` requires a `completion_evidence` per current criterion:
+`criterion_index` (the index in the expected revision's criteria array) and at
+least one `source_ref`. The indexes must form exactly `0..N-1` without
+duplicates; every source must resolve within the workflow. The operation is an
+explicit owner confirmation that the sources satisfy the criteria; the kernel
+verifies completeness and reference scope, not the truth of an external source.
 
-Les pièces jointes sont d'abord représentées par une référence contrôlée et une classe; l'adaptateur ne donne pas un chemin de fichier arbitraire au module. L'importeur vérifie type, taille, provenance et classe avant extraction.
+Attachments are first represented by a controlled reference and a class; the
+adapter does not give an arbitrary file path to a module. The importer verifies
+type, size, provenance and class before extraction.
 
-## Structure conceptuelle du manifeste
+## Conceptual manifest structure
 
-Le manifeste de module contient obligatoirement :
+The module manifest must contain:
 
 - `manifest_version`, `module_id`, `name`, `summary`, `module_version`;
-- `protocol_versions` et `contract_versions` pris en charge;
-- `component_types` parmi connaissances, outil, procédure et évaluation;
-- `owner` et `provenance` (créateur, sources, dates, licences/transformation si pertinent);
-- `artifact_digest` et référence de l'artefact immuable;
-- `dependencies` (id, plage de versions, nature, facultatif/obligatoire, comportement si absent);
-- `operations[]` où chaque entrée fournit `operation_id`, résumé, `input_schema`, `output_schema`, limites demandées et capacités requises;
-- `data_handling` (classes lues/produites, finalités, destinations et rétention demandées);
-- `model_requirements`, si applicable;
-- `evaluations` (identifiant/version, commande, critères/seuils et résultats attendus);
-- `failure_modes`, conditions de suspension et comportement de repli;
-- `approval_scope` indiquant activation, permissions nouvelles et changements matériels.
+- `protocol_versions` and `contract_versions` supported;
+- `component_types` among knowledge, tool, procedure and evaluation;
+- `owner` and `provenance` (creator, sources, dates, licenses/transformation
+  where relevant);
+- `artifact_digest` and an immutable artifact reference;
+- `dependencies` (id, version range, nature, optional/mandatory, behavior if
+  absent);
+- `operations[]` where each entry provides `operation_id`, summary,
+  `input_schema`, `output_schema`, requested limits and required capabilities;
+- `data_handling` (classes read/produced, purposes, destinations and requested
+  retention);
+- `model_requirements`, if applicable;
+- `evaluations` (identifier/version, command, criteria/thresholds and expected
+  results);
+- `failure_modes`, suspension conditions and fallback behavior;
+- `approval_scope` indicating activation, new permissions and material changes.
 
-Les références de schémas sont immuables et incluses dans la révision. Un module exécutable distribué extérieurement exige une signature vérifiable par une clé de confiance; au pilote, aucun module exécutable tiers n'est activé. Un module intégré ou fourni directement par le propriétaire doit avoir un digest épinglé, revu et conservé dans le registre du noyau. `retention_days: 0` signifie que le module ne demande aucune conservation persistante; la durée est une demande maximale, et la politique noyau peut imposer une durée plus courte ou refuser l'activation. L'absence de champ requis, une dépendance circulaire ou non résolue, un digest divergent, une opération sans schéma ou une capacité non justifiée rend la révision invalide. Le registre du noyau conserve le manifeste approuvé; une réponse d'exécution du module ne peut le remplacer.
+Schema references are immutable and included in the revision. An externally
+distributed executable module requires a signature verifiable by a trusted key;
+in the pilot, no third-party executable module is activated. A module bundled
+with or supplied directly by the owner must have a pinned, reviewed digest kept
+in the kernel registry. `retention_days: 0` means the module requests no
+persistent retention; the duration is a maximum request, and kernel policy may
+impose a shorter duration or refuse activation. A missing required field, a
+circular or unresolved dependency, a divergent digest, an operation without a
+schema or an unjustified capability makes the revision invalid. The kernel
+registry keeps the approved manifest; a module's execution response cannot
+replace it.
 
-## Cycle d'activation d'un module
+## Module activation cycle
 
-États : `proposed`, `prepared`, `evaluated`, `awaiting_approval`, `active`, `suspended`, `rejected`, `failed`, `retired`.
+States: `proposed`, `prepared`, `evaluated`, `awaiting_approval`, `active`,
+`suspended`, `rejected`, `failed`, `retired`.
 
-Transitions autorisées :
+Allowed transitions:
 
 - `proposed` → `prepared`, `rejected`, `failed`;
 - `prepared` → `evaluated`, `rejected`, `failed`;
 - `evaluated` → `awaiting_approval`, `rejected`, `failed`;
-- `awaiting_approval` → `active` uniquement après approbation valide, non expirée, non révoquée et liée au digest, aux permissions et à la révision exacts; sinon `rejected`/`failed`;
+- `awaiting_approval` → `active` only after a valid approval, unexpired,
+  unrevoked and bound to the exact digest, permissions and revision; otherwise
+  `rejected`/`failed`;
 - `active` → `suspended`, `retired`;
-- `suspended` → `active` après nouvelle vérification; une nouvelle approbation valide est requise si la révision ou le risque matériel a changé. La révision peut aussi passer à `retired`;
-- `retired`, `rejected` et `failed` sont terminaux pour cette révision.
+- `suspended` → `active` after fresh verification; a new valid approval is
+  required if the revision or the material risk changed. The revision may also
+  move to `retired`;
+- `retired`, `rejected` and `failed` are terminal for that revision.
 
-Le noyau seul applique une transition. Toute correction crée une nouvelle révision liée à celle d'origine; l'état `active` d'une version n'implique pas l'approbation d'une autre.
+Only the kernel applies a transition. Any correction creates a new revision
+linked to the original; the `active` state of one version does not imply
+approval of another.
 
-## Objet d'approbation
+## Approval object
 
-Une demande d'approbation contient `approval_id`, `principal_id`, `request_id`, `workflow_id`, `action_id`, `action_fingerprint`, `capability_id`, `target`, `parameters_summary`, `outbound_data_classes`, `destination`, `impact_level`, `consequences`, `reversibility`, `expires_at` et `status`. Le noyau génère le fingerprint à partir de paramètres canoniques complets, pas du seul résumé visible.
+An approval request contains `approval_id`, `principal_id`, `request_id`,
+`workflow_id`, `action_id`, `action_fingerprint`, `capability_id`, `target`,
+`parameters_summary`, `outbound_data_classes`, `destination`, `impact_level`,
+`consequences`, `reversibility`, `expires_at` and `status`. The kernel generates
+the fingerprint from the complete canonical parameters, not from the visible
+summary alone.
 
-L'adaptateur affiche au propriétaire le résumé exact avant de recueillir sa décision. Il retourne uniquement le choix authentifié `approve` ou `reject`, le `approval_id` et l'identité de session. Le noyau compare fingerprint, cible, classes, échéance et statut avant consommation; il ne se fie pas à une valeur `approved=true` envoyée par un adaptateur ou module.
+The adapter shows the owner the exact summary before collecting its decision. It
+returns only the authenticated choice `approve` or `reject`, the `approval_id`
+and the session identity. The kernel compares fingerprint, target, classes,
+deadline and status before consumption; it does not trust an `approved=true`
+value sent by an adapter or module.
 
-## Canonicalisation et validation
+## Canonicalization and validation
 
-Les objets de contrôle ont une version explicite, un encodage UTF-8 et des champs obligatoires documentés. Les champs supplémentaires sont refusés, sauf sous `extensions` versionné. Les limites de taille, nombre d'éléments, durée, fréquence et ressources sont finies et déclarées dans le profil d'exécution. Un composant ne peut jamais demander une limite au-dessus du plafond noyau.
+Control objects have an explicit version, UTF-8 encoding and documented required
+fields. Additional fields are refused, except under a versioned `extensions`
+space. Size, item-count, duration, frequency and resource limits are finite and
+declared in the execution profile. A component can never request a limit above
+the kernel ceiling.
 
+## Schema version and evolution
 
-## Version et évolution des schémas
+Version `1.0` is the initial contract. Required fields do not change meaning
+within the same major version. An incompatible evolution increments the major
+version and keeps old validators identifiable; an additive evolution requires a
+new minor version and an explicit entry in `protocol_versions`. Control objects
+keep rejecting unknown properties for a given version. No module silently
+negotiates a different schema.
 
-La version `1.0` est le contrat initial. Les champs requis ne changent pas de sens dans une même version majeure. Une évolution incompatible incrémente la version majeure et laisse les anciens validateurs identifiables; une évolution additive nécessite une nouvelle version mineure et une entrée explicite dans `protocol_versions`. Les objets de contrôle continuent de rejeter les propriétés inconnues pour une version donnée. Aucun module ne négocie silencieusement un schéma différent.
+## Validated kernel command
 
+After interpretation, the kernel handles a `KernelCommand` comprising
+`command_version` (`1.0`), `command_id`, `request_id`, `principal_id`,
+`operation`, `workflow_id` (or `null` for creation/list), `expected_revision`
+(or `null` for reads), `input`, `source_refs`, the optional `origin` and
+`trace_id`. Its machine schema is in `schemas/core-contracts.schema.json`. The
+kernel validates the schema, then the authorization, state, revision and class
+invariants before any read or mutation.
 
-## Commande noyau validée
+The **envelope** is the single source of truth for the target and the
+concurrency precondition: `workflow_id` and `expected_revision` live on
+`KernelCommand` and are never repeated in `input`. `origin` attributes the
+command's author when it differs from the owner principal (for example an agent
+proposal converted into a command); mutations must set it, and the kernel
+rejects a mutation without a valid origin.
 
-Après interprétation, le noyau manipule un `KernelCommand` comprenant `command_version` (`1.0`), `command_id`, `request_id`, `principal_id`, `operation`, `workflow_id` (ou `null` pour création/liste), `expected_revision` (ou `null` pour lecture), `input`, `source_refs` et `trace_id`. Son schéma machine se trouve dans `schemas/core-contracts.schema.json`. Le noyau valide le schéma, puis les invariants d'autorisation, d'état, de révision et de classe avant toute lecture ou mutation.
-
-Les entrées exactes de chaque opération sont définies dans [la spécification système](SYSTEM_SPEC.md). Aucun `patch` générique n'est admis : chaque mutation possède une opération et une liste de champs modifiables propres. `project.delete` exige un `confirmation_id` séparé, émis après affichage du périmètre de suppression et de la politique des sauvegardes.
+The exact inputs of each operation are defined in [the system
+specification](SYSTEM_SPEC.md). No generic `patch` is accepted: each mutation has
+its own operation and its own list of modifiable fields. `project.delete`
+requires a separate `confirmation_id`, issued after displaying the deletion
+scope and the backup policy.

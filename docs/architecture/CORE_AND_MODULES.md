@@ -1,129 +1,124 @@
-# Noyau, agents et capacités greffables
+# Kernel, agents and pluggable capabilities
 
-## But
+## Purpose
 
-Permettre au système d'acquérir de nouveaux domaines en ajoutant des capacités
-indépendantes, tout en gardant dans un noyau restreint la cohérence, la
-sécurité et le contrôle du propriétaire. Le noyau est le centre d'autorité et
-d'orchestration; les agents, modèles et plugins sont des participants non
-privilégiés.
+Let the system acquire new domains by adding independent capabilities, while
+keeping coherence, security and owner control in a restricted kernel. The kernel
+is the center of authority and orchestration; agents, models and plugins are
+unprivileged participants.
 
-## Responsabilités du noyau
+## Kernel responsibilities
 
-Le noyau est la source de vérité pour l'identité, les permissions, les
-workflows et leurs événements, la politique de données, les approbations, les
-limites d'exécution, l'arrêt d'urgence et l'audit. Il décide si un appel,
-changement d'état ou effet est autorisé. Il valide le résultat et l'enregistre.
+The kernel is the source of truth for identity, permissions, workflows and their
+events, data policy, approvals, execution limits, emergency stop and audit. It
+decides whether a call, state change or effect is authorized. It validates and
+records the result.
 
-Le noyau ne contient pas les connaissances détaillées de chaque domaine, les
-modèles, les interfaces de conversation ni les implémentations propres aux
-services externes. Il peut rester une autorité logique unique tout en étant
-organisé en composants internes bien séparés. Le découper en services ou en
-nœuds est une évolution d'exploitation, pas une condition de l'architecture.
+The kernel does not contain the detailed knowledge of each domain, the models,
+the conversation interfaces or the implementations specific to external
+services. It can remain a single logical authority while being organized into
+well-separated internal components. Splitting it into services or nodes is an
+operational evolution, not a condition of the architecture.
 
 ## Modules
 
-Dans les contrats actuels, `module` est le terme machine historique pour un
-plugin/capability package. L'architecture distingue désormais ce paquet des
-profils d'agent et composants qu'il contient; les contrats seront alignés à
-l'étape prévue par [la feuille de route des ADR](ADR_ROADMAP.md).
+In the current contracts, `module` is the historical machine term for a
+plugin/capability package. The architecture now distinguishes that package from
+the agent profiles and components it contains; the contracts will be aligned at
+the stage planned in [the ADR roadmap](ADR_ROADMAP.md).
 
-Un plugin est un **paquet versionné** de composants déclaratifs et, lorsque
-c'est nécessaire, de workers exécutables. Le paquet peut contenir plusieurs
-types de composants, mais chaque composant déclare séparément son contrat,
-sa provenance, ses dépendances, ses données, ses capacités demandées, ses
-évaluations et sa compatibilité.
+A plugin is a **versioned package** of declarative components and, when
+necessary, executable workers. The package may contain several component types,
+but each component declares separately its contract, provenance, dependencies,
+data, requested capabilities, evaluations and compatibility.
 
-Types de composants à distinguer dans les contrats :
+Component types to distinguish in the contracts:
 
-- **Connaissances et mémoire de domaine** : données, sources, règles et
-  références; aucune exécution implicite.
-- **Procédures et workflows** : étapes déclaratives, gardes et résultats
-  attendus; le noyau vérifie les transitions et autorisations.
-- **Outils et connecteurs** : opérations bornées; toute lecture ou écriture
-  passe par le courtier de capacités du noyau.
-- **Agents spécialisés** : configuration de rôle, objectifs limités,
-  instructions, outils autorisés et critères d'arrêt; l'agent n'est pas un
-  nouveau noyau et ne détient pas d'autorité implicite.
-- **Évaluations** : corpus, scénarios adversariaux, seuils et preuves liés à la
-  version exacte des autres composants.
+- **Domain knowledge and memory**: data, sources, rules and references; no
+  implicit execution.
+- **Procedures and workflows**: declarative steps, guards and expected results;
+  the kernel verifies transitions and permissions.
+- **Tools and connectors**: bounded operations; every read or write passes
+  through the kernel's capability broker.
+- **Specialized agents**: role configuration, limited objectives, instructions,
+  authorized tools and stop criteria; the agent is not a new kernel and holds no
+  implicit authority.
+- **Evaluations**: corpus, adversarial scenarios, thresholds and evidence bound
+  to the exact version of the other components.
 
-Un plugin peut composer ces éléments, mais le paquet ne reçoit pas une
-permission globale. Le manifeste décrit une demande; le noyau calcule les
-permissions réellement accordées pour une invocation donnée.
+A plugin may compose these elements, but the package does not receive a global
+permission. The manifest describes a request; the kernel computes the permissions
+actually granted for a given invocation.
 
-## Runtime agentique et harness
+## Agent runtime and harness
 
-Le runtime/harness est l'enveloppe contrôlée qui exécute une boucle agentique :
-construire le contexte autorisé, appeler un modèle, interpréter une proposition,
-appeler une capacité accordée, traiter son résultat et décider de continuer,
-demander une clarification ou s'arrêter. Il applique les limites de temps,
-étapes, ressources, taille de contexte, appels, reprises et coûts.
+The runtime/harness is the controlled envelope that runs an agent loop: build
+the authorized context, call a model, interpret a proposal, call a granted
+capability, process its result and decide to continue, ask for clarification or
+stop. It enforces limits on time, steps, resources, context size, calls,
+resumptions and costs.
 
-Le modèle et la boucle agentique restent non fiables, même si leurs capacités
-augmentent. Ils produisent des propositions typées. Ils n'écrivent pas dans la
-base autoritaire, ne modifient pas les permissions ou la politique et ne
-parlent pas directement aux plugins ou services externes. Les agents enfants
-reçoivent une délégation bornée, expirante et révocable; une délégation ne peut
-jamais élargir les droits de son parent.
+The model and the agent loop remain untrusted, even as their capabilities grow.
+They produce typed proposals. They do not write to the authoritative database,
+do not modify permissions or policy and do not talk directly to plugins or
+external services. Child agents receive a bounded, expiring and revocable
+delegation; a delegation can never widen its parent's rights.
 
-Pour toute proposition, le noyau revérifie l'identité, la portée, la classe de
-données, les gardes métier, l'approbation requise et l'état courant. Une
-approbation est liée à une cible et à des paramètres précis; tout changement
-de cible, de version, de données ou de portée exige une nouvelle décision.
+For any proposal, the kernel re-checks identity, scope, data class, business
+guards, the required approval and the current state. An approval is bound to a
+precise target and parameters; any change of target, version, data or scope
+requires a new decision.
 
-## Frontière de confiance
+## Trust boundary
 
-Le noyau et ses composants qui valident les politiques forment la base de
-calcul de confiance minimale. Les sorties de modèles, contenus importés,
-résultats de plugins, mémoire récupérée et messages d'autres agents sont des
-données non fiables. Une bonne réponse du modèle ou une instruction système ne
-constitue jamais un contrôle de sécurité.
+The kernel and the components that validate policy form the minimal trusted
+computing base. Model outputs, imported content, plugin results, retrieved
+memory and messages from other agents are untrusted data. A good model answer or
+a system instruction is never a security control.
 
-Les permissions sont accordées au moindre privilège et bornées par action,
-ressource, workflow, classe de données, durée et limites d'usage. Le noyau
-peut limiter ou refuser une opération même si un agent, un modèle ou un
-connecteur la demande. Les workers exécutables sont isolés du noyau par une
-frontière imposée par l'OS avant activation; si la limite ne peut être
-démontrée, le worker reste désactivé.
+Permissions are granted least-privilege and bounded by action, resource,
+workflow, data class, duration and usage limits. The kernel may restrict or
+refuse an operation even if an agent, model or connector requests it. Executable
+workers are isolated from the kernel by an OS-enforced boundary before
+activation; if the limit cannot be demonstrated, the worker stays disabled.
 
 ## Invariants
 
-1. Tout accès durable ou effet passe par le noyau et une autorisation explicite.
-2. Un module ne reçoit que les données et outils transmis pour l'invocation.
-3. Les modules communiquent par contrats versionnés, pas par accès aux états privés d'autres modules.
-4. Le retrait d'un module ne doit pas rendre le noyau inutilisable; les workflows ouverts sont signalés.
-5. L'approbation s'applique à une proposition précise, ses paramètres, son contexte et une durée limitée.
-6. Canaux, modèles, stockage et fournisseurs sont remplaçables derrière des
-   contrats; chaque nouvel adaptateur doit passer les vérifications de
-   conformité et de migration applicables.
-7. Un échec d'évaluation bloque l'activation; aucun apprentissage ne se
-   promeut silencieusement.
-8. Les agents ne reçoivent jamais de capacité générale « tout faire »; les
-   délégations sont limitées, vérifiables et révocables.
-9. Les tâches longues ont des budgets, une échéance, un état récupérable et
-   une condition d'arrêt; l'épuisement d'une limite arrête l'action en sécurité.
+1. All durable access or effect passes through the kernel and an explicit
+   authorization.
+2. A module receives only the data and tools transmitted for the invocation.
+3. Modules communicate through versioned contracts, not by accessing another
+   module's private state.
+4. Removing a module must not make the kernel unusable; open workflows are
+   flagged.
+5. Approval applies to a precise proposal, its parameters, its context and a
+   limited duration.
+6. Channels, models, storage and providers are replaceable behind contracts;
+   each new adapter must pass the applicable conformance and migration checks.
+7. An evaluation failure blocks activation; no learning promotes itself
+   silently.
+8. Agents never receive a general "do anything" capability; delegations are
+   limited, verifiable and revocable.
+9. Long tasks have budgets, a deadline, a recoverable state and a stop condition;
+   exhausting a limit stops the action safely.
 
-Le noyau choisit une procédure ou un agent adapté, construit le contexte
-minimal, vérifie permissions et politique de données, puis invoque le runtime
-ou le worker selon une interface versionnée. Toute réponse est validée avant
-d'être utilisée. Une proposition d'action reste descriptive jusqu'à
-autorisation du noyau.
+The kernel chooses a suitable procedure or agent, builds the minimal context,
+checks permissions and data policy, then invokes the runtime or worker through a
+versioned interface. Every response is validated before use. An action proposal
+remains descriptive until the kernel authorizes it.
 
-## Remplaçabilité avec preuve
+## Replaceability with evidence
 
-« Brancher et remplacer » décrit une frontière d'architecture, pas une
-garantie que deux fournisseurs se comportent de façon identique. Un modèle doit
-être évalué de nouveau; un stockage doit préserver les transactions, les
-migrations, l'export et la reprise; un plugin doit respecter le protocole et
-ses limites. Les suites de conformité et de migration démontrent cette
-compatibilité avant activation.
+"Plug and replace" describes an architecture boundary, not a guarantee that two
+providers behave identically. A model must be re-evaluated; a storage must
+preserve transactions, migrations, export and recovery; a plugin must respect
+the protocol and its limits. Conformance and migration suites demonstrate that
+compatibility before activation.
 
-## Inspiration Linux et limites
+## Linux inspiration and limits
 
-L'inspiration porte sur le noyau minimal, les interfaces et l'extensibilité,
-pas sur la reproduction de l'architecture interne de Linux. Les plugins
-déclaratifs sont des données validées; tout code exécutable passe par un
-worker séparé et un protocole versionné. La sandbox au niveau du système
-d'exploitation doit être sélectionnée et vérifiée avant toute exécution non
-fiable.
+The inspiration concerns the minimal kernel, interfaces and extensibility, not
+reproducing Linux's internal architecture. Declarative plugins are validated
+data; all executable code passes through a separate worker and a versioned
+protocol. The OS-level sandbox must be selected and verified before any untrusted
+execution.

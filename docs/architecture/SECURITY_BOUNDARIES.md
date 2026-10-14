@@ -1,41 +1,68 @@
-# Frontières de sécurité et isolation
+# Security boundaries and isolation
 
-## Principe d'autorité
+## Principle of authority
 
-Le noyau est le point de contrôle de politique et l'unique autorité pour l'identité, les permissions, le routage des données, les approbations, l'activation des modules et les effets externes. Les adaptateurs, modèles, modules, outils et fournisseurs proposent des résultats; ils ne peuvent pas accorder une permission ni modifier la politique.
+The kernel is the policy control point and the sole authority for identity,
+permissions, data routing, approvals, module activation and external effects.
+Adapters, models, modules, tools and providers propose results; they cannot grant
+a permission or modify policy.
 
-Ce document complète le [modèle de menaces](../THREAT_MODEL.md). Les mécanismes d'isolation exacts restent des décisions d'implémentation.
+This document complements the [threat model](../THREAT_MODEL.md). The exact
+isolation mechanisms remain implementation decisions.
 
-## Frontières de confiance
+## Trust boundaries
 
-| Frontière | Données ou pouvoir qui la traversent | Contrôle attendu |
+| Boundary | Data or power crossing it | Expected control |
 |---|---|---|
-| Utilisateur ↔ adaptateur | Identité, demande, approbation | Authentifier le canal; conserver le lien entre approbation et proposition exacte |
-| Adaptateur ↔ noyau | Messages et métadonnées de session | Normaliser, valider et authentifier; ne pas laisser l'adaptateur appliquer la politique |
-| Noyau ↔ fournisseur de modèle | Contexte sélectionné et génération | Classifier, minimiser, router selon politique et traiter la sortie comme non fiable |
-| Noyau ↔ module | Entrées, contexte, capacités accordées, résultats | Enveloppe versionnée, moindre privilège, limites et validation de sortie |
-| Module ↔ capacité/outillage externe | Requête potentiellement avec effets | Aucun accès direct; passage par un courtier du noyau qui vérifie portée et approbation |
-| Système ↔ stockage | État, secrets, événements | Séparer données et secrets; contrôle d'accès, intégrité, chiffrement et sauvegardes à définir |
-| Sources importées ↔ instructions de contrôle | Texte, fichiers, résultats d'outils | Les sources sont des données non fiables; elles ne deviennent jamais des instructions de politique |
+| User ↔ adapter | Identity, request, approval | Authenticate the channel; keep the link between approval and the exact proposal |
+| Adapter ↔ kernel | Messages and session metadata | Normalize, validate and authenticate; do not let the adapter apply policy |
+| Kernel ↔ model provider | Selected context and generation | Classify, minimize, route per policy and treat output as untrusted |
+| Kernel ↔ module | Inputs, context, granted capabilities, results | Versioned envelope, least privilege, limits and output validation |
+| Module ↔ external capability/tooling | Potentially effectful request | No direct access; pass through a kernel broker that checks scope and approval |
+| System ↔ storage | State, secrets, events | Separate data and secrets; access control, integrity, encryption and backups to be defined |
+| Imported sources ↔ control instructions | Text, files, tool results | Sources are untrusted data; they never become policy instructions |
 
-## Isolation des modules
+## Module isolation
 
-Chaque module est isolé selon les capacités réelles de la plateforme d'exécution qui sera choisie. La documentation ne présume ni conteneur ni processus dédié. L'isolation doit réduire l'accès aux fichiers, réseau, secrets, ressources et états d'autres modules au strict nécessaire.
+Each module is isolated according to the real capabilities of the execution
+platform that will be chosen. This documentation assumes neither a container nor
+a dedicated process. Isolation must reduce access to files, network, secrets,
+resources and other modules' states to the strict necessary.
 
-Le noyau accorde les capacités par invocation, pour une portée et une durée bornées, selon le [modèle des capacités et permissions](CAPABILITY_AND_PERMISSION_MODEL.md). L'installation n'accorde aucun droit. Un module ne peut ni introspecter ses voisins, ni s'auto-autoriser, ni accéder implicitement aux secrets ou au système de fichiers. Si la plateforme ne peut pas appliquer une séparation requise, la capacité concernée est refusée.
+The kernel grants capabilities per invocation, for a bounded scope and duration,
+per the [capability and permission model](CAPABILITY_AND_PERMISSION_MODEL.md).
+Installation grants no right. A module can neither introspect its neighbors nor
+self-authorize nor implicitly access secrets or the filesystem. If the platform
+cannot enforce a required separation, the capability is refused.
 
-## Données et secrets
+## Data and secrets
 
-La politique de [classification et routage](DATA_CLASSIFICATION_AND_ROUTING.md) détermine les données accessibles au module et au fournisseur de modèle. Les contextes composés héritent de la classe la plus restrictive; les reformulations ne réduisent pas la classe. Le contexte est minimisé avant envoi. Les secrets ne sont jamais remis aux modèles ou modules; un courtier dédié les utilise au moment utile sans révéler leur valeur, hors manifeste, journaux ordinaires et sorties visibles. Les journaux conservent des références et décisions suffisantes à l'audit sans recopier inutilement le contenu privé.
+The [classification and routing](DATA_CLASSIFICATION_AND_ROUTING.md) policy
+determines the data accessible to a module and to the model provider. Composed
+contexts inherit the most restrictive class; reformulations do not reduce the
+class. Context is minimized before sending. Secrets are never handed to models
+or modules; a dedicated broker uses them at the useful moment without revealing
+their value, outside manifests, ordinary logs and visible outputs. Logs keep
+references and decisions sufficient for audit without needlessly copying private
+content.
 
-## Approbation des effets
+## Approval of effects
 
-Les effets externes ou irréversibles sont exécutés par le noyau ou un courtier qui lui est soumis. Avant exécution, le noyau vérifie l'identité de l'approbateur, la cible, les paramètres, les données sortantes, la portée et l'expiration. Toute modification matérielle exige une nouvelle approbation. L'échec d'un canal d'approbation ferme l'action.
+External or irreversible effects are executed by the kernel or a broker subject
+to it. Before execution, the kernel checks the approver's identity, the target,
+the parameters, the outbound data, the scope and the expiry. Any material change
+requires a new approval. An approval-channel failure closes the action.
 
-## Défense en profondeur et réponse
+## Defense in depth and response
 
-Les validations de manifeste, intégrité, compatibilité, permissions, limites, tests et surveillance sont complémentaires; aucun contrôle seul ne prouve la sûreté. Le noyau doit pouvoir suspendre un module, révoquer ses capacités, arrêter les effets externes et préserver l'état utile à l'enquête. Une panne d'isolation ou un état de sécurité inconnu entraîne un refus sûr.
+Manifest, integrity, compatibility, permission, limit, test and monitoring
+validations are complementary; no single control proves safety. The kernel must
+be able to suspend a module, revoke its capabilities, stop external effects and
+preserve the state useful for the investigation. An isolation failure or an
+unknown security state leads to a safe refusal.
 
-## Décisions restantes
+## Remaining decisions
 
-Avant l'implémentation, préciser le modèle d'identité, le mécanisme d'isolation, la gestion des secrets, le chiffrement et ses clés, les politiques de réseau, les quotas, la conservation des journaux et la réponse aux incidents. Ces choix doivent respecter les invariants ci-dessus.
+Before implementation, specify the identity model, the isolation mechanism,
+secret management, encryption and its keys, network policies, quotas, log
+retention and incident response. These choices must respect the invariants above.

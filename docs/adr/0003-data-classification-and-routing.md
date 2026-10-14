@@ -1,16 +1,27 @@
-# ADR 0003 — Classification des données et routage conditionnel
+# ADR 0003 — Data classification and conditional routing
 
-- **Statut :** Accepté provisoirement
-- **Date :** 2026-10-12
+- **Status:** Accepted provisionally
+- **Date:** 2026-10-12
 
-## Contexte
+## Context
 
-Les données personnelles peuvent exiger des traitements et fournisseurs différents. VPS ou modèles ne doivent pas effacer cette distinction.
+Personal data may require different handling and providers. A VPS or models must
+not erase this distinction.
 
-## Décision
+## Decision
 
-Classer les données et le contexte avant routage, selon les classes D0 (public), D1 (personnel), D2 (sensible), D3 (secret) et inconnue. Les données composées héritent de la classe la plus restrictive; une reformulation ne réduit pas la classe. Le noyau choisit uniquement des destinations dont le profil autorise la classe et la finalité, selon la conservation et les contraintes du module. Les secrets ne sont jamais transmis aux modèles ou modules; un courtier dédié peut les utiliser sans en révéler la valeur. Si la classe ou la destination est inconnue ou aucune route conforme n'existe, le noyau refuse le transfert et explique le blocage. Voir [les règles de classification et routage](../architecture/DATA_CLASSIFICATION_AND_ROUTING.md).
+Classify data and context before routing, per the classes D0 (public), D1
+(personal), D2 (sensitive), D3 (secret) and unknown. Composed data inherits the
+most restrictive class; a reformulation does not reduce the class. The kernel
+selects only destinations whose profile authorizes the class and purpose,
+according to the retention and constraints of the module. Secrets are never
+transmitted to models or modules; a dedicated broker may use them without
+revealing their value. If the class or the destination is unknown, or no
+conformant route exists, the kernel refuses the transfer and explains the block.
+See [the classification and routing rules](../architecture/DATA_CLASSIFICATION_AND_ROUTING.md).
 
-## Conséquences
+## Consequences
 
-Les fournisseurs, profils de destination, régions, durées de rétention et critères de déclassification restent à définir avant l'implémentation. Les modules déclarent leur traitement, mais le noyau décide seul de leur admissibilité.
+Providers, destination profiles, regions, retention durations and
+declassification criteria remain to be defined before implementation. Modules
+declare their handling, but the kernel alone decides their admissibility.

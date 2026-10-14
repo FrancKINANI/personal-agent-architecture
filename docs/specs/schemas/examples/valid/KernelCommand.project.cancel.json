@@ -7,8 +7,6 @@
   "workflow_id": "wf-0001",
   "expected_revision": 9,
   "input": {
-    "workflow_id": "wf-0001",
-    "expected_revision": 9,
     "reason": "Superseded by the November redesign."
   },
   "source_refs": [],

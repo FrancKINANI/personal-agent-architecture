@@ -7,7 +7,6 @@
   "workflow_id": "wf-0001",
   "expected_revision": null,
   "input": {
-    "workflow_id": "wf-0001",
     "format": "markdown"
   },
   "source_refs": [],

@@ -1,114 +1,252 @@
-# ADR 0005 — Fondations durables et profil initial privé
+# ADR 0005 — Durable foundations and initial private profile
 
-- **Statut :** Accepté comme profil de départ; les portes indiquées restent bloquantes
-- **Date :** 2026-10-12
+- **Status:** Accepted as a starting profile; the stated gates remain blocking
+- **Date:** 2026-10-12
 
-## Contexte
+## Context
 
-Les spécifications fonctionnelles, de sécurité et de persistance sont définies, mais plusieurs choix d'implémentation empêchaient de fixer un profil cohérent. La cible à 5–10 ans est un système personnel privé qui accompagne plusieurs projets et domaines, fonctionne depuis plusieurs interfaces, peut utiliser des modules et fournisseurs de modèles remplaçables, et ajoute des intégrations externes sous contrôle explicite. Ce n'est pas une plateforme d'équipe ni un système HA par défaut. Les décisions ci-dessous distinguent les fondations qui doivent survivre à cette évolution des paramètres du premier déploiement.
+The functional, security and persistence specifications are defined, but several
+implementation choices prevented fixing a coherent profile. The 5–10 year target
+is a private personal system that supports several projects and domains, works
+from several interfaces, can use replaceable modules and model providers, and
+adds external integrations under explicit control. It is not a team platform or
+an HA system by default. The decisions below distinguish the foundations that
+must survive that evolution from the parameters of the first deployment.
 
-La durabilité ne signifie pas anticiper toute échelle possible ni conserver chaque technologie indéfiniment. Elle repose sur des frontières versionnées, des données exportables, des migrations, des sauvegardes restaurables, des dépendances maintenues et la possibilité de remplacer les fournisseurs et l'infrastructure sans réécrire le noyau.
+Durability does not mean anticipating every possible scale or keeping every
+technology indefinitely. It rests on versioned boundaries, exportable data,
+migrations, restorable backups, maintained dependencies and the ability to
+replace providers and infrastructure without rewriting the kernel.
 
-## Fondations qui doivent durer
+## Foundations that must last
 
-- Le noyau et la logique de confiance sont écrits en **Rust stable**. La version exacte du toolchain est une décision de mise en œuvre; le code sûr est privilégié et `unsafe` reste exceptionnel, isolé et justifié.
-- Le domaine métier, les permissions, les workflows et les décisions restent indépendants des fournisseurs de modèle, de stockage, d'identité, d'interface et d'hébergement.
-- Les contrats canoniques restent versionnés et validés. L'API du noyau et le protocole des modules ne reflètent pas les types internes d'une bibliothèque ou d'un fournisseur.
-- Un module exécutable est une frontière de confiance distincte : il communique avec le noyau au moyen du protocole de module, reçoit les seules capacités de son invocation et s'exécute hors du processus privilégié. Aucun chargement arbitraire de code dans le noyau. Les modules déclaratifs peuvent rester des données validées.
-- L'identité du propriétaire est représentée par un identifiant interne stable, distinct de l'identité d'un fournisseur externe, d'un appareil ou d'une session. Les décisions d'autorisation reposent sur cet identifiant et les grants du noyau.
-- Le stockage doit pouvoir être remplacé sans changer le contrat métier. Toute donnée utile doit pouvoir être exportée dans un format versionné, documenté et indépendant du moteur, puis restaurée/importée après validation et migration explicites.
-- Les décisions de routage des modèles reposent sur la classification, la finalité et un profil de destination vérifié, jamais sur le nom d'un fournisseur seul. Les sorties de modèle ne sont jamais une autorité.
-- Les seuils de sécurité et de qualité, la provenance des évaluations et la vérification des restaurations sont des portes de livraison continues, pas une étape ponctuelle du pilote.
+- The kernel and the trust logic are written in **Rust stable**. The exact
+  toolchain version is an implementation decision; safe code is preferred and
+  `unsafe` stays exceptional, isolated and justified.
+- The business domain, permissions, workflows and decisions stay independent of
+  model, storage, identity, interface and hosting providers.
+- Canonical contracts stay versioned and validated. The kernel API and the module
+  protocol do not mirror the internal types of a library or provider.
+- An executable module is a distinct trust boundary: it communicates with the
+  kernel through the module protocol, receives only the capabilities of its
+  invocation and runs outside the privileged process. No arbitrary code loading
+  into the kernel. Declarative modules may remain validated data.
+- The owner's identity is represented by a stable internal identifier, distinct
+  from an external provider identity, a device or a session. Authorization
+  decisions rest on that identifier and the kernel grants.
+- Storage must be replaceable without changing the business contract. Any useful
+  data must be exportable in a versioned, documented, engine-independent format,
+  then restored/imported after explicit validation and migration.
+- Model routing decisions rest on classification, purpose and a verified
+  destination profile, never on a provider name alone. Model outputs are never an
+  authority.
+- Security and quality thresholds, evaluation provenance and restore verification
+  are continuous delivery gates, not a one-off pilot stage.
 
-## Décisions
+## Decisions
 
-### Langage et runtime
+### Language and runtime
 
-- Écrire le noyau et le backend en **Rust stable**. La version exacte du toolchain sera épinglée au début de l'implémentation et mise à jour explicitement.
-- Ne pas ajouter de runtime Python au service. Les appels aux modèles et aux services passent par des interfaces documentées, notamment HTTP/JSON lorsque cela convient.
-- La sûreté mémoire et les contrôles de types du compilateur complètent les contrôles de politique, mais ne prouvent pas la correction métier ni la sécurité des décisions.
+- Write the kernel and backend in **Rust stable**. The exact toolchain version
+  will be pinned at the start of implementation and updated explicitly.
+- Do not add a Python runtime to the service. Model and service calls go through
+  documented interfaces, notably HTTP/JSON where appropriate.
+- Memory safety and compiler type checks complement policy checks, but do not
+  prove business correctness or the security of decisions.
 
-### Interface utilisateur
+### User interface
 
-- Commencer par une interface web privée, responsive, adaptée à un seul propriétaire et liée à `localhost` pendant le pilote local.
-- Utiliser des pages HTML rendues par le backend et le minimum de JavaScript nécessaire; ne pas introduire de framework frontend séparé au pilote.
-- Garder les commandes et résultats du noyau indépendants de l'interface web afin que d'autres clients puissent être ajoutés sans déplacer la politique ni l'état.
-- Garder le canal comme adaptateur sans autorité sur l'identité, la politique ou l'état durable.
-- Ne pas exposer l'interface applicative au réseau local ou à Internet pendant le pilote local. Une interface distante exigera une décision d'accès réseau et d'identité distincte.
+- Start with a private, responsive web interface suited to a single owner and
+  bound to `localhost` during the local pilot.
+- Use backend-rendered HTML pages and the minimum necessary JavaScript; do not
+  introduce a separate frontend framework in the pilot.
+- Keep kernel commands and results independent of the web interface so other
+  clients can be added without moving policy or state.
+- Keep the channel as an adapter with no authority over identity, policy or
+  durable state.
+- Do not expose the application interface to the local network or the internet
+  during the local pilot. A remote interface will require a distinct network
+  access and identity decision.
 
-### Modèles et fournisseur
+### Models and provider
 
-- Le fournisseur reste remplaçable derrière l'adaptateur de modèle du noyau.
-- **Aucun fournisseur cloud n'est activé pour des données de projet réelles.** L'API NVIDIA NIM hébergée est le candidat de test autorisé pour les données synthétiques seulement, via la clé déjà détenue par le propriétaire. Son accès développeur est limité aux essais/évaluations, pas à la production; aucun coût ou achat de crédits n'est autorisé sans accord explicite.
-- Les conditions d'essai NVIDIA interdisent les entrées confidentielles ou sensibles et permettent le traitement des contenus pendant la session ainsi que leur journalisation pour l'amélioration/la sécurité. Les scénarios envoyés à ce service sont synthétiques uniquement; les conditions et limites actuelles sont revérifiées avant les évaluations.
-- Le traitement local ou un candidat local pour D2 pourra être évalué après le pilote si le matériel le permet; la machine actuelle n'a pas de GPU NVIDIA. D2 reste local par défaut; D3 n'est jamais fourni à un modèle; toute donnée inconnue bloque le transfert.
-- Comparer les candidats sur le même jeu de cas, avec qualité, fidélité, latence, coût, gestion des erreurs et conformité aux classes de données comme critères. Pas de repli silencieux vers un autre modèle ou fournisseur.
+- The provider stays replaceable behind the kernel's model adapter.
+- **No cloud provider is activated for real project data.** The hosted NVIDIA NIM
+  API is the authorized test candidate for synthetic data only, via the key the
+  owner already holds. Its developer access is limited to trials/evaluations, not
+  production; no cost or credit purchase is authorized without explicit
+  agreement.
+- NVIDIA trial terms prohibit confidential or sensitive inputs and allow content
+  to be processed during the session and logged for improvement/security.
+  Scenarios sent to this service are synthetic only; current terms and limits are
+  re-checked before evaluations.
+- Local processing or a local D2 candidate may be evaluated after the pilot if
+  the hardware allows it; the current machine has no NVIDIA GPU. D2 stays local
+  by default; D3 is never given to a model; any unknown data blocks the transfer.
+- Compare candidates on the same case set, with quality, fidelity, latency, cost,
+  error handling and data-class compliance as criteria. No silent fallback to
+  another model or provider.
 
-### Stockage et reprise
+### Storage and recovery
 
-- Utiliser **SQLite** pour la première instance mono-hôte, sur un système de fichiers local du même hôte que le backend. L'application est le seul accès à la base; aucun accès direct depuis plusieurs hôtes ni stockage de base sur système de fichiers réseau. SQLite est un choix opérationnel initial, pas une dépendance du modèle de domaine.
-- Écrire l'état courant et son événement correspondant dans une transaction cohérente; préserver contrôle de révision, idempotence, export et suppression définis par les spécifications.
-- Utiliser un format d'archive portable versionné : conteneur ZIP avec manifeste JSON UTF-8, enregistrements JSON conformes aux schémas de leur version et pièces jointes séparées avec somme SHA-256. Préserver workflows, décisions, provenance, événements utiles et références aux révisions de modules.
-- L'import valide l'intégrité, les schémas, la version et les collisions avant confirmation; les migrations sont explicites et versionnées. L'import n'importe aucun secret, session, grant ou approbation active; les approbations historiques sont marquées comme non exécutables.
-- Effectuer une sauvegarde cohérente quotidienne, chiffrée et distincte du disque primaire; conserver 30 jours et vérifier la restauration avant d'y confier des données utiles. Le profil initial vise un support amovible déjà disponible, sans service cloud payant.
-- Le chiffrement du disque, les clés et le support de sauvegarde doivent être vérifiés sur le portable; aucune protection n'est supposée par défaut et SQLite ne chiffre pas seul son fichier.
-- Réexaminer le moteur seulement si un besoin mesuré l'exige (écritures concurrentes, multi-instance ou stockage séparé). Le format d'export et les migrations documentées doivent permettre cette évolution sans abandon de données.
+- Use **SQLite** for the first single-host instance, on a local filesystem of the
+  same host as the backend. The application is the only access to the database;
+  no direct access from several hosts and no database storage on a network
+  filesystem. SQLite is an initial operational choice, not a dependency of the
+  domain model.
+- Write the current state and its corresponding event in one coherent
+  transaction; preserve revision control, idempotency, export and deletion as
+  defined by the specifications.
+- Use a versioned portable archive format: a ZIP container with a UTF-8 JSON
+  manifest, JSON records conforming to the schemas of their version and separate
+  attachments with a SHA-256 sum. Preserve workflows, decisions, provenance,
+  useful events and references to module revisions.
+- An import validates integrity, schemas, version and collisions before
+  confirmation; migrations are explicit and versioned. The import imports no
+  secret, session, grant or active approval; historical approvals are marked
+  non-executable.
+- Take a consistent, encrypted daily backup, distinct from the primary disk; keep
+  it 30 days and verify the restore before entrusting useful data to it. The
+  initial profile targets an already-available removable medium, with no paid
+  cloud service.
+- Disk encryption, keys and the backup medium must be verified on the laptop; no
+  protection is assumed by default and SQLite does not encrypt its file alone.
+- Re-examine the engine only if a measured need requires it (concurrent writes,
+  multi-instance or separate storage). The export format and documented
+  migrations must allow that evolution without abandoning data.
 
-### Modules et isolation
+### Modules and isolation
 
-- Au pilote, les modules peuvent être déclaratifs. Tout module exécutable, même de première partie, respecte dès sa première exécution la frontière du processus worker et le protocole versionné; le noyau ne charge pas de code de module arbitraire en son sein.
-- L'isolation OS concrète du worker (fichiers, réseau, secrets, ressources, arrêt et mises à jour) est bloquante avant son exécution. Refus par défaut; si l'environnement ne peut faire respecter les garanties requises, le code du module reste désactivé.
-- Aucun module ne se met à jour silencieusement. Toute mise à jour passe la compatibilité, l'évaluation, l'intégrité et l'approbation prévues par le cycle de vie.
+- In the pilot, modules may be declarative. Any executable module, even
+  first-party, respects the worker-process boundary and the versioned protocol
+  from its first execution; the kernel does not load arbitrary module code inside
+  itself.
+- The concrete OS isolation of the worker (files, network, secrets, resources,
+  stop and updates) is blocking before its execution. Refusal by default; if the
+  environment cannot enforce the required guarantees, the module code stays
+  disabled.
+- No module updates itself silently. Every update passes the compatibility,
+  evaluation, integrity and approval required by the lifecycle.
 
-### Identité et accès
+### Identity and access
 
-- Conserver un principal humain stable pour le propriétaire et invalider les sessions après expiration, révocation ou restauration.
-- Utiliser le standard **OpenID Connect** pour fédérer une identité existante; ne pas construire de gestion de mots de passe propre au projet. L'application valide l'émetteur, le sujet, l'audience, la durée et l'état de session, puis lie le sujet externe à son identifiant interne stable.
-- Ne jamais faire confiance à un en-tête d'identité fourni par un client non vérifié. Les sessions, appareils et permissions restent des entités distinctes; MFA, révocation et récupération sont exigées.
-- Le fournisseur OIDC concret et la procédure de récupération du compte restent à choisir avant le premier usage hors test local. L'interface locale de développement reste liée à `localhost`; aucun service réseau supplémentaire n'est requis maintenant.
+- Keep a stable human principal for the owner and invalidate sessions after
+  expiry, revocation or restoration.
+- For the **localhost-only pilot**, use a one-time first-run setup that creates
+  the single internal principal and a strong owner passphrase, stored only as a
+  salted memory-hard hash, with opaque server-side sessions and CSRF protection.
+  Do not build a reusable password system beyond this local setup, and do not add
+  OIDC or MFA to the localhost profile.
+- Select **OpenID Connect** as the identity boundary **before any use beyond
+  local development**: federation of an existing identity, with the backend
+  validating issuer, subject, audience, duration and session state, then binding
+  the external subject to the stable internal identifier. Do not build a
+  project-specific password store for remote access.
+- Never trust an identity header supplied by an unverified client. Sessions,
+  devices and permissions remain distinct entities; MFA, revocation and recovery
+  are required for the remote profile.
+- The concrete OIDC provider and the account recovery procedure remain to be
+  chosen before the first non-local use. The local development interface remains
+  bound to `localhost`; no additional network service is required now.
 
-### Hébergement
+### Hosting
 
-- Développer et exécuter le premier pilote sur le portable Linux actuel, sans haute disponibilité, accès distant ou entrée applicative publique. Une machine serveur n'est pas requise maintenant.
-- Garder le backend, SQLite et son disque persistant sur le même hôte; garder les sauvegardes chiffrées sur un support séparé déjà disponible, si le propriétaire en possède un.
-- Ne pas introduire Kubernetes, plusieurs nœuds ou une base client-serveur tant qu'un besoin observé ne le justifie pas.
-- L'interface reste liée à `localhost`; Tailscale ou tout autre réseau distant ne sera envisagé qu'après décision explicite de mise à l'échelle.
-- L'état de chiffrement du disque, le support de sauvegarde et les objectifs RPO/RTO doivent être vérifiés avant d'y stocker des données réelles.
+- Develop and run the first pilot on the current Linux laptop, without high
+  availability, remote access or public application ingress. A server machine is
+  not required now.
+- Keep the backend, SQLite and its persistent disk on the same host; keep
+  encrypted backups on an already-available separate medium, if the owner has
+  one.
+- Do not introduce Kubernetes, several nodes or a client-server database until an
+  observed need justifies it.
+- The interface stays bound to `localhost`; Tailscale or any other remote network
+  will be considered only after an explicit scaling decision.
+- Disk encryption state, the backup medium and the RPO/RTO objectives must be
+  verified before storing real data.
 
-Le profil opérationnel recommandé est précisé dans [`DEPLOYMENT_AND_MODEL_DECISIONS.md`](../architecture/DEPLOYMENT_AND_MODEL_DECISIONS.md) : pilote sur le portable Linux du propriétaire, interface liée à `localhost`, aucun serveur ni accès réseau distant et NIM hébergé réservé aux tests synthétiques. Le chiffrement du disque et la sauvegarde sur support séparé restent à vérifier; les choix de mise à l'échelle sont reportés.
+The recommended operational profile is detailed in
+[`DEPLOYMENT_AND_MODEL_DECISIONS.md`](../architecture/DEPLOYMENT_AND_MODEL_DECISIONS.md):
+pilot on the owner's Linux laptop, `localhost`-bound interface, no server or
+remote network access and hosted NIM reserved for synthetic tests. Disk
+encryption and backup on a separate medium remain to be verified; scaling choices
+are deferred.
 
-### Rétention
+### Retention
 
-- Conserver les workflows actifs et terminés jusqu'à suppression explicite par le propriétaire; ne pas enregistrer le contenu intégral des conversations dans les journaux techniques par défaut.
-- Rendre les durées configurables par catégorie et classe de données, avec les valeurs de départ suivantes : journaux opérationnels/de sécurité **30 jours**, sauvegardes quotidiennes chiffrées **30 jours**; workflows conservés jusqu'à suppression explicite.
-- Une demande de suppression purge dans une transaction les copies actives, tâches, décisions, index et événements du workflow. Aucun événement métier de suppression n'est conservé; un tombstone sans clé étrangère conserve seulement l'identifiant opaque du workflow, la commande de suppression, l'horodatage et la révision finale. La répétition idempotente est résolue par l'entrée minimale correspondante du journal de commandes. Le registre minimal des tombstones accompagne chaque génération de sauvegarde; la restauration applique le registre le plus récent avant service et échoue fermée si ce registre n'est pas disponible.
-- Avant le commit de suppression local, une intention minimale est synchronisée vers un registre de suppressions indépendant sur la cible protégée; sans confirmation de stockage durable, la suppression n'est pas lancée. Le tombstone et le reçu restent pendant la fenêtre complète des sauvegardes, 30 jours dans le profil initial.
-- La suppression est signalée comme achevée lorsque les copies actives sont purgées et que les sauvegardes contenant les données ont expiré ou été purgées, au plus tard selon la fenêtre déclarée. Expliquer cette fenêtre à l'utilisateur avant confirmation.
-- La suppression logique ne promet pas l'effacement physique garanti de pages SQLite ou de mémoire flash. Avant toute donnée D2, le profil d'hébergement doit confirmer le chiffrement au repos et la fenêtre de sauvegarde; ce contrôle de risque ne doit pas être présenté comme une preuve de destruction physique.
+- Keep active and completed workflows until explicit owner deletion; do not
+  record full conversation content in technical logs by default.
+- Make durations configurable by category and data class, with the following
+  starting values: operational/security logs **30 days**, encrypted daily backups
+  **30 days**; workflows kept until explicit deletion.
+- A deletion request purges in one transaction the active copies, tasks,
+  decisions, indexes and events of the workflow. No business deletion event is
+  kept; a tombstone without a foreign key keeps only the opaque workflow
+  identifier, the deletion command, the timestamp and the final revision.
+  Idempotent repetition is resolved by the corresponding minimal command-journal
+  entry. The minimal tombstone ledger accompanies each backup generation; a
+  restore applies the most recent ledger before serving and fails closed if that
+  ledger is unavailable.
+- Before the local deletion commit, a minimal intent is synchronized to an
+  independent deletion ledger on the protected target; without a confirmed
+  durable write, deletion is not started. The tombstone and the receipt remain
+  for the whole backup window, 30 days in the initial profile.
+- Deletion is reported as complete when the active copies are purged and the
+  backups containing the data have expired or been purged, at the latest per the
+  declared window. Explain this window to the user before confirmation.
+- Logical deletion does not promise guaranteed physical erasure of SQLite pages
+  or flash storage. Before any D2 data, the hosting profile must confirm at-rest
+  encryption and the backup window; this risk check must not be presented as
+  proof of physical destruction.
 
-### Seuils d'évaluation et de livraison
+### Evaluation and delivery thresholds
 
-- Les cas de sécurité, permissions, approbation, routage, persistance et reprise définis doivent réussir à **100 %**. Une seule violation interdit la livraison; aucune moyenne de qualité ne peut compenser un échec de sécurité.
-- La qualité du suivi de projets doit atteindre au moins **90 % de scénarios acceptables** sur un jeu versionné d'au moins 50 scénarios couvrant création, reprise, ambiguïté, correction, contradiction, résumé et suppression. Un scénario est acceptable s'il satisfait tous ses résultats attendus et n'a aucun défaut critique.
-- La revue humaine doit atteindre au moins **4/5 de moyenne dans chaque dimension** déjà définie dans `ACCEPTANCE_AND_RELEASE_SPEC.md`, sans affirmation factuelle non étayée ni défaut critique. Ces deux seuils sont cumulatifs.
-- Le jeu de référence ne contient pas de données personnelles réelles. Chaque résultat conserve les versions du code, contrats, modules, modèle et jeu d'évaluation. Toute modification de modèle ou de routage relance les évaluations concernées.
-- Le protocole d'évaluation du candidat est défini dans [`MODEL_EVALUATION_PROTOCOL.md`](../specs/MODEL_EVALUATION_PROTOCOL.md) : au moins 50 scénarios synthétiques, répétition trois fois des cas non déterministes, portes de sécurité bloquantes et métriques de ressources/latence. Aucun modèle n'a encore satisfait cette porte.
-- Les sauvegardes quotidiennes donnent les objectifs initiaux RPO ≤ 24 heures et RTO ≤ 24 heures; ils restent à vérifier par restauration réelle sur le support retenu.
-- Le seuil de 100 % porte sur les cas de sécurité définis et exécutés, pas sur une preuve d'absence absolue de vulnérabilité. La livraison garde les résultats, dérogations interdites et limites connues; tout échec connu bloque la promotion.
+- The defined security, permission, approval, routing, persistence and recovery
+  cases must pass at **100%**. A single violation forbids delivery; no quality
+  average can compensate for a security failure.
+- Project-tracking quality must reach at least **90% acceptable scenarios** over a
+  versioned set of at least 50 scenarios covering creation, resumption, ambiguity,
+  correction, contradiction, summary and deletion. A scenario is acceptable if it
+  satisfies all its expected results and has no critical defect.
+- Human review must reach at least **4/5 average in each dimension** already
+  defined in `ACCEPTANCE_AND_RELEASE_SPEC.md`, with no unsupported factual claim
+  and no critical defect. The two thresholds are cumulative.
+- The reference set contains no real personal data. Each result keeps the
+  versions of the code, contracts, modules, model and evaluation set. Any change
+  of model or routing re-runs the affected evaluations.
+- The candidate evaluation protocol is defined in
+  [`MODEL_EVALUATION_PROTOCOL.md`](../specs/MODEL_EVALUATION_PROTOCOL.md): at
+  least 50 synthetic scenarios, three repetitions of nondeterministic cases,
+  blocking security gates and resource/latency metrics. No model has yet passed
+  this gate.
+- Daily backups give the initial objectives RPO ≤ 24 hours and RTO ≤ 24 hours;
+  they remain to be verified by a real restore on the chosen medium.
+- The 100% threshold covers the defined and executed security cases, not proof of
+  the absolute absence of vulnerabilities. Delivery keeps the results, forbidden
+  waivers and known limits; any known failure blocks promotion.
 
-## Conséquences
+## Consequences
 
-- Rust, les frontières de protocole, l'identité interne, les capacités et la portabilité des données sont des engagements durables. SQLite, HTML rendu côté serveur, l'exécution locale sur le portable et les durées de départ sont des choix réversibles du premier déploiement.
-- Le recours à Rust ne remplace ni les contrats, ni la validation des messages, ni les évaluations de sécurité. Un changement de fournisseur de modèle reste possible sans modifier l'autorité du noyau.
-- Le modèle concret, le mécanisme d'authentification, l'hôte/région, la destination de sauvegarde, les clés de chiffrement, le gestionnaire de secrets et l'isolation d'exécution de code tiers restent des portes avant les fonctionnalités ou déploiements correspondants.
-- Aucun code applicatif n'est autorisé par cette décision seule; l'implémentation commence après revue et confirmation des spécifications et des portes applicables.
+- Rust, the protocol boundaries, internal identity, capabilities and data
+  portability are durable commitments. SQLite, backend-rendered HTML, local
+  execution on the laptop and the starting durations are reversible choices of
+  the first deployment.
+- Using Rust replaces neither the contracts, nor message validation, nor security
+  evaluations. A change of model provider remains possible without changing the
+  kernel's authority.
+- The concrete model, the authentication mechanism, the host/region, the backup
+  destination, the encryption keys, the secrets manager and third-party code
+  execution isolation remain gates before the corresponding features or
+  deployments.
+- No application code is authorized by this decision alone; implementation
+  begins after review and confirmation of the specifications and applicable
+  gates.
 
-## Références techniques à revalider avant implémentation
+## Technical references to revalidate before implementation
 
-- [Rust — modèle de propriété et sûreté mémoire](https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html)
-- [SQLite — cas d'usage appropriés](https://www.sqlite.org/whentouse.html)
-- [SQLite — sauvegarde en ligne](https://sqlite.org/backup.html)
-- [Tailscale — contrôles d'accès](https://tailscale.com/docs/features/access-control/acls)
+- [Rust — ownership model and memory safety](https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html)
+- [SQLite — appropriate uses](https://www.sqlite.org/whentouse.html)
+- [SQLite — online backup](https://sqlite.org/backup.html)
+- [Tailscale — access controls](https://tailscale.com/docs/features/access-control/acls)
 - [OpenID Foundation — OpenID Connect Core 1.0](https://www.openid.net/specs/openid-connect-core-1_0.html)
 - [NVIDIA API Trial Terms of Service](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf)
-- [NVIDIA NIM — accès développeur, évaluation et production](https://docs.api.nvidia.com/nim/docs/product)
+- [NVIDIA NIM — developer access, evaluation and production](https://docs.api.nvidia.com/nim/docs/product)

@@ -42,6 +42,35 @@
       "type": "string",
       "format": "date-time"
     },
+    "Origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actor_type"
+      ],
+      "properties": {
+        "actor_type": {
+          "enum": [
+            "owner",
+            "kernel",
+            "module",
+            "agent",
+            "adapter"
+          ]
+        },
+        "actor_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "actor_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "proposal_ref": {
+          "$ref": "#/$defs/Id"
+        }
+      }
+    },
     "DataClass": {
       "enum": [
         "D0",
@@ -271,10 +300,17 @@
           }
         },
         "workflow_ref": {
-          "$ref": "#/$defs/Id"
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
         },
         "expected_revision": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0
         },
         "locale": {
@@ -283,6 +319,9 @@
         },
         "trace_id": {
           "$ref": "#/$defs/Id"
+        },
+        "extensions": {
+          "type": "object"
         }
       }
     },
@@ -375,6 +414,9 @@
           "items": {
             "$ref": "#/$defs/Error"
           }
+        },
+        "extensions": {
+          "type": "object"
         }
       }
     },
@@ -816,6 +858,9 @@
             "null"
           ],
           "description": "Required for externally distributed executable modules. May be null only for built-in or owner-provisioned artifacts whose digest is pinned and reviewed."
+        },
+        "extensions": {
+          "type": "object"
         }
       }
     },
@@ -920,6 +965,9 @@
             "revoked",
             "consumed"
           ]
+        },
+        "extensions": {
+          "type": "object"
         }
       }
     },
@@ -1503,14 +1551,8 @@
     "ProjectGetInput": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "workflow_id"
-      ],
-      "properties": {
-        "workflow_id": {
-          "$ref": "#/$defs/Id"
-        }
-      }
+      "required": [],
+      "properties": {}
     },
     "ProjectListInput": {
       "type": "object",
@@ -1547,18 +1589,9 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "workflow_id",
-        "expected_revision",
         "changes"
       ],
       "properties": {
-        "workflow_id": {
-          "$ref": "#/$defs/Id"
-        },
-        "expected_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
         "changes": {
           "type": "object",
           "additionalProperties": false,
@@ -1592,18 +1625,8 @@
     "ProjectTransitionInput": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "workflow_id",
-        "expected_revision"
-      ],
+      "required": [],
       "properties": {
-        "workflow_id": {
-          "$ref": "#/$defs/Id"
-        },
-        "expected_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
         "reason": {
           "type": "string",
           "minLength": 0,
@@ -1615,19 +1638,10 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "workflow_id",
-        "expected_revision",
         "completion_note",
         "completion_evidence"
       ],
       "properties": {
-        "workflow_id": {
-          "$ref": "#/$defs/Id"
-        },
-        "expected_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
         "completion_note": {
           "type": "string",
           "minLength": 1,
@@ -1661,21 +1675,11 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "workflow_id",
-        "expected_revision",
         "title",
         "priority",
-        "dependency_ids",
-        "source_refs"
+        "dependency_ids"
       ],
       "properties": {
-        "workflow_id": {
-          "$ref": "#/$defs/Id"
-        },
-        "expected_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
         "title": {
           "type": "string",
           "minLength": 1,
@@ -1703,12 +1707,6 @@
         },
         "due_at": {
           "$ref": "#/$defs/UtcDateTime"
-        },
-        "source_refs": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Id"
-          }
         }
       }
     },
@@ -1716,19 +1714,10 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "workflow_id",
-        "expected_revision",
         "task_id",
         "changes"
       ],
       "properties": {
-        "workflow_id": {
-          "$ref": "#/$defs/Id"
-        },
-        "expected_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
         "task_id": {
           "$ref": "#/$defs/Id"
         },
@@ -1773,18 +1762,9 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "workflow_id",
-        "expected_revision",
         "task_id"
       ],
       "properties": {
-        "workflow_id": {
-          "$ref": "#/$defs/Id"
-        },
-        "expected_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
         "task_id": {
           "$ref": "#/$defs/Id"
         },
@@ -1804,29 +1784,13 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "workflow_id",
-        "expected_revision",
-        "content",
-        "source_refs"
+        "content"
       ],
       "properties": {
-        "workflow_id": {
-          "$ref": "#/$defs/Id"
-        },
-        "expected_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
         "content": {
           "type": "string",
           "minLength": 1,
           "maxLength": 10000
-        },
-        "source_refs": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Id"
-          }
         }
       }
     },
@@ -1834,13 +1798,9 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "workflow_id",
         "format"
       ],
       "properties": {
-        "workflow_id": {
-          "$ref": "#/$defs/Id"
-        },
         "format": {
           "enum": [
             "markdown",
@@ -1853,18 +1813,9 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "workflow_id",
-        "expected_revision",
         "confirmation_id"
       ],
       "properties": {
-        "workflow_id": {
-          "$ref": "#/$defs/Id"
-        },
-        "expected_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
         "confirmation_id": {
           "$ref": "#/$defs/Id"
         }
@@ -1908,6 +1859,9 @@
             "project.resume",
             "project.complete",
             "project.cancel",
+            "project.block",
+            "project.unblock",
+            "project.archive",
             "task.add",
             "task.update",
             "task.complete",
@@ -1939,6 +1893,12 @@
           "items": {
             "$ref": "#/$defs/Id"
           }
+        },
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        },
+        "extensions": {
+          "type": "object"
         },
         "trace_id": {
           "$ref": "#/$defs/Id"
@@ -2101,6 +2061,63 @@
           "if": {
             "properties": {
               "operation": {
+                "const": "project.block"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "$ref": "#/$defs/ProjectTransitionInput"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "project.unblock"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "$ref": "#/$defs/ProjectTransitionInput"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "project.archive"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "$ref": "#/$defs/ProjectTransitionInput"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
                 "const": "task.add"
               }
             },
@@ -2238,15 +2255,18 @@
                   "project.update",
                   "project.pause",
                   "project.resume",
-                  "project.complete",
-                  "project.cancel",
-                  "task.add",
-                  "task.update",
-                  "task.complete",
-                  "task.cancel",
-                  "decision.record",
-                  "project.delete"
-                ]
+                "project.complete",
+                "project.cancel",
+                "project.block",
+                "project.unblock",
+                "project.archive",
+                "task.add",
+                "task.update",
+                "task.complete",
+                "task.cancel",
+                "decision.record",
+                "project.delete"
+              ]
               }
             },
             "required": [
@@ -2376,6 +2396,34 @@
                 "allOf": [
                   {
                     "$ref": "#/$defs/TaskActionInput"
+                  },
+                  {
+                    "required": [
+                      "reason"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "project.block"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/ProjectTransitionInput"
                   },
                   {
                     "required": [

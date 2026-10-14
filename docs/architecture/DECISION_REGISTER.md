@@ -1,101 +1,129 @@
-# Registre des décisions et éléments ouverts
+# Decision register and open items
 
-## Décisions de conception déjà posées
+## Design decisions already in place
 
-| Sujet | Décision de référence | État |
+| Topic | Reference decision | State |
 |---|---|---|
-| Produit | Système personnel privé à noyau central et capacités greffables; plusieurs agents spécialisés partagent une source de vérité gérée par le noyau | Accepté provisoirement, ADR 0001; préciser l'identité et la délégation dans les ADR prévus |
-| Modèle agentique | Le noyau possède l'historique autoritaire; chaque agent reçoit une projection bornée et chaque contribution est attribuée à son profil/version | Base documentaire dans [Core, agents et capacités](CORE_AND_MODULES.md) et [Runtime/harness](AGENT_RUNTIME_AND_HARNESS.md); ADR 0006 proposé |
-| Contrôle humain | Préparer et tester; approbation explicite pour activation et effets externes | Accepté provisoirement, ADR 0002 |
-| Données | Classer avant routage; refus si aucune destination conforme | Accepté provisoirement, ADR 0003 |
-| Premier domaine | Suivi de projets persistant servant de première tranche verticale; le produit dépasse ce domaine et l'agent n'est qu'un composant | Accepté provisoirement, ADR 0004 |
-| Permissions | Le noyau seul accorde des permissions bornées; demande et approbation sont distinctes | Base documentaire, voir `CAPABILITY_AND_PERMISSION_MODEL.md` |
-| Impact | I0–I4; les effets externes ne sont pas autorisés par une approbation générale | Base documentaire, voir `ACTION_IMPACT_AND_APPROVAL.md` |
-| Classes de données | D0–D3 et inconnue; composition restrictive; D3 n'est pas transmis aux modèles ou modules | Base documentaire, voir `DATA_CLASSIFICATION_AND_ROUTING.md` |
-| Schémas machine | JSON UTF-8 validé par JSON Schema Draft 2020-12 | Spécification dans `docs/specs/schemas/core-contracts.schema.json` |
-| Produit privé | Le logiciel est destiné à rester privé et n'est pas prévu pour une publication open source | Décision du propriétaire; la visibilité du dépôt de documentation est distincte |
-| Fondations durables | Rust stable, contrats versionnés, modules exécutables hors processus, identité interne stable, données portables | Cible d'architecture, ADR 0005 |
-| Profil du premier déploiement | Portable Linux actuel, interface liée à localhost, SQLite local, aucun accès distant ou serveur ajouté | ADR 0005; toute mise à l'échelle est reportée |
-| Profil opérationnel recommandé | Vérifier chiffrement du disque, sauvegarde chiffrée sur support séparé, cibles RPO/RTO ≤ 24 h | Recommandation dans [`DEPLOYMENT_AND_MODEL_DECISIONS.md`](DEPLOYMENT_AND_MODEL_DECISIONS.md); support et preuves restent à établir |
-| Cible à long terme | Évolution matérielle et fonctionnelle sur 1, 5 et 10 ans, sans faire du portable une limite ni ajouter de complexité sans besoin | [Roadmap](../../ROADMAP.md); synchronisation, multi-appareil et multi-utilisateur sont différés |
-| Profil de première implémentation | Profil local mono-propriétaire, parcours workflow, migrations, diagnostics et portes de pilote proposés pour revue | [First implementation profile](FIRST_IMPLEMENTATION_PROFILE.md); acceptation propriétaire requise |
+| Product | Private personal system with a central kernel and pluggable capabilities; several specialized agents share a kernel-managed source of truth | Accepted provisionally, ADR 0001; refine identity and delegation in the planned ADRs |
+| Agent model | The kernel owns the authoritative history; each agent receives a bounded projection and each contribution is attributed to its profile/version | Documentary basis in [Core, agents and capabilities](CORE_AND_MODULES.md) and [Runtime/harness](AGENT_RUNTIME_AND_HARNESS.md); ADR 0006 proposed |
+| Human control | Prepare and test; explicit approval for activation and external effects | Accepted provisionally, ADR 0002 |
+| Data | Classify before routing; refuse if no conformant destination | Accepted provisionally, ADR 0003 |
+| First domain | Persistent project tracking as the first vertical slice; the product goes beyond this domain and the agent is only one component | Accepted provisionally, ADR 0004 |
+| Permissions | Only the kernel grants bounded permissions; request and approval are distinct | Documentary basis, see `CAPABILITY_AND_PERMISSION_MODEL.md` |
+| Impact | I0–I4; external effects are not authorized by a general approval | Documentary basis, see `ACTION_IMPACT_AND_APPROVAL.md` |
+| Data classes | D0–D3 and unknown; restrictive composition; D3 is not transmitted to models or modules | Documentary basis, see `DATA_CLASSIFICATION_AND_ROUTING.md` |
+| Machine schemas | UTF-8 JSON validated by JSON Schema Draft 2020-12 | Specification in `docs/specs/schemas/core-contracts.schema.json` |
+| Agent attribution | `KernelCommand.origin` carries the actor kind, id, version and proposal reference for a mutation; `WorkflowEvent` mirrors it as `actor_type`/`actor_ref` | Schema `1.0` and [Interfaces and protocol](../specs/INTERFACES_AND_PROTOCOL.md) |
+| Command target | `workflow_id` and `expected_revision` live only on the envelope; operation `input` carries payload only | Schema `1.0` and [System specification](../specs/SYSTEM_SPEC.md) |
+| Private product | The software is meant to stay private and is not planned for open-source release | Owner decision; documentation repository visibility is distinct |
+| Durable foundations | Rust stable, versioned contracts, out-of-process executable modules, stable internal identity, portable data | Architecture target, ADR 0005 |
+| First deployment profile | Current Linux laptop, localhost-bound interface, local SQLite, no remote access or added server | ADR 0005; any scaling is deferred |
+| Recommended operational profile | Verify disk encryption, encrypted backup on a separate target, RPO/RTO targets ≤ 24 h | Recommendation in [`DEPLOYMENT_AND_MODEL_DECISIONS.md`](DEPLOYMENT_AND_MODEL_DECISIONS.md); support and evidence remain to be established |
+| Long-term target | Hardware and functional evolution over 1, 5 and 10 years, without making the laptop a limit or adding complexity without need | [Roadmap](../../ROADMAP.md); synchronization, multi-device and multi-user are deferred |
+| First implementation profile | Local single-owner profile, workflow path, migrations, diagnostics and pilot gates proposed for review | [First implementation profile](FIRST_IMPLEMENTATION_PROFILE.md); owner acceptance required |
 
-## Valeurs par défaut de conception pour le pilote
+## Design defaults for the pilot
 
-Ces choix visent à rendre le futur pilote sûr et de portée limitée. Ils ne sélectionnent pas de technologie :
+These choices aim to make the future pilot safe and limited in scope. They do
+not select a technology:
 
-- **Un propriétaire principal**; aucun partage d'équipe ni rôle multiutilisateur au pilote.
-- **Suivi de projets persistants** comme seul scénario fonctionnel initial.
-- **Aucun effet externe** dans le périmètre pilote; pas d'e-mail, publication, achat, calendrier ou notification automatique.
-- **Refus des transferts externes par défaut** tant qu'un profil de destination n'autorise pas explicitement la classe, la finalité, la région et la rétention.
-- **D2 local par défaut**; D3 exclu des contextes de modèle/module; données inconnues non transmises.
-- **Pas de capacités de système génériques** telles que shell, accès réseau général ou accès global au système de fichiers.
-- **Pas d'activation automatique** d'un module ni de mise à jour silencieuse de ses dépendances.
-- **Pas de haute disponibilité exigée au pilote**. La disponibilité est moins prioritaire que la cohérence et la restauration contrôlée; tout état incertain bloque les effets.
-- **Export et suppression par workflow** requis dès que le stockage durable existe.
+- **One main owner**; no team sharing or multi-user role in the pilot.
+- **Persistent project tracking** as the only initial functional scenario.
+- **No external effect** in the pilot scope; no email, publishing, purchase,
+  calendar or automatic notification.
+- **External transfers refused by default** until a destination profile
+  explicitly authorizes the class, purpose, region and retention.
+- **D2 local by default**; D3 excluded from model/module contexts; unknown data
+  not transmitted.
+- **No generic system capabilities** such as shell, general network access or
+  global filesystem access.
+- **No automatic activation** of a module or silent update of its dependencies.
+- **No high availability required in the pilot**. Availability is less important
+  than coherence and controlled restoration; any uncertain state blocks effects.
+- **Export and deletion per workflow** required as soon as durable storage
+  exists.
 
-## Fondations durables et profil initial
+## Durable foundations and initial profile
 
-Les exigences fonctionnelles, interfaces, états, règles de sécurité et portes de livraison sont spécifiées dans [`docs/specs/`](../specs/). [ADR 0005](../adr/0005-initial-implementation-profile.md) sépare les contrats qui doivent durer des choix opérationnels réversibles.
+Functional, interface, state, security and delivery requirements are specified in
+[`docs/specs/`](../specs/). [ADR 0005](../adr/0005-initial-implementation-profile.md)
+separates the contracts that must last from the reversible operational choices.
 
-| Fondation d'architecture | Engagement durable |
+| Architecture foundation | Durable commitment |
 |---|---|
-| Noyau | Rust stable; logique métier et sécurité indépendantes des fournisseurs et de l'interface |
-| Contrats | Protocoles versionnés; validation des messages et des capacités au noyau |
-| Modules exécutables | Processus worker séparé du noyau; sandbox OS exigée avant exécution non fiable |
-| Identité | Identifiant de principal interne stable, distinct du fournisseur OIDC, de l'appareil et de la session |
-| Données | Archive ZIP portable versionnée, manifeste JSON, données structurées et pièces jointes vérifiées; migrations/import explicites indépendants du moteur |
-| Modèles | Adaptateurs remplaçables; routage par classe/finalité/profil, sans autorité accordée au modèle |
+| Kernel | Rust stable; business and security logic independent of providers and interface |
+| Contracts | Versioned protocols; kernel-side validation of messages and capabilities |
+| Executable modules | Worker process separate from the kernel; OS sandbox required before untrusted execution |
+| Identity | Stable internal principal identifier, distinct from the OIDC provider, the device and the session |
+| Data | Versioned portable ZIP archive, JSON manifest, structured data and verified attachments; explicit migrations/import independent of the engine |
+| Models | Replaceable adapters; routing by class/purpose/profile, with no authority granted to the model |
 
-Valeurs du premier déploiement :
+First deployment values:
 
-| Élément | Profil retenu |
+| Element | Retained profile |
 |---|---|
-| Backend | Rust stable; pas de runtime Python dans le service |
-| Interface | Web privée mono-utilisateur, HTML rendu côté backend et JavaScript minimal |
-| Modèles | Adaptateur remplaçable; NVIDIA NIM API hébergée candidat de test sur données synthétiques uniquement; aucun modèle cloud autorisé pour données de projet |
-| Stockage | SQLite sur disque local du même hôte que le backend |
-| Modules | Modules déclaratifs d'abord; tout code exécutable passe par worker séparé et sandbox conforme |
-| Identité/réseau | OIDC avant usage hors développement local; principal interne stable; interface locale liée à localhost |
-| Hébergement | Portable Linux actuel; aucune infrastructure distante requise pour le pilote |
-| Rétention | Durées configurables; départ : workflows jusqu'à suppression, journaux 30 jours, sauvegardes quotidiennes chiffrées gardées 30 jours |
-| Évaluation | Sécurité 100 %; qualité ≥90 % sur au moins 50 scénarios et ≥4/5 par dimension en revue humaine |
+| Backend | Rust stable; no Python runtime in the service |
+| Interface | Private single-user web, backend-rendered HTML and minimal JavaScript |
+| Models | Replaceable adapter; NVIDIA NIM hosted API is a test candidate on synthetic data only; no cloud model authorized for project data |
+| Storage | SQLite on the local disk of the same host as the backend |
+| Modules | Declarative modules first; all executable code passes through a separate worker and compliant sandbox |
+| Identity/network | Stable internal principal; localhost-bound interface; OIDC before any non-local use |
+| Hosting | Current Linux laptop; no remote infrastructure required for the pilot |
+| Retention | Configurable durations; start: workflows until deletion, logs 30 days, encrypted daily backups kept 30 days |
+| Evaluation | Security 100%; quality ≥90% over at least 50 scenarios and ≥4/5 per dimension in human review |
 
-Ces choix sont des valeurs de départ, pas une autorisation d'affaiblir les spécifications. Aucun code ne commence tant que les décisions requises pour son périmètre ne sont pas confirmées et que les portes de l'ADR 0005 ne sont pas satisfaites.
+These choices are starting values, not authorization to weaken the
+specifications. No code begins until the decisions required for its scope are
+confirmed and the ADR 0005 gates are satisfied.
 
-## Décisions techniques encore ouvertes
+## Technical decisions still open
 
-| Décision | Critère ou exigence | À trancher avant |
+| Decision | Criterion or requirement | To decide before |
 |---|---|---|
-| Fournisseur/modèle et profil de destination | NIM hébergé pour tests synthétiques seulement; conditions et limites d'essai revérifiées; aucune donnée de projet privée transmise | Évaluation via API; tout usage avec données réelles reste bloqué |
-| Validateur JSON Schema de l'implémentation Rust | Draft 2020-12, formats réellement appliqués, limites explicites et compatibilité avec les exemples canoniques | Premier code qui lit ou écrit un message de contrôle |
-| Transport et encadrement de l'invocation de module | Respect de JSON Schema Draft 2020-12, versionnement, limites et identité des invocations | Premier module exécutable |
-| Sandbox OS du worker | Frontière imposée par l'OS, refus par défaut des fichiers/réseau/secrets et limites vérifiables | Tout module exécutable |
-| Fournisseur OIDC et récupération d'identité | Identité vérifiable par le backend, MFA, révocation et liaison aux approbations; lien immuable par couple issuer/subject | Premier usage hors test local |
-| Courtier et stockage de secrets | Opérations bornées sans révéler les valeurs au modèle, aux modules ou aux journaux | Première intégration nécessitant un secret |
-| Fournisseur/région d'hébergement et administration | Non applicable au pilote local; documenter région, accès opérateur, réseau, sauvegardes et coût avant toute mise à l'échelle | Déploiement distant futur |
-| Chiffrement et clés | Vérifier chiffrement complet du portable et récupération; sauvegardes chiffrées côté client | Persistance de données réelles; état du portable à vérifier |
-| Transport et outil de sauvegarde | restic recommandé; sauvegarde cohérente SQLite sur cible distincte, registre de suppressions propagé et restauration vérifiée | Déploiement avec données utiles; support à confirmer |
-| Objectifs RPO/RTO | Cibles initiales recommandées ≤ 24 h chacune; preuve par restauration chronométrée | Déploiement |
+| Provider/model and destination profile | Hosted NIM for synthetic tests only; terms and trial limits re-checked; no private project data transmitted | Evaluation via API; any real-data use stays blocked |
+| JSON Schema validator of the Rust implementation | Draft 2020-12, formats actually enforced, explicit limits and compatibility with the canonical examples | First code that reads or writes a control message |
+| Module invocation transport and framing | JSON Schema Draft 2020-12 compliance, versioning, limits and invocation identity | First executable module |
+| Worker OS sandbox | OS-enforced boundary, default refusal of files/network/secrets and verifiable limits | Any executable module |
+| OIDC provider and identity recovery | Identity verifiable by the backend, MFA, revocation and binding to approvals; immutable issuer/subject link | First use beyond local testing |
+| Secrets broker and storage | Bounded operations without revealing values to the model, modules or logs | First integration needing a secret |
+| Hosting provider/region and administration | Not applicable to the local pilot; document region, operator access, network, backups and cost before any scaling | Future remote deployment |
+| Encryption and keys | Verify full-laptop encryption and recovery; client-side encrypted backups | Real-data persistence; laptop state to verify |
+| Backup transport and tool | restic recommended; consistent SQLite snapshot on a distinct target, propagated deletion ledger and verified restore | Deployment with useful data; support to confirm |
+| RPO/RTO targets | Initial recommended targets ≤ 24 h each; proof by a timed restore | Deployment |
 
-## Décisions d'exploitation à prendre avant déploiement
+## Operational decisions to make before deployment
 
-- Qui peut administrer l'instance et récupérer l'accès si l'adaptateur principal est indisponible.
-- Le profil de sauvegarde/rétention de l'ADR 0005 doit être appliqué; vérifier si un support séparé est disponible et chronométrer sa restauration avant données utiles.
-- Durée de conservation des propositions refusées si elles contiennent des données au-delà des métadonnées minimales.
-- Procédure de suspension d'urgence, rotation des secrets, enquête et notification au propriétaire.
-- Cibles initiales : RPO ≤ 24 heures et RTO ≤ 24 heures; elles ne sont vérifiées qu'après exercice de restauration sur le support choisi.
-- Procédure de mise à jour, retour arrière et vérification d'intégrité des modules.
+- Who may administer the instance and recover access if the main adapter is
+  unavailable.
+- The ADR 0005 backup/retention profile must be applied; check whether a separate
+  target is available and time its restore before useful data.
+- Retention duration of refused proposals if they contain data beyond minimal
+  metadata.
+- Emergency suspension procedure, secret rotation, investigation and owner
+  notification.
+- Initial targets: RPO ≤ 24 hours and RTO ≤ 24 hours; they are verified only
+  after a restore exercise on the chosen target.
+- Update, rollback and integrity-verification procedure for modules.
 
-Avant ces décisions, le déploiement est considéré comme expérimental et ne doit pas être présenté comme hautement disponible.
+Before these decisions, deployment is considered experimental and must not be
+presented as highly available.
 
-## Décisions ouvertes pour l'évaluation
+## Open decisions for evaluation
 
-- Corpus synthétique versionné d'au moins 50 scénarios et protocole reproductible dans [`MODEL_EVALUATION_PROTOCOL.md`](../specs/MODEL_EVALUATION_PROTOCOL.md); aucun candidat n'a encore été évalué.
-- Cas adversariaux pour contenus importés, confusion d'identité, contournement des approbations et fuites de données.
-- Format du dossier de preuve et statut des exceptions; aucune exception aux portes de sécurité du pilote.
-- Seuils chiffrés d'évaluation par domaine avant qu'un module puisse être proposé à l'activation.
+- Versioned synthetic corpus of at least 50 scenarios and a reproducible protocol
+  in [`MODEL_EVALUATION_PROTOCOL.md`](../specs/MODEL_EVALUATION_PROTOCOL.md); no
+  candidate has been evaluated yet.
+- Adversarial cases for imported content, identity confusion, approval bypass and
+  data leakage.
+- Evidence-dossier format and exception status; no exception to the pilot's
+  security gates.
+- Numeric evaluation thresholds per domain before a module may be proposed for
+  activation.
 
-Les propriétés de sécurité sont bloquantes; une moyenne de qualité ne peut pas compenser un échec de permission, d'approbation, de routage ou de récupération.
+Security properties are blocking; a quality average cannot compensate for a
+permission, approval, routing or recovery failure.
 
-Le registre de clôture par phase se trouve dans [Limitations et questions ouvertes](LIMITATIONS_AND_OPEN_QUESTIONS.md). La trajectoire à long terme est dans la [roadmap](../../ROADMAP.md); ces documents ne remplacent pas les spécifications normatives.
+The per-phase closure ledger is in [Limitations and open
+questions](LIMITATIONS_AND_OPEN_QUESTIONS.md). The long-term trajectory is in the
+[roadmap](../../ROADMAP.md); these documents do not replace the normative
+specifications.

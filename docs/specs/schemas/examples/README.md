@@ -1,9 +1,9 @@
 # Contract examples
 
 These files turn the canonical contracts into instances that can actually be
-checked. They supply the **Contract** level of evidence required by
-[Acceptance and release](../../ACCEPTANCE_AND_RELEASE_SPEC.md), which asks for
-valid and invalid examples for every schema.
+checked. They supply the **Contract** level of evidence required by [Acceptance
+and release](../../ACCEPTANCE_AND_RELEASE_SPEC.md), which asks for valid and
+invalid examples for every schema.
 
 ## Layout
 
@@ -24,13 +24,22 @@ npm run check     # exits 1 on any failure
 npm run report    # prints the branch and errors found per invalid example
 ```
 
+The same check runs in CI on every push and pull request
+(`.github/workflows/contract-check.yml`).
+
 ## What is covered
 
 - All nine root documents: `UserRequest`, `CommandDecision`, `ModuleInvocation`,
   `ModuleResponse`, `ModuleManifest`, `ApprovalRequest`, `WorkflowState`,
   `WorkflowEvent`, `KernelCommand`.
-- All fifteen kernel operations, each with a typed `input` selected through the
-  conditional branches of `KernelCommand`.
+- All **eighteen** kernel operations, each with a typed `input` selected through
+  the conditional branches of `KernelCommand`. The target (`workflow_id`) and the
+  concurrency precondition (`expected_revision`) live only on the envelope; the
+  operation `input` carries payload only.
+- `KernelCommand.origin`, which attributes a mutation to an actor other than the
+  owner principal (for example an agent proposal converted into a command):
+  `actor_type`, `actor_id`, `actor_version`, `proposal_ref`. One valid
+  agent-origin task mutation and one invalid `actor_type` are included.
 - Item-level definitions reached through those documents — `ContextItem`,
   `CapabilityGrant`, `ProposedAction`, `Evidence`, `Error`, `Task`, `Decision`,
   `Provenance`, `Dependency`, `DataHandling`, `Limits` and the per-operation
@@ -40,16 +49,17 @@ npm run report    # prints the branch and errors found per invalid example
 
 ## What is not covered
 
-- **State transitions.** Module activation states and project/task status
-  edges and declared guards are represented in `state-transitions.json` and
-  exercised by `transitions.json`. The checker verifies declared boolean facts
-  against each guard, but does not prove those facts are derived correctly from
-  stored approvals, task dependencies or completion evidence. Those source-data
-  and authorization checks remain component-level acceptance cases.
-- **Semantic rules.** Authorization, routing, classification decisions,
-  revision conflicts and idempotency are behavioural properties of the kernel.
-  A schema check cannot observe them; they belong to the component, integration
-  and security levels of evidence.
+- **State transitions.** Module activation states and project/task status edges
+  and declared guards are represented in `state-transitions.json` and exercised
+  by `transitions.json`. The checker verifies declared boolean facts against each
+  guard, but does not prove those facts are derived correctly from stored
+  approvals, task dependencies or completion evidence. Those source-data and
+  authorization checks remain component-level acceptance cases.
+- **Semantic rules.** Authorization, routing, classification decisions, revision
+  conflicts, idempotency and the requirement that a mutation carry a valid
+  `origin` are behavioral properties of the kernel. A schema check cannot observe
+  them; they belong to the component, integration and security levels of
+  evidence.
 
 ## Conventions for new examples
 

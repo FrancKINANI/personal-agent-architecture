@@ -2,7 +2,7 @@
   "name": "contract-check",
   "version": "1.0.0",
   "private": true,
-  "description": "Contrôle des contrats canoniques contre le schéma JSON Draft 2020-12 (hors service, hors runtime Rust du noyau).",
+  "description": "Checks the canonical contract examples against the JSON Schema Draft 2020-12 (outside the service and outside the Rust kernel runtime).",
   "type": "module",
   "scripts": {
     "check": "node check.mjs",

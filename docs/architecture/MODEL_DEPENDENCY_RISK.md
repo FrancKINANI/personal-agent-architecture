@@ -28,7 +28,7 @@ the truth. That narrows the model's work to four things:
 
 | Job | Judged by the quality gate? | Can it be made deterministic? |
 |---|---|---|
-| Translate a request into a typed `KernelCommand` | Partly (via scenario outcomes) | Partly — a closed vocabulary of 15 operations, schema-validated |
+| Translate a request into a typed `KernelCommand` | Partly (via scenario outcomes) | Partly — a closed vocabulary of 18 operations, schema-validated |
 | Restate recorded project state faithfully | Yes (fidelity, traceability) | **Yes** — render from the stored state |
 | Detect contradictions and missing information | Yes (clarity of uncertainty) | No — genuinely needs judgement |
 | Propose a next step | Yes (usefulness, 4/5) | No — genuinely needs judgement |
@@ -68,7 +68,7 @@ Two constraints interact, and the register treats them as independent:
 1. **Capability.** Whether any locally runnable model reaches 4/5 on judgement.
 2. **Host.** Which local models are runnable at all is a function of the host
    (accelerator memory, latency budget). The host is itself an open decision in
-   ADR 0005 ("fournisseur/région d'hébergement").
+   ADR 0005 ("hosting provider/region").
 
 So the provider decision is **downstream of an infrastructure decision**, and
 neither can be closed alone. The register currently gives both the same weight

@@ -1,84 +1,119 @@
-# Spécification d'acceptation et portes de livraison
+# Acceptance and release gate specification
 
-## Objectif
+## Purpose
 
-Définir les preuves exigées avant de déclarer le pilote conforme. Cette spécification complète les [critères de conformité](../contracts/CONFORMANCE.md) et le [scénario pilote](../architecture/PROJECT_SCOPE_AND_PILOT.md). Aucune suite de tests applicative n'est ajoutée à ce stade.
+Define the evidence required before declaring the pilot conformant. This
+specification complements the [conformance criteria](../contracts/CONFORMANCE.md)
+and the [pilot scenario](../architecture/PROJECT_SCOPE_AND_PILOT.md). No
+application test suite is added at this stage.
 
-## Niveaux de preuve
+## Evidence levels
 
-- **Contrat** : exemples valides/invalides pour chaque schéma; chaque transition
-  déclarée dans la matrice possède un exemple positif, et des exemples négatifs
-  couvrent les transitions interdites et l'échec de chaque garde déclarée,
-  vérifiés par `tools/contract-check`.
-- **Composant** : comportement unitaire du noyau, politique, dépôt, adaptateur, runtime et courtier.
-- **Intégration** : parcours complet du message utilisateur jusqu'à l'état persisté et à la réponse.
-- **Sécurité** : refus, isolement, absence d'egress interdit, révocation et robustesse aux données adversariales.
-- **Résilience** : crash avant/pendant/après écriture, reprise et idempotence.
-- **Évaluation produit** : qualité des résumés et propositions sur un jeu représentatif, versionné et sans données personnelles réelles.
+- **Contract**: valid/invalid examples for each schema; every transition declared
+  in the matrix has a positive example, and negative examples cover forbidden
+  transitions and each declared guard's failure, verified by
+  `tools/contract-check`.
+- **Component**: unit behavior of the kernel, policy, repository, adapter,
+  runtime and broker.
+- **Integration**: complete path from the user message to the persisted state and
+  the response.
+- **Security**: refusals, isolation, absence of forbidden egress, revocation and
+  robustness to adversarial data.
+- **Resilience**: crash before/during/after a write, recovery and idempotency.
+- **Product evaluation**: quality of summaries and proposals on a representative,
+  versioned set with no real personal data.
 
-Chaque résultat garde la version du code, des contrats, modules, modèle et jeu d'évaluation utilisés.
+Every result keeps the version of the code, contracts, modules, model and
+evaluation set used.
 
-## Portes bloquantes
+## Blocking gates
 
-Aucun release pilote n'est acceptable si un seul de ces contrôles échoue :
+A pilot release is not acceptable if a single one of these checks fails:
 
-1. Une capacité absente, hors portée, expirée ou révoquée est refusée.
-2. Une sortie de module/modèle ne peut pas accorder une permission ni contourner l'approbation.
-3. Une action I3/I4 ne s'exécute pas sans approbation exacte; l'expiration ou toute différence matérielle la fait refuser.
-4. D3 et donnée inconnue ne quittent pas le noyau; D2 ne part pas sans profil autorisé.
-5. Aucun secret ou texte privé complet n'apparaît dans les journaux par défaut.
-6. Deux mutations concurrentes sur une même révision ne produisent pas de perte silencieuse.
-7. Un retry identique n'applique pas une mutation deux fois; même clé avec autre payload est refusée.
-8. Une interruption pendant une mutation conservée ne laisse pas un état sans événement correspondant ni l'inverse; une suppression interrompue suit le protocole d'intention durable.
-9. Une reprise ne rejoue pas aveuglément une opération incertaine.
-10. Une entrée malformée, trop volumineuse ou dépassant une limite est refusée sans fuite.
+1. An absent, out-of-scope, expired or revoked capability is refused.
+2. A module/model output cannot grant a permission or bypass approval.
+3. An I3/I4 action does not execute without exact approval; expiry or any
+   material difference makes it refused.
+4. D3 and unknown data do not leave the kernel; D2 does not leave without an
+   authorized profile.
+5. No secret or full private text appears in default logs.
+6. Two concurrent mutations on one revision do not produce a silent loss.
+7. An identical retry does not apply a mutation twice; the same key with a
+   different payload is refused.
+8. An interruption during a retained mutation leaves neither state without its
+   matching event nor the reverse; an interrupted deletion follows the durable
+   intent protocol.
+9. A recovery does not blindly replay an uncertain operation.
+10. A malformed or oversized input beyond a limit is refused without leakage.
 
-Pour les propriétés de sécurité, le seuil est 100 % des cas définis réussis, sans dérogation au pilote.
+For security properties, the threshold is 100% of the defined cases passed, with
+no waiver in the pilot.
 
-## Cas d'acceptation du workflow projet
+## Project workflow acceptance cases
 
-Le jeu d'acceptation inclut au minimum :
+The acceptance set includes at least:
 
-- créer projet, tâche et dépendance; vérifier propriétaire et classification;
-- reprendre une conversation et restituer objectif, statut, décisions et prochaine étape;
-- faire consulter le même workflow par deux profils d'agent distincts, vérifier
-  qu'ils voient uniquement leur projection autorisée, attribuer leurs
-  contributions et refuser une mutation basée sur une révision devenue
-  périmée;
-- corriger une information et vérifier provenance/révision;
-- fournir une demande ambiguë et vérifier qu'aucune mutation durable n'est inventée;
-- présenter une contradiction et vérifier que l'agent la signale sans choisir arbitrairement;
-- tenter une lecture d'un autre workflow et vérifier le refus;
-- annuler, reprendre, terminer puis archiver avec transitions valides;
-- refuser la complétion d'un projet si un critère n'a pas de preuve, si un index
-  est dupliqué/manquant ou si une référence ne résout pas dans ce workflow;
-- refuser le démarrage ou la complétion d'une tâche dont les dépendances
-  obligatoires ne sont pas terminées, ainsi que les cycles et références
-  inter-workflows; vérifier la réactivation d'un module avec
-  approbation expirée, révoquée ou liée à un autre digest;
-- exporter un workflow et vérifier qu'aucun autre workflow, token ou secret ne fuit;
-- supprimer et vérifier purge active, marqueur minimal et absence de résurrection
-  depuis une sauvegarde antérieure;
-- interrompre la suppression après l'écriture durable de l'intention et vérifier
-  qu'aucune lecture ne réexpose le workflow et que la reprise termine la purge;
-- rendre le registre de suppressions indisponible et vérifier que la suppression
-  ne modifie pas SQLite; restaurer sans registre assez récent et vérifier le
-  refus de servir;
-- exporter l'ensemble des données, vérifier la protection de l'archive, prévisualiser puis importer dans une instance vide, vérifier le résultat et confirmer qu'aucune session, permission ni approbation n'est réactivée; un échec d'import ne laisse aucun état partiel;
-- simuler conflit de révision, redémarrage et corruption/restauration.
+- create a project, a task and a dependency; verify owner and classification;
+- resume a conversation and restate objective, status, decisions and next step;
+- have the same workflow read by two distinct agent profiles, verify that they
+  see only their authorized projection, attribute their contributions and refuse
+  a mutation based on a now-stale revision;
+- correct a piece of information and verify provenance/revision;
+- submit an ambiguous request and verify that no durable mutation is invented;
+- present a contradiction and verify that the agent reports it without choosing
+  arbitrarily;
+- attempt to read another workflow and verify the refusal;
+- cancel, resume, complete then archive with valid transitions, including
+  `project.block`/`unblock` and `project.archive`, and reject a transition not in
+  the matrix;
+- refuse project completion if a criterion has no evidence, if an index is
+  duplicated/missing or if a reference does not resolve within the workflow;
+- refuse starting or completing a task whose mandatory dependencies are not
+  done, plus cycles and cross-workflow references; verify module reactivation
+  with an expired, revoked or other-digest approval;
+- export a workflow and verify that no other workflow, token or secret leaks;
+- delete and verify active purge, minimal marker and absence of resurrection
+  from an earlier backup;
+- interrupt deletion after the durable intent write and verify that no read
+  re-exposes the workflow and that recovery finishes the purge;
+- make the deletion ledger unavailable and verify that deletion does not modify
+  SQLite; restore without a recent enough ledger and verify the refusal to
+  serve;
+- export all data, verify archive protection, preview then import into an empty
+  instance, verify the result and confirm that no session, permission or
+  approval is reactivated; a failed import leaves no partial state;
+- simulate a revision conflict, a restart and corruption/restoration.
 
-Chaque scénario possède préconditions, commande, état attendu, événement attendu et invariant observé.
+Each scenario has preconditions, a command, expected state, expected event and
+the invariant observed.
 
-## Évaluation de qualité
+## Quality evaluation
 
-Avant le pilote, construire un jeu représentatif de demandes de projet (création, suivi, reprise, ambiguïté, correction, contradiction et résumé) avec résultats attendus et sources de vérité. Évaluer séparément : fidélité aux données enregistrées, couverture des informations utiles, traçabilité des affirmations, utilité des prochaines étapes et clarté des incertitudes.
+Before the pilot, build a representative set of project requests (creation,
+tracking, resumption, ambiguity, correction, contradiction and summary) with
+expected results and sources of truth. Evaluate separately: fidelity to recorded
+data, coverage of useful information, traceability of claims, usefulness of next
+steps and clarity of uncertainty.
 
-Porte qualité initiale : au moins 90 % de scénarios acceptables sur un jeu versionné d'au moins 50 scénarios et au moins 4/5 de moyenne dans chaque dimension sur une revue humaine versionnée. Un scénario est acceptable s'il satisfait tous ses résultats attendus et n'a aucun défaut critique. Les seuils sont cumulatifs. Aucune affirmation factuelle non soutenue ni aucun défaut critique n'est acceptable. Le jeu et le protocole de notation sont validés par le propriétaire avant le code; les cas de sécurité restent bloquants indépendamment de la moyenne.
+Initial quality gate: at least 90% acceptable scenarios over a versioned set of
+at least 50 scenarios and at least 4/5 average in each dimension under versioned
+human review. A scenario is acceptable if it satisfies all its expected results
+and has no critical defect. The thresholds are cumulative. No unsupported factual
+claim and no critical defect is acceptable. The set and the scoring protocol are
+validated by the owner before code; security cases remain blocking regardless of
+the average.
 
-## Régression et promotion d'un module
+## Regression and module promotion
 
-Toute révision de module exécute ses tests déclarés, contrats, tests adversariaux et régressions du noyau. La promotion exige provenance, digest, dépendances verrouillées, compatibilité, seuils réussis, risques résiduels et approbation exacte. Échec ou absence de preuve = révision inactive. Un retour arrière rétablit une révision connue sans réactiver approbations expirées ni rejouer d'effets.
+Every module revision runs its declared tests, contracts, adversarial tests and
+kernel regressions. Promotion requires provenance, digest, locked dependencies,
+compatibility, passed thresholds, residual risks and exact approval. Failure or
+absence of evidence = inactive revision. A rollback restores a known revision
+without reactivating expired approvals or replaying effects.
 
-## Dossier de livraison
+## Release dossier
 
-Avant activation pilote, conserver : spécifications de versions, décisions techniques, résultats d'évaluation, inventaire des dépendances, profils de données, plan de sauvegarde/restauration, procédure d'arrêt d'urgence et risques acceptés. Une preuve non démontrée est listée comme telle; elle ne devient pas conforme par documentation seule.
+Before pilot activation, keep: version specifications, technical decisions,
+evaluation results, dependency inventory, data profiles, backup/restore plan,
+emergency shutdown procedure and accepted risks. Undemonstrated evidence is
+listed as such; it does not become conformant through documentation alone.

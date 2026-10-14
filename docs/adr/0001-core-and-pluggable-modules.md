@@ -1,29 +1,30 @@
-# ADR 0001 — Noyau minimal et modules greffables
+# ADR 0001 — Minimal kernel and pluggable modules
 
-- **Statut :** Accepté provisoirement
-- **Date :** 2026-10-12
+- **Status:** Accepted provisionally
+- **Date:** 2026-10-12
 
-## Contexte
+## Context
 
-Le système doit rester personnel et acquérir des domaines sans transformer le noyau en monolithe de connaissances. Il n'est pas un agent unique : il peut héberger plusieurs agents spécialisés et capacités sous la gouvernance commune du noyau. L'inspiration est le principe du noyau central et des interfaces extensibles.
+The system must stay personal and acquire domains without turning the kernel
+into a monolith of knowledge. It is not a single agent: it may host several
+specialized agents and capabilities under the common governance of the kernel.
+The inspiration is the principle of a central kernel and extensible interfaces.
 
-## Décision
+## Decision
 
-Garder dans le noyau la source de vérité, l'identité, la gouvernance, les
-permissions, la classification/routage, l'état partagé, les approbations, le
-cycle de vie des capacités et l'audit. Plusieurs profils d'agent peuvent
-consulter une projection limitée du même historique autoritaire; chaque
-contribution reste attribuée et chaque mutation passe par le noyau. Composer
-connaissances, outils, procédures, agents et évaluations dans des paquets
-versionnés respectant des contrats. Le runtime d'agent et le modèle proposent
-des opérations mais n'acquièrent pas d'autorité par leur présence dans un
-paquet.
+Keep in the kernel the source of truth, identity, governance, permissions,
+classification/routing, shared state, approvals, capability lifecycle and audit.
+Several agent profiles may consult a limited projection of the same authoritative
+history; each contribution stays attributed and each mutation passes through the
+kernel. Compose knowledge, tools, procedures, agents and evaluations into
+versioned packages respecting contracts. The agent runtime and the model propose
+operations but acquire no authority by their presence in a package.
 
-## Conséquences
+## Consequences
 
-Les capacités et agents évoluent indépendamment. Contrats, compatibilité,
-provenance, permissions, isolation, évaluation, attribution de l'historique et
-migration deviennent essentiels. Le noyau est une autorité logique centrale,
-pas nécessairement un unique bloc de code ou un service distribué dès le
-départ. L'inspiration Linux n'impose ni code noyau natif ni modèle de processus
-particulier.
+Capabilities and agents evolve independently. Contracts, compatibility,
+provenance, permissions, isolation, evaluation, history attribution and
+migration become essential. The kernel is a central logical authority, not
+necessarily a single block of code or a distributed service from the start. The
+Linux inspiration imposes neither native kernel code nor a particular process
+model.

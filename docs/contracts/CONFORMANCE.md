@@ -1,59 +1,91 @@
-# Critères de conformité architecturale
+# Architectural conformance criteria
 
-## Objet
+## Purpose
 
-Cette liste permet de vérifier une conception, une implémentation future ou un module contre les contrats du dépôt. Les critères opérationnels et scénarios de release sont précisés dans [Acceptation et livraison](../specs/ACCEPTANCE_AND_RELEASE_SPEC.md). Elle ne certifie pas un système et ne remplace pas les tests, l'analyse de sécurité ou une revue humaine.
+This list lets you check a design, a future implementation or a module against
+the repository's contracts. Operational criteria and release scenarios are
+detailed in [Acceptance and release](../specs/ACCEPTANCE_AND_RELEASE_SPEC.md).
+It does not certify a system and does not replace tests, security analysis or
+human review.
 
-## Niveaux de vérification
+## Verification levels
 
-- **Architecture** : documents, diagrammes et décisions décrivent les propriétés requises.
-- **Module** : un manifeste et ses évaluations démontrent son respect du contrat.
-- **Système** : vérifications et preuves démontrent que le noyau applique les contrôles à l'exécution.
+- **Architecture**: documents, diagrams and decisions describe the required
+  properties.
+- **Module**: a manifest and its evaluations demonstrate compliance with the
+  contract.
+- **System**: checks and evidence demonstrate that the kernel enforces the
+  controls at runtime.
 
-Une propriété déclarée mais sans mécanisme ou preuve est « non démontrée », pas conforme.
+A property declared without a mechanism or evidence is "undemonstrated", not
+conformant.
 
-## Critères obligatoires
+## Mandatory criteria
 
-### Autorité du noyau et protocole
+### Kernel authority and protocol
 
-- [ ] Le noyau seul accorde et révoque les permissions; les autorisations sont bornées à l'invocation, et le module ne peut pas s'auto-autoriser ou déléguer ses droits.
-- [ ] Chaque invocation est versionnée, identifiée et liée à une enveloppe à portée, classification et échéance définies.
-- [ ] Les entrées, sorties et preuves de modules sont validées et considérées non fiables.
-- [ ] Tout code de module s'exécute dans un worker séparé du noyau; le code non fiable n'est lancé que dans une sandbox OS vérifiée.
-- [ ] Les incompatibilités, requêtes hors portée, réponses tardives et erreurs échouent de façon fermée.
-- [ ] Les communications intermodules passent par des contrats explicites et n'exposent pas d'état privé.
+- [ ] Only the kernel grants and revokes permissions; authorizations are bounded
+  to the invocation, and a module cannot self-authorize or delegate its rights.
+- [ ] Every invocation is versioned, identified and bound to an envelope with a
+  defined scope, classification and deadline.
+- [ ] Module inputs, outputs and evidence are validated and treated as untrusted.
+- [ ] All module code runs in a worker separate from the kernel; untrusted code
+  is launched only in a verified OS sandbox.
+- [ ] Incompatibilities, out-of-scope requests, late responses and errors fail
+  closed.
+- [ ] Module-to-module communication passes through explicit contracts and does
+  not expose private state.
 
-### Sécurité et données
+### Security and data
 
-- [ ] Les capacités demandées sont nommées, justifiées et minimales; l'installation ne donne aucun privilège et la préparation est distincte de l'exécution d'effets externes.
-- [ ] Les classes D0–D3 et les données inconnues sont traitées selon une politique explicite; les mélanges héritent de la classe la plus restrictive.
-- [ ] Le contexte est minimisé et le routage respecte les profils de destination, la finalité, la rétention et les limites des fournisseurs.
-- [ ] Les secrets ne sont pas exposés aux modèles, modules, manifestes, journaux ordinaires ou contenus publics; un courtier dédié est requis pour les utiliser.
-- [ ] L'isolation, les limites de ressources, l'arrêt, la suspension et la révocation sont décrits et vérifiables.
-- [ ] Les effets externes passent par le contrôle du noyau; l'approbation correspond aux paramètres et à la cible exacts.
-- [ ] Les contenus importés ne peuvent pas modifier la politique ou les instructions de contrôle.
+- [ ] Requested capabilities are named, justified and minimal; installation
+  grants no privilege and preparation is distinct from executing external
+  effects.
+- [ ] Data classes D0–D3 and unknown data are handled per an explicit policy;
+  mixtures inherit the most restrictive class.
+- [ ] Context is minimized and routing respects destination profiles, purpose,
+  retention and provider limits.
+- [ ] Secrets are not exposed to models, modules, manifests, ordinary logs or
+  public content; a dedicated broker is required to use them.
+- [ ] Isolation, resource limits, stop, suspension and revocation are described
+  and verifiable.
+- [ ] External effects pass through kernel control; approval matches the exact
+  parameters and target.
+- [ ] Imported content cannot modify policy or control instructions.
 
-### Persistance et reprise
+### Persistence and recovery
 
-- [ ] Les transitions et événements sont durables, attribués et cohérents.
-- [ ] La reprise relit l'état autoritaire et revalide les permissions et approbations.
-- [ ] Les répétitions sont idempotentes ou précédées d'une réconciliation; les états incertains ne sont pas rejoués aveuglément.
-- [ ] Les sauvegardes sont protégées et leur restauration est démontrée.
-- [ ] Un export complet portable peut être validé et importé sans état partiel; aucune session, permission ou approbation importée ne devient active.
-- [ ] Les objectifs de disponibilité, rétention et récupération sont explicités pour le déploiement.
+- [ ] Transitions and events are durable, attributed and coherent.
+- [ ] Recovery re-reads authoritative state and revalidates permissions and
+  approvals.
+- [ ] Repetitions are idempotent or preceded by reconciliation; uncertain states
+  are not blindly replayed.
+- [ ] Backups are protected and their restoration is demonstrated.
+- [ ] A complete portable export can be validated and imported without partial
+  state; no imported session, permission or approval becomes active.
+- [ ] Availability, retention and recovery objectives are stated for the
+  deployment.
 
-### Apprentissage et activation
+### Learning and activation
 
-- [ ] Les connaissances, outils, procédures et tests sont distingués et traçables.
-- [ ] La provenance, dépendances, versions, limites et modes d'échec sont documentés.
-- [ ] Les évaluations déclarées sont reproductibles et leurs seuils sont justifiés.
-- [ ] Une révision échouée ou non approuvée ne peut pas être activée.
-- [ ] Le retour arrière, la suspension et le traitement des workflows actifs sont définis.
+- [ ] Knowledge, tools, procedures and tests are distinguished and traceable.
+- [ ] Provenance, dependencies, versions, limits and failure modes are
+  documented.
+- [ ] Declared evaluations are reproducible and their thresholds justified.
+- [ ] A failed or unapproved revision cannot be activated.
+- [ ] Rollback, suspension and handling of active workflows are defined.
 
-## Dossier de preuve attendu
+## Expected evidence dossier
 
-Pour chaque critère, indiquer le statut (conforme, non conforme, non démontré, non applicable), la preuve ou référence, la version évaluée, la date et les limites connues. Une exemption doit avoir une justification, un propriétaire et une échéance de réexamen. Aucun critère ne peut être déclaré conforme uniquement sur la base d'une intention documentaire.
+For each criterion, state the status (conformant, non-conformant, undemonstrated,
+not applicable), the evidence or reference, the evaluated version, the date and
+the known limits. An exemption must have a justification, an owner and a
+re-review deadline. No criterion may be declared conformant on documentary
+intent alone.
 
-## Versionnement
+## Versioning
 
-Les critères évoluent avec les contrats. Toute modification incompatible doit identifier les versions concernées et prévoir une nouvelle évaluation. Les seuils d'évaluation par domaine, le format des preuves et l'autorité de validation restent à décider avant une certification ou un déploiement réel.
+Criteria evolve with the contracts. Any incompatible change must identify the
+affected versions and plan a new evaluation. Per-domain evaluation thresholds,
+the evidence format and the validation authority remain to be decided before any
+certification or real deployment.

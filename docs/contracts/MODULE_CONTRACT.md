@@ -1,26 +1,43 @@
-# Contrat de module — version initiale
+# Module contract — initial version
 
-## Cycle de vie
+## Lifecycle
 
-Les transitions et états normatifs sont détaillés dans [la spécification Interfaces et protocole](../specs/INTERFACES_AND_PROTOCOL.md). Une transition non listée y est refusée.
+The normative transitions and states are detailed in [the Interfaces and
+protocol specification](../specs/INTERFACES_AND_PROTOCOL.md). A transition not
+listed there is refused.
 
-`proposé → préparé → évalué → en attente d'approbation → actif → suspendu / retiré`
+`proposed → prepared → evaluated → awaiting_approval → active → suspended /
+retired`
 
-Les états `rejeté` et `échec` sont terminaux pour une révision; une nouvelle révision peut être soumise. Seul le noyau change l'état. L'activation requiert compatibilité, évaluations réussies et approbation humaine.
+The `rejected` and `failed` states are terminal for a revision; a new revision may
+be submitted. Only the kernel changes the state. Activation requires
+compatibility, passed evaluations and human approval.
 
-## Éléments requis
+## Required elements
 
-Chaque module fournit un manifeste conforme à `MODULE_MANIFEST.md`, des entrées/sorties versionnées, préconditions et erreurs, dépendances, permissions minimales, tests reproductibles, provenance et limites de confiance.
+Each module provides a manifest conforming to `MODULE_MANIFEST.md`, versioned
+inputs/outputs, preconditions and errors, dependencies, minimal permissions,
+reproducible tests, provenance and trust limits.
 
-La forme normative des enveloppes et erreurs figure dans [Interfaces et protocole](../specs/INTERFACES_AND_PROTOCOL.md). Une invocation reçoit une enveloppe conceptuelle avec `request_id`, `workflow_id` facultatif, `module_id`, `module_version`, contexte autorisé, capacités accordées, classification maximale et échéance. La réponse contient `status`, `result`, `proposed_actions`, `evidence` et `errors`.
+The normative shape of the envelopes and errors is in [Interfaces and
+protocol](../specs/INTERFACES_AND_PROTOCOL.md). An invocation receives a
+conceptual envelope with `request_id`, optional `workflow_id`, `module_id`,
+`module_version`, authorized context, granted capabilities, maximum
+classification and deadline. The response contains `status`, `result`,
+`proposed_actions`, `evidence` and `errors`.
 
-## Règles d'exécution
+## Execution rules
 
-- Le noyau valide schéma, version, permissions et limites avant invocation.
-- Une action proposée est descriptive, jamais autorisée implicitement.
-- Tout effet externe passe par une capacité contrôlée par le noyau.
-- Délais, quotas, annulations et erreurs sont bornés par le noyau.
-- Les sorties et contenus importés sont des données non fiables, même s'ils contiennent des instructions.
-- Aucun accès ambiant aux secrets ou fichiers n'est présumé.
+- The kernel validates schema, version, permissions and limits before
+  invocation.
+- A proposed action is descriptive, never implicitly authorized.
+- Every external effect passes through a kernel-controlled capability.
+- Deadlines, quotas, cancellations and errors are bounded by the kernel.
+- Outputs and imported content are untrusted data, even if they contain
+  instructions.
+- No ambient access to secrets or files is assumed.
 
-Les changements incompatibles créent une nouvelle version majeure du contrat. Une mise à jour est évaluée comme une nouvelle révision et ne remplace pas l'active avant approbation. Une erreur n'élargit jamais les permissions et ne déclenche pas de répétition illimitée. Le retrait préserve les métadonnées et journaux nécessaires selon une politique de conservation à définir.
+Incompatible changes create a new major version of the contract. An update is
+evaluated as a new revision and does not replace the active one before approval.
+An error never widens permissions and never triggers unlimited retry. Retirement
+preserves the metadata and logs required by a retention policy to be defined.

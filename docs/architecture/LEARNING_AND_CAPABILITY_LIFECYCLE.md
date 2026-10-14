@@ -1,21 +1,34 @@
-# Cycle d'apprentissage et de capacité
+# Learning and capability lifecycle
 
-« Apprendre » signifie enrichir une capacité par assemblage ou mise à jour de connaissances, outils, procédures et tests. Cela ne signifie pas que le système modifie son noyau, ses permissions ou ses objectifs sans contrôle.
+"Learning" means enriching a capability by assembling or updating knowledge,
+tools, procedures and tests. It does not mean the system modifies its kernel,
+permissions or objectives without control.
 
-## Étapes
+## Steps
 
-1. **Déclenchement** : demande de l'utilisateur ou suggestion liée à ses intérêts. Une suggestion ne lance pas d'action externe.
-2. **Cadrage** : objectif, domaine, sources, données et risque.
-3. **Préparation** : révision isolée, provenance, dépendances et capacités minimales demandées.
-4. **Évaluation** : tests, cas adversariaux et régressions en environnement contrôlé; lacunes et incertitudes explicites.
-5. **Rapport** : différences, preuves, limites, permissions et effets possibles.
-6. **Approbation** : accord humain lié à cette révision et portée. Silence ou refus = inactif.
-7. **Activation** : revalidation d'intégrité, compatibilité, politique et approbation par le noyau.
-8. **Surveillance** : suivre erreurs et résultats; suspendre si un invariant est violé.
-9. **Retour arrière** : restaurer une version connue en préservant l'audit et l'état des workflows.
+1. **Trigger**: a user request or a suggestion tied to their interests. A
+   suggestion starts no external action.
+2. **Scoping**: objective, domain, sources, data and risk.
+3. **Preparation**: isolated revision, provenance, dependencies and minimal
+   capabilities requested.
+4. **Evaluation**: tests, adversarial cases and regressions in a controlled
+   environment; explicit gaps and uncertainties.
+5. **Report**: differences, evidence, limits, permissions and possible effects.
+6. **Approval**: human agreement bound to that revision and scope. Silence or
+   refusal = inactive.
+7. **Activation**: revalidation of integrity, compatibility, policy and approval
+   by the kernel.
+8. **Monitoring**: track errors and results; suspend if an invariant is violated.
+9. **Rollback**: restore a known version while preserving audit and workflow
+   state.
 
-L'agent peut repérer un besoin et proposer un module, en expliquant pourquoi, les données/sources utilisées et les permissions. Il peut préparer et évaluer; il ne publie, n'achète, n'envoie et n'active rien sans approbation.
+The agent may spot a need and propose a module, explaining why, the data/sources
+used and the permissions. It may prepare and evaluate; it publishes, buys, sends
+and activates nothing without approval.
 
-## Promotion minimale
+## Minimal promotion
 
-Provenance suffisante; dépendances verrouillées; évaluations réussies selon seuils déclarés; permissions conformes; risques résiduels communiqués; approbation liée à la révision exacte. Les seuils par domaine restent à décider avant l'implémentation.
+Sufficient provenance; locked dependencies; passed evaluations per declared
+thresholds; compliant permissions; residual risks communicated; approval bound
+to the exact revision. Per-domain thresholds remain to be decided before
+implementation.

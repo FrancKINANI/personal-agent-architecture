@@ -1,84 +1,127 @@
-# Modèle des capacités et permissions
+# Capability and permission model
 
-## Objet
+## Purpose
 
-Ce document définit comment le noyau transforme une capacité déclarée par un module en autorisation limitée. Il complète le [protocole des modules](../contracts/MODULE_PROTOCOL.md), le [manifeste](../contracts/MODULE_MANIFEST.md), les [règles d'impact et d'approbation](ACTION_IMPACT_AND_APPROVAL.md) et les [frontières de sécurité](SECURITY_BOUNDARIES.md). Il s'agit d'un modèle conceptuel, pas d'un format exécutable.
+This document defines how the kernel turns a capability declared by a module
+into a limited authorization. It complements the [module
+protocol](../contracts/MODULE_PROTOCOL.md), the
+[manifest](../contracts/MODULE_MANIFEST.md), the [impact and approval
+rules](ACTION_IMPACT_AND_APPROVAL.md) and the [security
+boundaries](SECURITY_BOUNDARIES.md). It is a conceptual model, not an executable
+format.
 
-## Vocabulaire
+## Vocabulary
 
-- **Capacité déclarée** : opération que le module sait proposer ou effectuer. Elle apparaît dans son manifeste; elle ne confère aucun droit.
-- **Permission demandée** : portée précise que le module sollicite pour une tâche ou une révision.
-- **Permission accordée** : décision du noyau, limitée par l'intention de l'utilisateur, la politique, les données, la portée et la durée.
-- **Approbation** : accord humain pour une action précise, lorsqu'exigé par le niveau d'impact. Elle ne remplace pas la permission du noyau.
+- **Declared capability**: an operation the module knows how to propose or
+  perform. It appears in its manifest; it confers no right.
+- **Requested permission**: the precise scope the module asks for a task or
+  revision.
+- **Granted permission**: the kernel's decision, limited by the user's intent,
+  policy, data, scope and duration.
+- **Approval**: human agreement for a precise action, when required by the impact
+  level. It does not replace the kernel's permission.
 
-Un module peut déclarer et demander; seul le noyau peut autoriser, réduire, suspendre ou révoquer. Le courtier du noyau applique l'autorisation au moment de l'opération.
+A module may declare and request; only the kernel may authorize, reduce, suspend
+or revoke. The kernel broker applies the authorization at the moment of the
+operation.
 
-## Forme d'une permission
+## Shape of a permission
 
-Une permission accordée est décrite au minimum par :
+A granted permission is described at least by:
 
-- identifiant stable de capacité et version du contrat;
-- ressource ou sélecteurs de ressources autorisés;
-- finalité et workflow concernés;
-- classes de données qui peuvent être lues, produites ou transmises;
-- niveau d'impact maximal;
-- limites quantitatives et temporelles;
-- conditions de destination et d'approbation;
-- module, révision et invocation auxquels elle s'applique;
-- expiration et état de révocation.
+- a stable capability identifier and the contract version;
+- the authorized resource or resource selectors;
+- the concerned purpose and workflow;
+- the data classes that may be read, produced or transmitted;
+- the maximum impact level;
+- quantitative and temporal limits;
+- destination and approval conditions;
+- the module, revision and invocation to which it applies;
+- expiry and revocation state.
 
-Les valeurs sont émises par le noyau et liées à l'invocation. Les jokers génériques, portées implicites et permissions « tous comptes/toutes ressources » sont refusés par défaut. Une liste de ressources vide signifie qu'aucune ressource n'est accessible, jamais « toutes ».
+Values are issued by the kernel and bound to the invocation. Generic wildcards,
+implicit scopes and "all accounts/all resources" permissions are refused by
+default. An empty resource list means no resource is accessible, never "all".
 
-## Familles de capacités
+## Capability families
 
-Les noms ci-dessous illustrent le niveau de précision attendu, sans imposer une taxonomie technique complète :
+The names below illustrate the expected level of precision, without imposing a
+complete technical taxonomy:
 
-| Famille | Exemple borné | Exemples de portée à préciser |
+| Family | Bounded example | Scope to specify |
 |---|---|---|
-| Lecture de données | `notes.read` | Espace de notes, dossiers, période, classe maximale |
-| Préparation interne | `workflow.draft.create` | Workflow donné, emplacement privé, durée de conservation |
-| Lecture de service | `calendar.events.read` | Compte et calendrier précis, période, champs nécessaires |
-| Effet externe | `calendar.event.create` | Compte, calendrier, invités, intervalle et champs autorisés |
-| Communication | `mail.message.send` | Compte expéditeur, destinataires, pièces jointes et contenu approuvés |
-| Usage de secret | `secret.handle.use` | Référence opaque, opération unique, service et audience autorisés |
-| Cycle de vie de module | `module.propose`, `module.activate` | Révision exacte; l'activation reste soumise à l'approbation prévue |
+| Data read | `notes.read` | Notes space, folders, period, maximum class |
+| Internal preparation | `workflow.draft.create` | Given workflow, private location, retention |
+| Service read | `calendar.events.read` | Exact account and calendar, period, needed fields |
+| External effect | `calendar.event.create` | Account, calendar, guests, interval and allowed fields |
+| Communication | `mail.message.send` | Sender account, recipients, attachments and approved content |
+| Secret use | `secret.handle.use` | Opaque reference, single operation, allowed service and audience |
+| Module lifecycle | `module.propose`, `module.activate` | Exact revision; activation stays subject to the planned approval |
 
-Une capacité de lecture n'inclut pas l'écriture. Une capacité de préparation n'inclut pas l'envoi. Les opérations de suppression, paiement, publication et envoi sont distinctes et identifiées comme telles; aucune capacité générique `admin`, `shell` ou `network` n'est présumée.
+A read capability does not include writing. A preparation capability does not
+include sending. Deletion, payment, publication and send operations are distinct
+and identified as such; no generic `admin`, `shell` or `network` capability is
+assumed.
 
-## Décision du noyau
+## Kernel decision
 
-Pour chaque opération, le noyau vérifie toutes les conditions suivantes :
+For each operation, the kernel checks all of the following:
 
-1. le module est actif, intègre et compatible avec les versions requises;
-2. l'opération est déclarée et la permission demandée correspond à sa portée;
-3. l'opération sert la demande ou le workflow autorisé par l'utilisateur;
-4. la ressource, la finalité et les données respectent la classification et le profil de destination;
-5. l'impact reste dans les limites de la permission;
-6. les quotas, échéances, dépendances et conditions d'approbation sont satisfaits;
-7. la permission n'est ni expirée ni révoquée.
+1. the module is active, integral and compatible with the required versions;
+2. the operation is declared and the requested permission matches its scope;
+3. the operation serves the authorized request or workflow;
+4. the resource, purpose and data respect the classification and the destination
+   profile;
+5. the impact stays within the permission limits;
+6. quotas, deadlines, dependencies and approval conditions are satisfied;
+7. the permission is neither expired nor revoked.
 
-Une condition manquante entraîne un refus. Le noyau peut accorder une portée plus étroite que celle demandée, jamais plus large. Il renvoie une raison compréhensible sans révéler de secrets ni d'informations auxquelles le module n'a pas droit.
+A missing condition leads to a refusal. The kernel may grant a narrower scope
+than requested, never a wider one. It returns an understandable reason without
+revealing secrets or information the module is not entitled to.
 
-## Séparation préparation/exécution
+## Preparation/execution separation
 
-Les opérations qui préparent un résultat sont séparées des opérations qui produisent un effet externe. Par exemple, `calendar.event.propose` construit une proposition; `calendar.event.create` effectue réellement la création par le courtier. Le noyau valide la proposition, obtient l'approbation requise et revalide les paramètres avant d'autoriser l'exécution.
+Operations that prepare a result are separated from operations that produce an
+external effect. For example, `calendar.event.propose` builds a proposal;
+`calendar.event.create` actually creates it through the broker. The kernel
+validates the proposal, obtains the required approval and re-validates the
+parameters before authorizing execution.
 
-L'approbation ne transforme pas un droit absent en droit accordé. Elle n'autorise que la proposition liée et ne vaut pas pour une autre cible ou une modification matérielle.
+Approval does not turn an absent right into a granted right. It authorizes only
+the bound proposal and does not hold for another target or a material change.
 
-## Composition et délégation
+## Composition and delegation
 
-Un module ne transmet pas ses permissions à un autre module ou outil. Toute composition repasse par le noyau. Celui-ci calcule une autorisation enfant qui est l'intersection de la portée déjà accordée, de la demande utilisateur, de la politique et des besoins déclarés par le composant appelé. Aucune étape ne peut élargir cette intersection.
+A module does not transmit its permissions to another module or tool. Any
+composition goes back through the kernel. It computes a child authorization that
+is the intersection of the already-granted scope, the user request, the policy
+and the needs declared by the called component. No step may widen that
+intersection.
 
-## Durée, révocation et audit
+## Duration, revocation and audit
 
-Les permissions d'invocation expirent avec l'échéance de la tâche ou une durée plus courte. Le noyau peut révoquer une permission lors d'une annulation, d'un changement de politique, d'une suspension de module ou d'un incident. Les nouvelles invocations réévaluent l'autorisation; un ancien accord n'est pas réutilisé implicitement.
+Invocation permissions expire with the task deadline or a shorter duration. The
+kernel may revoke a permission on a cancellation, a policy change, a module
+suspension or an incident. New invocations re-evaluate the authorization; an old
+agreement is not reused implicitly.
 
-L'audit consigne l'identité de la capacité, les portées décidées, la politique appliquée, la décision, l'approbation associée et le résultat. Il évite de copier les valeurs secrètes ou le contenu privé non nécessaire.
+The audit records the capability identity, the decided scopes, the applied
+policy, the decision, the associated approval and the result. It avoids copying
+secret values or unnecessary private content.
 
-## Exemple : créer un événement
+## Example: creating an event
 
-Le module déclare qu'il sait lire les disponibilités et proposer ou créer un événement. Pour la demande « prépare une réunion avec Sam demain », le noyau accorde la lecture du calendrier concerné et la préparation d'un brouillon limité. Le module propose l'heure, la durée et les invités. Le noyau présente les détails. Après accord, il vérifie que la cible et les paramètres n'ont pas changé, puis autorise le courtier à créer l'événement. Si l'accord expire ou que la liste d'invités change, il redemande un accord.
+The module declares that it can read availability and propose or create an
+event. For the request "prepare a meeting with Sam tomorrow", the kernel grants
+reading of the concerned calendar and preparation of a limited draft. The module
+proposes the time, duration and guests. The kernel presents the details. After
+agreement, it checks that the target and parameters have not changed, then
+authorizes the broker to create the event. If the agreement expires or the guest
+list changes, it asks again.
 
-## Décisions restant à prendre
+## Remaining decisions
 
-Avant l'implémentation, définir les identifiants et schémas machine, l'interface du courtier, les limites par famille, les modalités d'identité et les traces d'audit. Le modèle ne prescrit ni langage, ni transport, ni fournisseur d'outils.
+Before implementation, define the identifiers and machine schemas, the broker
+interface, per-family limits, identity mechanics and audit traces. The model
+prescribes neither a language, a transport nor a tool provider.

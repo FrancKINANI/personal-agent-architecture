@@ -7,10 +7,7 @@
   "workflow_id": "wf-0001",
   "expected_revision": 7,
   "input": {
-    "workflow_id": "wf-0001",
-    "expected_revision": 7,
-    "content": "Keep the existing chart of accounts as a reference.",
-    "source_refs": []
+    "content": "Keep the existing chart of accounts as a reference."
   },
   "source_refs": [],
   "trace_id": "trace-0001"

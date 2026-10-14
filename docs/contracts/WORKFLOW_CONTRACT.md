@@ -1,22 +1,46 @@
-# Contrat de workflow persistant
+# Persistent workflow contract
 
-Le premier domaine d'usage est le suivi de projets persistants dans un système à plusieurs agents. Un workflow durable contient objectif, état, décisions, tâches, références et journal d'événements. Il survit aux sessions et peut être repris par différents canaux et agents autorisés. Le noyau maintient une seule histoire autoritaire et produit des projections de contexte limitées; les mémoires privées d'agent ne remplacent pas cet historique.
+The first domain of use is persistent project tracking in a multi-agent system.
+A durable workflow contains an objective, state, decisions, tasks, references
+and an event journal. It survives sessions and can be resumed by different
+authorized channels and agents. The kernel maintains a single authoritative
+history and produces limited context projections; private agent memories do not
+replace that history.
 
-## États conceptuels
+## Conceptual states
 
-`brouillon → prêt → en cours → en attente (utilisateur / dépendance) → terminé`
+The canonical, machine-readable state machines are in
+[`../specs/schemas/state-transitions.json`](../specs/schemas/state-transitions.json),
+and the normative prose is in [the system specification](../specs/SYSTEM_SPEC.md).
+Earlier drafts of this contract listed a different, mixed vocabulary; the two
+canonical machines below replace it.
 
-Tout état peut aussi finir `annulé`, `bloqué` ou `en erreur`. Les transitions sont explicites, horodatées et attribuées. Un workflow ne se termine pas sans critère d'achèvement vérifié.
+**Project:** `draft → active → (waiting | blocked) → completed | cancelled →
+archived`. `archived` is terminal; reopening requires a new explicit operation
+and revision. A project does not complete without verified completion criteria.
 
-## Contrat d'exécution
+**Task:** `proposed → ready → in_progress → (waiting) → completed`, with
+`cancelled` reachable from the non-terminal states. `completed` and `cancelled`
+are terminal; reopening creates a new linked task. All transitions are explicit,
+timestamped and attributed.
 
-- Identifiant stable, propriétaire, portée et classification de données.
-- Chaque étape précise préconditions, module/version, données nécessaires, résultat attendu, risque et effet externe éventuel.
-- La reprise relit l'état autoritaire et revalide permissions et approbations; elle ne rejoue pas aveuglément une action.
-- Les opérations répétables utilisent une clé d'idempotence si disponible; sinon, le noyau vérifie avant reprise.
-- L'utilisateur peut inspecter, corriger, mettre en pause, annuler et reprendre.
-- Les événements gardent acteur, identité/version de l'agent si applicable, heure, révision, demande initiatrice, décisions et résultats utiles à l'audit.
+## Execution contract
 
-L'approbation est liée à une action proposée, ses paramètres, cible, données sortantes, conséquences et expiration. Tout changement matériel invalide l'accord. Une réponse ambiguë, expirée ou issue d'une identité non autorisée n'est pas un accord.
+- Stable identifier, owner, scope and data classification.
+- Each step states preconditions, module/version, necessary data, expected
+  result, risk and any external effect.
+- Resume re-reads authoritative state and revalidates permissions and approvals;
+  it does not blindly replay an action.
+- Repeatable operations use an idempotency key if available; otherwise the kernel
+  checks before resuming.
+- The user can inspect, correct, pause, cancel and resume.
+- Events keep actor, agent identity/version where applicable, time, revision,
+  initiating request, decisions and results useful for audit.
 
-La haute disponibilité exige une stratégie de cohérence, sauvegarde, restauration, rétention et reprise après sinistre. En cas d'état incertain, arrêter et réconcilier avant de reprendre afin d'éviter les doublons.
+Approval is bound to a proposed action, its parameters, target, outbound data,
+consequences and expiry. Any material change invalidates the agreement. An
+ambiguous, expired or unauthorized response is not agreement.
+
+High availability requires a coherence, backup, restore, retention and
+disaster-recovery strategy. On an uncertain state, stop and reconcile before
+resuming, to avoid duplicates.

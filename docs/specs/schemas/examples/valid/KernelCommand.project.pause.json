@@ -7,8 +7,6 @@
   "workflow_id": "wf-0001",
   "expected_revision": 7,
   "input": {
-    "workflow_id": "wf-0001",
-    "expected_revision": 7,
     "reason": "Waiting for an accounting document."
   },
   "source_refs": [],

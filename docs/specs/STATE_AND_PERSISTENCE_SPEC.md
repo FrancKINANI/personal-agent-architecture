@@ -1,73 +1,144 @@
-# Spécification de l'état et de la persistance
+# State and persistence specification
 
-## Entités autoritaires
+## Authoritative entities
 
-| Entité | Champs requis | Règles |
+| Entity | Required fields | Rules |
 |---|---|---|
-| Principal | `principal_id`, état, dates de création/révocation | Un seul propriétaire au pilote; identifiant stable; aucune identité anonyme ne peut approuver |
-| Agent/profil d'agent | `agent_id`, version, état, provenance, capacités déclarées, évaluations | Identité distincte du propriétaire, du modèle et du paquet; ne détient pas d'autorité ou d'historique autoritaire séparé |
-| Session | `session_id`, principal, adaptateur, création, expiration, révocation | Liée au propriétaire; une session révoquée n'autorise plus de commande |
-| Workflow/projet | `workflow_id`, propriétaire, titre, objectif, critères d'achèvement, état, classe maximale, révision, dates | Un propriétaire; révision monotone; exportable et supprimable |
-| Tâche | `task_id`, workflow, titre, description, état, priorité, dépendances, échéance facultative, révision | Les dépendances restent dans le même workflow au pilote |
-| Décision | `decision_id`, workflow, contenu, auteur, horodatage, provenance, révision | Distinction entre décision utilisateur, résultat observé et suggestion d'agent |
-| Événement | `event_id`, workflow, séquence, type, auteur, date, `command_id`, payload minimal | Append-only; agent identifié/versionné si acteur; pas de secret ni de contenu complet de conversation par défaut |
-| Module/révision | identifiant, version, digest, manifeste, état, évaluations, provenance | Une version approuvée est immuable; mise à jour = nouvelle révision, voir [cycle d’activation](INTERFACES_AND_PROTOCOL.md) |
-| Grant | id, capability, scope, principal/module, invocation, classes, limite, expiration, révocation | Pas de réutilisation entre invocations |
-| Approbation | id, approbateur, proposition fingerprint, cible, classes sortantes, impact, dates, état | À usage unique; consumée atomiquement ou expirée/révoquée |
-| Profil destination | id, fournisseur, finalités/classes autorisées, région, rétention, version, état | Désactivé par défaut jusqu'à revue et approbation du propriétaire |
+| Principal | `principal_id`, state, creation/revocation dates | One owner in the pilot; stable identifier; no anonymous identity may approve |
+| Agent/agent profile | `agent_id`, version, state, provenance, declared capabilities, evaluations | Identity distinct from the owner, the model and the package; holds no separate authority or authoritative history |
+| Session | `session_id`, principal, adapter, creation, expiry, revocation | Bound to the owner; a revoked session authorizes no further command |
+| Workflow/project | `workflow_id`, owner, title, objective, completion criteria, state, maximum class, revision, dates | One owner; monotonic revision; exportable and deletable |
+| Task | `task_id`, workflow, title, description, state, priority, dependencies, optional due date, revision | Dependencies stay within the same workflow in the pilot |
+| Decision | `decision_id`, workflow, content, author, timestamp, provenance, revision | Distinguishes a user decision, an observed result and an agent suggestion |
+| Event | `event_id`, workflow, sequence, type, author, date, `command_id`, minimal payload | Append-only; agent identified/versioned if it is the actor; no secret or full conversation content by default |
+| Module/revision | identifier, version, digest, manifest, state, evaluations, provenance | An approved version is immutable; update = new revision, see [activation cycle](INTERFACES_AND_PROTOCOL.md) |
+| Grant | id, capability, scope, principal/module, invocation, classes, limit, expiry, revocation | Not reusable between invocations |
+| Approval | id, approver, proposal fingerprint, target, outbound classes, impact, dates, state | Single-use; consumed atomically or expired/revoked |
+| Destination profile | id, provider, authorized purposes/classes, region, retention, version, state | Disabled by default until owner review and approval |
 
-Plusieurs profils d'agent autorisés peuvent consulter le même historique
-autoritaire au nom du propriétaire. Le noyau assemble une projection par
-invocation selon la tâche, la portée et la classe maximale; il n'envoie pas
-automatiquement tout l'historique à chaque agent. Toute mémoire ou index
-propre à un agent est dérivé, marqué par version et source, et reconstructible
-ou invalidable sans perdre l'état autoritaire.
+Several authorized agent profiles may consult the same authoritative history on
+the owner's behalf. The kernel assembles a per-invocation projection according
+to the task, scope and maximum class; it does not automatically send the whole
+history to every agent. Any memory or index specific to an agent is derived,
+marked by version and source, and rebuildable or invalidatable without losing
+authoritative state.
 
-## État transactionnel
+## Transactional state
 
-Le stockage maintient un état courant et un historique d'événements append-only pendant la durée de vie du workflow. Il n'est pas nécessaire d'adopter l'event sourcing intégral. Pour toute mutation conservée, le nouvel état, l'incrément de révision et l'événement correspondant sont écrits dans une même transaction logique. Si une transaction atomique n'est pas disponible, un protocole de journal de reprise doit garantir le même résultat observable. La suppression explicite d'un workflow purge également ses événements; l'append-only n'empêche pas cette purge contrôlée.
+Storage keeps a current state and an append-only event history for the lifetime
+of the workflow. Full event sourcing is not required. For any retained mutation,
+the new state, the revision increment and the corresponding event are written in
+one logical transaction. If an atomic transaction is unavailable, a recovery
+journal protocol must guarantee the same observable result. Explicit deletion of
+a workflow also purges its events; append-only does not prevent this controlled
+purge.
 
-Toutes les mutations d'un workflow existant exigent `expected_revision` agrégée et `command_id`; `project.create` exige seulement `command_id`. Une révision concurrente renvoie `revision_conflict`; le noyau ne fusionne pas automatiquement des changements contradictoires. Une répétition de commande identique renvoie le résultat antérieur tant que son entrée d'idempotence est retenue; même identifiant avec payload différent renvoie `idempotency_conflict` pendant cette période.
+All mutations of an existing workflow require the aggregate `expected_revision`
+and a `command_id`; `project.create` requires only a `command_id`. A concurrent
+revision returns `revision_conflict`; the kernel does not automatically merge
+contradictory changes. A repeated identical command returns the earlier result
+while its idempotency entry is retained; the same identifier with a different
+payload returns `idempotency_conflict` during that period.
 
-Le stockage est l'autorité pour l'état; un cache, un canal ou un contexte de modèle ne l'est jamais. Les index et résumés dérivés peuvent être reconstruits depuis l'état et les événements source.
+The `workflow_id` and `expected_revision` used by a mutation come from the
+command envelope, not from the operation payload, so there is a single source of
+truth for the target and the precondition.
+
+Storage is the authority for state; a cache, a channel or a model context never
+is. Derived indexes and summaries can be rebuilt from the source state and
+events.
 
 ## Transitions
 
-Les transitions de projet et tâche sont celles de [la spécification système](SYSTEM_SPEC.md). Une commande non autorisée ne crée ni événement métier ni effet secondaire. Les événements de refus de sécurité peuvent être consignés séparément avec contenu minimisé.
+Project and task transitions are those of [the system
+specification](SYSTEM_SPEC.md). An unauthorized command creates neither a
+business event nor a side effect. Security-refusal events may be logged
+separately with minimized content.
 
-Les champs textuels peuvent être modifiés avec révision; l'historique indique
-l'auteur, l'identité/version de l'agent si applicable, la demande initiatrice
-et la source du changement. Les suggestions de l'agent sont enregistrées
-comme propositions jusqu'à acceptation si elles changent durablement l'état.
-Deux agents travaillant sur une même révision rencontrent le contrôle
-`expected_revision`; le noyau retourne un conflit et ne fusionne pas
-silencieusement leurs propositions.
+Text fields can be modified with a revision; the history states the author, the
+agent identity/version where applicable, the initiating request and the source of
+the change. Agent suggestions are recorded as proposals until accepted if they
+durably change state. Two agents working on the same revision meet the
+`expected_revision` check; the kernel returns a conflict and does not silently
+merge their proposals.
 
-## Approbation durable et consommation
+## Durable approval and consumption
 
-Une approbation stocke l'empreinte de l'action exacte (capacité, cible, paramètres, classes sortantes, impact, workflow et version du module), l'identité du propriétaire, l'heure d'expiration et l'état `pending`, `approved`, `rejected`, `expired`, `revoked` ou `consumed`.
+An approval stores the fingerprint of the exact action (capability, target,
+parameters, outbound classes, impact, workflow and module version), the owner
+identity, the expiry time and the state `pending`, `approved`, `rejected`,
+`expired`, `revoked` or `consumed`.
 
-Au moment d'un effet externe, le courtier revérifie toutes les conditions et marque l'approbation consommée dans la même opération logique que l'émission idempotente de l'effet. Une approbation modifiée ou consommée ne peut pas être réutilisée. Le pilote ne possède pas d'effets externes; cette règle est exigée avant d'ajouter un connecteur.
+At the moment of an external effect, the broker rechecks all conditions and
+marks the approval consumed in the same logical operation as the idempotent
+emission of the effect. A modified or consumed approval cannot be reused. The
+pilot has no external effects; this rule is required before adding a connector.
 
-## Export, suppression et rétention
+## Export, deletion and retention
 
-- L'export d'un workflow inclut son état actuel, tâches, décisions, événements utiles, versions et classes; il exclut secrets, identifiants de session et contenu d'autres workflows.
-- Un export complet doit permettre de déplacer les données vers une autre instance ou un autre moteur. Il suit le format défini dans [ADR 0005](../adr/0005-initial-implementation-profile.md) : archive ZIP versionnée, manifeste JSON UTF-8, enregistrements structurés conformes aux schémas, pièces jointes avec sommes SHA-256 et aucun secret/session/grant actif. Les sommes détectent la corruption, elles ne prouvent pas l'identité de l'émetteur. Les transformations nécessaires à une migration sont versionnées et documentées.
-- L'archive peut contenir des données D2; elle doit être protégée pendant la génération, le téléchargement et le stockage. Le format ou mécanisme de chiffrement est une porte avant le stockage de données réelles; aucune cryptographie propriétaire ne sera conçue.
-- Un import traite l'archive comme entrée non fiable : limites de taille/expansion, chemins sans traversal, absence de liens symboliques et validation d'intégrité et de chaque schéma avant écriture. Il signale les versions inconnues et les collisions, puis demande confirmation sur la portée. L'import n'est appliqué qu'à une instance vide; les approbations historiques sont des traces uniquement. Un import échoué ne laisse pas un état partiel et ne réactive jamais de session, grant ou approbation.
-- La suppression initiée par le propriétaire purge le workflow, ses tâches, décisions, index et événements actifs dans une transaction. Un tombstone sans clé étrangère conserve uniquement l'identifiant opaque du workflow, l'identifiant de la commande de suppression, la date et la révision finale; il ne conserve ni texte métier ni événement de suppression. Le journal de commande conserve juste assez d'empreinte pour rendre la répétition de la même commande idempotente. Les pages SQLite résiduelles ne sont pas considérées comme une purge physique garantie.
-- La suppression écrit d'abord une intention minimale dans un registre de suppressions indépendant, durable et synchronisé sur la cible de sauvegarde avant le commit local. Chaque génération de sauvegarde inclut ce registre et son numéro de séquence, chiffré au repos et accessible uniquement au chemin de restauration. Lors d'une restauration, le noyau fusionne le registre du point de restauration avec le plus récent disponible, puis réapplique les suppressions avant d'ouvrir le service. Si le registre requis est manquant ou illisible, la restauration échoue fermée. Un reçu de suppression et son tombstone sont retenus pendant toute la fenêtre de sauvegarde, 30 jours dans le profil initial.
-- Les sauvegardes expirent selon la période de rétention configurée. La suppression est considérée achevée après purge des copies actives et expiration/purge des sauvegardes applicables; l'état l'indique clairement. Tant qu'une sauvegarde peut encore contenir le workflow, toute restauration indique le délai restant et applique le tombstone avant service.
-- Le système doit informer l'utilisateur de la portée d'export et du délai de purge des sauvegardes avant confirmation.
-- La durée de conservation des workflows actifs, terminés, événements et sauvegardes est un paramètre explicite de déploiement; aucune durée illimitée ou suppression immédiate des sauvegardes n'est supposée.
-- Le profil initial retenu est défini dans [ADR 0005](../adr/0005-initial-implementation-profile.md) : workflows conservés jusqu'à suppression explicite, journaux opérationnels/de sécurité conservés 30 jours et sauvegardes quotidiennes chiffrées conservées 30 jours. Ces valeurs doivent être confirmées pour l'hébergeur avant mise en service; l'utilisateur est informé du délai de purge des sauvegardes.
+- A workflow export includes its current state, tasks, decisions, useful events,
+  versions and classes; it excludes secrets, session identifiers and the content
+  of other workflows.
+- A complete export must allow moving the data to another instance or engine. It
+  follows the format defined in [ADR 0005](../adr/0005-initial-implementation-profile.md):
+  a versioned ZIP archive, a UTF-8 JSON manifest, structured records conforming
+  to the schemas, attachments with SHA-256 sums and no secret/session/active
+  grant. The sums detect corruption; they do not prove the sender's identity.
+  Transformations required by a migration are versioned and documented.
+- The archive may contain D2 data; it must be protected during generation,
+  download and storage. The encryption format or mechanism is a gate before
+  storing real data; no proprietary cryptography will be designed.
+- An import treats the archive as untrusted input: size/expansion limits, no
+  path traversal, no symbolic links, and integrity and per-schema validation
+  before writing. It reports unknown versions and collisions, then asks for
+  confirmation of the scope. The import is applied only to an empty instance;
+  historical approvals are traces only. A failed import leaves no partial state
+  and never reactivates a session, grant or approval.
+- Owner-initiated deletion purges the workflow, its tasks, decisions, indexes and
+  active events in one transaction. A tombstone without a foreign key keeps only
+  the opaque workflow identifier, the deletion command identifier, the date and
+  the final revision; it keeps no business text and no deletion event. The
+  command journal keeps just enough fingerprint to make the same command
+  idempotent. Residual SQLite pages are not considered a guaranteed physical
+  purge.
+- Deletion first writes a minimal intent into an independent, durable deletion
+  ledger synchronized to the backup target before the local commit. Each backup
+  generation includes this ledger and its sequence number, encrypted at rest and
+  accessible only to the restore path. During a restore, the kernel merges the
+  ledger from the restore point with the most recent available one, then
+  reapplies deletions before opening the service. If the required ledger is
+  missing or unreadable, the restore fails closed. A deletion receipt and its
+  tombstone are retained for the whole backup window, 30 days in the initial
+  profile.
+- Backups expire according to the configured retention period. Deletion is
+  considered complete after purging active copies and the expiry/purge of
+  applicable backups; the state says so clearly. As long as a backup may still
+  contain the workflow, every restore reports the remaining delay and applies
+  the tombstone before serving.
+- The system must inform the user of the export scope and the backup purge delay
+  before confirmation.
+- The retention duration of active and completed workflows, events and backups
+  is an explicit deployment parameter; no unlimited duration or immediate backup
+  deletion is assumed.
+- The initial profile is defined in [ADR 0005](../adr/0005-initial-implementation-profile.md):
+  workflows kept until explicit deletion, operational/security logs kept 30 days
+  and encrypted daily backups kept 30 days. These values must be confirmed for
+  the host before going live; the user is informed of the backup purge delay.
 
-## Reprise et cohérence après panne
+## Recovery and consistency after a failure
 
-Au redémarrage, les commandes dont le résultat n'est pas enregistré sont marquées `state_uncertain`. Les commandes internes peuvent être résolues par `command_id` et le dernier événement transactionnel. Les futurs effets externes requièrent une réconciliation via le courtier; aucune répétition non idempotente ne se fait automatiquement.
+At restart, commands whose result is not recorded are marked `state_uncertain`.
+Internal commands can be resolved by `command_id` and the last transactional
+event. Future external effects require reconciliation through the broker; no
+non-idempotent repetition happens automatically.
 
-La restauration d'une sauvegarde reprend un point cohérent, invalide les sessions et grants actifs, réévalue les approbations selon expiration et identité, puis réconcilie les commandes. L'approbation enregistrée dans une sauvegarde ne vaut pas autorisation actuelle.
+Restoring a backup resumes a consistent point, invalidates active sessions and
+grants, re-evaluates approvals against expiry and identity, then reconciles
+commands. An approval recorded in a backup is not current authorization.
 
-## Concurrence
+## Concurrency
 
-Le pilote est à un propriétaire mais peut avoir plusieurs sessions ouvertes. Les mutations utilisent contrôle optimiste par révision. La première écriture gagne; les autres obtiennent un conflit et doivent recharger/présenter les différences. Une action de suppression ou d'archivage invalide les commandes concurrentes sur l'ancienne révision.
+The pilot has one owner but may have several open sessions. Mutations use
+optimistic control by revision. The first write wins; the others get a conflict
+and must reload and present the differences. A deletion or archiving action
+invalidates concurrent commands on the old revision.

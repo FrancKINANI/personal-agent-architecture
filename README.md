@@ -1,60 +1,65 @@
 # Personal Agent Architecture
 
-Ce dépôt formalise la conception d'un système personnel privé, durable et
-extensible, gouverné par un noyau central auquel se branchent des capacités et
-plusieurs agents spécialisés partageant une histoire autoritaire. Le projet
-commence sur le portable Linux actuel, mais sa vision
-couvre les besoins et le matériel qui évolueront sur 1, 5 et 10 ans. Le portable
-est le point de départ, pas la limite de l'architecture.
+This repository formalizes the design of a private, durable and extensible
+personal system, governed by a central kernel to which capabilities and several
+specialized agents plug in, sharing an authoritative history. The project starts
+on the current Linux laptop, but its vision covers the needs and hardware that
+will evolve over 1, 5 and 10 years. The laptop is the starting point, not the
+limit of the architecture.
 
 ## Vision
 
-- **Noyau central** : gouvernance, orchestration, permissions, politique de données, approbations, persistance et audit.
-- **Capacités greffables** : connaissances, outils, procédures, agents et évaluations, isolés derrière des contrats versionnés.
-- **Apprentissage** : assembler et maintenir ces capacités; chaque évolution est préparée et évaluée avant activation.
-- **Autonomie contrôlée** : l'agent peut proposer, préparer et tester; une approbation humaine précède l'activation et les actions externes à impact.
-- **Communication remplaçable** : les interfaces utilisateur sont des adaptateurs autour du noyau.
-- **Conçu pour durer** : contrats versionnés, données exportables, migrations,
-  reprise vérifiée et fournisseurs remplaçables permettent d'évoluer sans
-  confondre le premier déploiement avec la cible à long terme.
+- **Central kernel**: governance, orchestration, permissions, data policy,
+  approvals, persistence and audit.
+- **Pluggable capabilities**: knowledge, tools, procedures, agents and
+  evaluations, isolated behind versioned contracts.
+- **Learning**: assemble and maintain those capabilities; every evolution is
+  prepared and evaluated before activation.
+- **Controlled autonomy**: the agent may propose, prepare and test; a human
+  approval precedes activation and externally acting operations.
+- **Replaceable communication**: user interfaces are adapters around the kernel.
+- **Built to last**: versioned contracts, portable data, migrations, verified
+  recovery and replaceable providers allow evolution without confusing the first
+  deployment with the long-term target.
 
-Le projet s'inspire du principe de noyau de Linux (responsabilités centrales minimales et interfaces), sans chercher à reproduire son architecture interne.
+The project draws on the Linux kernel principle (minimal central
+responsibilities and interfaces), without seeking to reproduce its internal
+architecture.
 
-## État actuel
+## Current state
 
-Le dépôt est documentation-first : aucun code applicatif ni déploiement n'est
-présent. Le produit est un système à noyau, pas un agent unique : le suivi de
-projets est le premier domaine, et plusieurs agents peuvent contribuer à une
-histoire autoritaire commune à travers les vues et permissions calculées par
-le noyau. Le produit est privé et n'est pas prévu pour une publication open
-source; la visibilité du dépôt de documents est distincte de la distribution
-future du produit. La vision à long terme et les étapes se trouvent dans la
-[roadmap](ROADMAP.md). Les contrats et spécifications portent les invariants;
-les [décisions d'architecture](docs/architecture/DECISION_REGISTER.md)
-enregistrent leur statut. Le pilote commence localement sur le portable avec
-SQLite; NVIDIA NIM sert uniquement aux évaluations synthétiques, sans dépense
-payante prévue. Le guide [docs/README.md](docs/README.md) explique où se trouve
-chaque source de vérité.
+The repository is documentation-first: there is no application code and no
+deployment. The product is a kernel-based system, not a single agent: project
+tracking is the first domain, and several agents can contribute to one common
+authoritative history through the views and permissions computed by the kernel.
+The product is private and is not planned for open-source publication; the
+visibility of the document repository is distinct from the future distribution of
+the product. The long-term vision and stages are in the [roadmap](ROADMAP.md).
+Contracts and specifications carry the invariants; the [architecture
+decisions](docs/architecture/DECISION_REGISTER.md) record their status. The pilot
+starts locally on the laptop with SQLite; NVIDIA NIM serves synthetic evaluations
+only, with no planned paid spend. The [docs guide](docs/README.md) explains where
+each source of truth lives.
 
-## Parcours de lecture
+## Reading path
 
-Le code ne commence pas avant la fermeture de la porte documentaire définie
-dans la roadmap : les décisions nécessaires au premier parcours sont prises ou
-bornées, les spécifications sont cohérentes et le propriétaire accepte les
-limites connues.
+Code does not begin before the documentation gate defined in the roadmap is
+closed: the decisions needed for the first path are taken or bounded, the
+specifications are coherent and the owner accepts the known limits.
 
 1. [Roadmap](ROADMAP.md)
-2. [Guide documentaire](docs/README.md)
-3. [Périmètre et scénario pilote](docs/architecture/PROJECT_SCOPE_AND_PILOT.md)
-4. [Vue d'architecture](docs/architecture/OVERVIEW.md)
-5. [Spécifications d'implémentation](docs/specs/README.md)
-6. [Conformité des contrats](docs/contracts/CONFORMANCE.md)
-7. [Profil de première implémentation](docs/architecture/FIRST_IMPLEMENTATION_PROFILE.md)
-8. [Runtime agentique et harness](docs/architecture/AGENT_RUNTIME_AND_HARNESS.md)
-9. [Feuille de route des ADR](docs/architecture/ADR_ROADMAP.md)
-10. [Limites et questions ouvertes](docs/architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md)
-11. [Registre des décisions](docs/architecture/DECISION_REGISTER.md)
+2. [Documentation guide](docs/README.md)
+3. [Scope and pilot scenario](docs/architecture/PROJECT_SCOPE_AND_PILOT.md)
+4. [Architecture overview](docs/architecture/OVERVIEW.md)
+5. [Implementation specifications](docs/specs/README.md)
+6. [Contract conformance](docs/contracts/CONFORMANCE.md)
+7. [First implementation profile](docs/architecture/FIRST_IMPLEMENTATION_PROFILE.md)
+8. [Agent runtime and harness](docs/architecture/AGENT_RUNTIME_AND_HARNESS.md)
+9. [ADR roadmap](docs/architecture/ADR_ROADMAP.md)
+10. [Limitations and open questions](docs/architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md)
+11. [Decision register](docs/architecture/DECISION_REGISTER.md)
 
-## Arborescence réelle
+## Actual tree
 
-Voir [TREE.md](TREE.md). Le dépôt reste documentation-first : les répertoires de code, tests et déploiement ne sont pas encore présents.
+See [TREE.md](TREE.md). The repository stays documentation-first: the code, test
+and deployment directories are not yet present.

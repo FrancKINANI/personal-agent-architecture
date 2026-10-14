@@ -1,29 +1,39 @@
-# Modèle de menaces initial
+# Initial threat model
 
-## Actifs
+## Assets
 
-Données personnelles et de projet; identifiants et secrets; capacité d'agir sur des services externes; historique et approbations; intégrité du noyau, modules et workflows; disponibilité et récupérabilité.
+Personal and project data; identifiers and secrets; the ability to act on
+external services; history and approvals; the integrity of the kernel, modules
+and workflows; availability and recoverability.
 
-## Frontières de confiance
+## Trust boundaries
 
-Utilisateur ↔ adaptateurs; noyau ↔ modules; système ↔ fournisseurs de modèles; système ↔ outils externes; sources importées ↔ instructions de contrôle; stockage principal ↔ répliques/sauvegardes.
+User ↔ adapters; kernel ↔ modules; system ↔ model providers; system ↔ external
+tools; imported sources ↔ control instructions; primary storage ↔
+replicas/backups.
 
-## Menaces et contrôles attendus
+## Threats and expected controls
 
-| Menace | Contrôle de conception |
+| Threat | Design control |
 |---|---|
-| Instructions malveillantes dans documents ou sorties d'outils | Traiter le contenu externe comme des données; séparer contrôle et contenu; approuver les effets |
-| Module compromis ou trop permissif | Manifeste, moindre privilège, isolation, intégrité, tests et suspension |
-| Fuite par fournisseur inadapté | Classification, routage conditionnel, minimisation; refus si aucune route conforme |
-| Action non voulue ou approbation détournée | Accord lié aux paramètres, identité et expiration; revalidation à l'exécution |
-| Secret exposé dans journaux/manifeste | Secrets hors documents, filtrage et rétention contrôlée |
-| Dépendance compromise | Versions verrouillées, provenance, intégrité et revue des changements |
-| Rejeu après panne | Identifiants/idempotence, état durable et réconciliation avant reprise |
-| Corruption ou indisponibilité | Sauvegardes vérifiées, restauration testée, réplication et objectifs à définir |
-| Abus par enchaînement de modules | Permissions par invocation, limites, approbation des chaînes à effet et audit |
+| Malicious instructions in documents or tool outputs | Treat external content as data; separate control and content; approve effects |
+| Compromised or over-permissive module | Manifest, least privilege, isolation, integrity, tests and suspension |
+| Leak through an unsuitable provider | Classification, conditional routing, minimization; refusal if no conformant route |
+| Unwanted action or redirected approval | Agreement bound to parameters, identity and expiry; revalidation at execution |
+| Secret exposed in logs/manifest | Secrets outside documents, filtering and controlled retention |
+| Compromised dependency | Locked versions, provenance, integrity and change review |
+| Replay after failure | Identifiers/idempotency, durable state and reconciliation before resuming |
+| Corruption or unavailability | Verified backups, tested restore, replication and objectives to be defined |
+| Abuse through module chaining | Per-invocation permissions, limits, approval of effectful chains and audit |
 
-## Hypothèses et invariants
+## Assumptions and invariants
 
-Le système est personnel, mais des données peuvent traverser des prestataires externes selon leur classification. Authentification, chiffrement, isolation d'exécution, rétention, réponse aux incidents et objectifs RPO/RTO restent à spécifier avant déploiement. La documentation ne prouve pas l'efficacité des contrôles.
+The system is personal, but data may cross external providers according to their
+classification. Authentication, encryption, execution isolation, retention,
+incident response and RPO/RTO objectives remain to be specified before
+deployment. Documentation does not prove the effectiveness of the controls.
 
-Refuser par défaut si autorisation ou classification inconnue. Aucune permission du simple fait d'être installé. Aucun effet externe sans validation du noyau et approbation si la politique l'exige. Tracer les décisions sensibles sans conserver inutilement de contenu privé. Prévoir un moyen d'arrêter les capacités externes.
+Refuse by default if authorization or classification is unknown. No permission
+from mere installation. No external effect without kernel validation and approval
+where policy requires it. Trace sensitive decisions without needlessly retaining
+private content. Provide a way to stop external capabilities.

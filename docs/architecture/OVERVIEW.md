@@ -1,71 +1,69 @@
-# Vue d'architecture
+# Architecture overview
 
-## Résumé
+## Summary
 
-L'agent est personnel et repose sur un noyau central. Les transports de conversation, fournisseurs de modèles et capacités métier sont remplaçables. Le noyau contrôle les frontières de confiance sans absorber les connaissances spécialisées.
+The agent is personal and rests on a central kernel. Conversation transports,
+model providers and business capabilities are replaceable. The kernel controls
+the trust boundaries without absorbing specialized knowledge.
 
 ```mermaid
 flowchart TB
-  U[Propriétaire] --> UI[Canaux et interfaces]
-  UI --> K[Noyau de confiance\nidentité · politique · état · autorisations]
-  K <--> S[Adaptateurs de stockage\nétat et événements autoritaires]
-  K <--> P[Classification et politique de données]
-  K <--> A[Approbations et audit]
-  K --> H[Harness / runtime agentique\nbudgets · échéances · reprises · arrêt]
-  H --> R[Adaptateurs de modèles]
+  U[Owner] --> UI[Channels and interfaces]
+  UI --> K[Trust kernel\nidentity · policy · state · authorizations]
+  K <--> S[Storage adapters\nauthoritative state and events]
+  K <--> P[Classification and data policy]
+  K <--> A[Approvals and audit]
+  K --> H[Harness / agent runtime\nbudgets · deadlines · resumption · stop]
+  H --> R[Model adapters]
   R --> H
-  H -->|proposition d'outil ou de mutation| K
-  K -->|grant d'invocation limité| W[Workers de capacités isolés]
-  W -->|résultat non fiable avec provenance| K
-  W --> X[Connecteurs vers services externes\nsi autorisés]
-  K --> E[Évaluations et monitoring]
+  H -->|tool or mutation proposal| K
+  K -->|bounded invocation grant| W[Isolated capability workers]
+  W -->|untrusted result with provenance| K
+  W --> X[Connectors to external services\nif authorized]
+  K --> E[Evaluations and monitoring]
   E -->|suspension / rollback| K
   A --> U
 ```
 
-## Chemin d'une demande
+## Path of a request
 
-1. Un adaptateur de canal normalise la demande et la session; il ne détient
-   ni l'identité de confiance ni l'état durable.
-2. Le noyau charge l'état autoritaire, établit le principal, la portée et la
-   classe de données, puis applique la politique.
-3. Le noyau choisit une procédure ou un profil d'agent et accorde au harness
-   un contexte minimal, une route de modèle et un budget bornés.
-4. Le harness sollicite le modèle. Toute sortie, y compris une demande d'outil,
-   est une proposition non fiable.
-5. Le noyau valide indépendamment chaque opération demandée. Si elle est
-   autorisée, un worker reçoit un grant limité et uniquement les données
-   nécessaires.
-6. Le résultat du worker revient avec sa provenance; le noyau valide les
-   données et la transition avant une nouvelle étape ou toute présentation.
-7. Les actions qui l'exigent sont liées à une approbation exacte. État,
-   événements et décision sont persistés selon la transaction définie.
-8. Les budgets, délais, évaluations et signaux opérationnels peuvent arrêter
-   ou suspendre le runtime; ils ne délèguent jamais sa politique au modèle.
+1. A channel adapter normalizes the request and the session; it holds neither
+   the trust identity nor durable state.
+2. The kernel loads the authoritative state, establishes the principal, the
+   scope and the data class, then applies policy.
+3. The kernel chooses a procedure or an agent profile and grants the harness a
+   minimal context, a model route and a bounded budget.
+4. The harness asks the model. Any output, including a tool request, is an
+   untrusted proposal.
+5. The kernel independently validates every requested operation. If it is
+   authorized, a worker receives a limited grant and only the necessary data.
+6. The worker's result returns with its provenance; the kernel validates the
+   data and the transition before any next step or presentation.
+7. Actions that require it are bound to an exact approval. State, events and
+   decision are persisted per the defined transaction.
+8. Budgets, deadlines, evaluations and operational signals can stop or suspend
+   the runtime; they never delegate its policy to the model.
 
-Le terme « plugin » désigne un paquet de capacités; « agent » désigne un
-profil de travail exécuté par le harness. Un agent peut utiliser plusieurs
-plugins, mais il n'obtient pas leurs droits par simple présence dans le
-registre. Voir [Noyau, agents et capacités](CORE_AND_MODULES.md) et
-[Runtime et harness](AGENT_RUNTIME_AND_HARNESS.md).
+The term "plugin" denotes a capability package; "agent" denotes a work profile
+executed by the harness. An agent may use several plugins, but it does not gain
+their rights merely by being present in the registry. See [Kernel, agents and
+capabilities](CORE_AND_MODULES.md) and [Runtime and
+harness](AGENT_RUNTIME_AND_HARNESS.md).
 
-## Évolution sur 1, 5 et 10 ans
+## Evolution over 1, 5 and 10 years
 
-Le déploiement immédiat est volontairement local sur le portable du propriétaire;
-ce n'est pas la limite de l'architecture. Les contrats versionnés, les
-adaptateurs remplaçables, les migrations et les exports portables préservent la
-possibilité d'utiliser du matériel plus puissant ou de nouveaux canaux au fil
-du temps. Ils ne rendent pas automatiquement la synchronisation ou le
-multi-appareil sûrs : ces fonctions demanderont leurs propres décisions de
-cohérence, identité, chiffrement et résolution de conflits.
+The immediate deployment is deliberately local on the owner's laptop; it is not
+the ceiling of the architecture. Versioned contracts, replaceable adapters,
+migrations and portable exports preserve the possibility of using more powerful
+hardware or new channels over time. They do not automatically make
+synchronization or multi-device use safe: those features will require their own
+coherence, identity, encryption and conflict-resolution decisions.
 
-La [roadmap](../../ROADMAP.md) fixe les horizons et portes d'évolution; la
-[feuille de route des ADR](ADR_ROADMAP.md) ordonne les décisions d'architecture
-à prendre avant chaque nouvelle frontière. Aucune
-haute disponibilité, redondance, synchronisation ou infrastructure cloud n'est
-requise au premier pilote. Toute évolution vers plusieurs nœuds devra préserver
-la cohérence des approbations, événements, révocations et reprises.
+The [roadmap](../../ROADMAP.md) sets the horizons and evolution gates; the [ADR
+roadmap](ADR_ROADMAP.md) orders the architecture decisions to take before each
+new frontier. No high availability, redundancy, synchronization or cloud
+infrastructure is required for the first pilot. Any move to several nodes must
+preserve the coherence of approvals, events, revocations and recoveries.
 
-Ce diagramme n'impose ni framework, fournisseur de modèle, VPS, base de données
-à long terme ou protocole de plugin propriétaire. Il ne permet aucune action
-sans supervision.
+This diagram imposes neither a framework, a model provider, a VPS, a long-term
+database nor a proprietary plugin protocol. It permits no unsupervised action.

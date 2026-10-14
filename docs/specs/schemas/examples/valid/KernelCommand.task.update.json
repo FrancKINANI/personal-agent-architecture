@@ -7,8 +7,6 @@
   "workflow_id": "wf-0001",
   "expected_revision": 7,
   "input": {
-    "workflow_id": "wf-0001",
-    "expected_revision": 7,
     "task_id": "task-0002",
     "changes": {
       "priority": "urgent"

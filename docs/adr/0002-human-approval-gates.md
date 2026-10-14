@@ -1,16 +1,26 @@
-# ADR 0002 — Préparer et tester, puis attendre l'approbation
+# ADR 0002 — Prepare and test, then wait for approval
 
-- **Statut :** Accepté provisoirement
-- **Date :** 2026-10-12
+- **Status:** Accepted provisionally
+- **Date:** 2026-10-12
 
-## Contexte
+## Context
 
-L'agent doit être utile et proactif tout en restant sous le contrôle de son propriétaire.
+The agent must be useful and proactive while staying under its owner's control.
 
-## Décision
+## Decision
 
-L'agent peut cadrer, préparer et tester une évolution ou une action. L'activation d'un module, les actions à effet externe et toute action I4 (y compris une suppression locale irréversible) nécessitent une approbation explicite liée à une révision ou proposition exacte. Le silence n'est pas un accord. Les opérations sont classées par impact; les règles détaillées figurent dans [Impact des actions et règles d'approbation](../architecture/ACTION_IMPACT_AND_APPROVAL.md). La classification des données est évaluée indépendamment de l'impact.
+The agent may scope, prepare and test an evolution or an action. Module
+activation, externally effectful actions and any I4 action (including an
+irreversible local deletion) require explicit approval bound to an exact revision
+or proposal. Silence is not agreement. Operations are classified by impact; the
+detailed rules are in [Action impact and approval
+rules](../architecture/ACTION_IMPACT_AND_APPROVAL.md). Data classification is
+evaluated independently of impact.
 
-## Conséquences
+## Consequences
 
-Le système conserve les propositions en attente, présente portée et conséquences, invalide l'accord si les paramètres changent et reprend de façon sûre après expiration ou panne. Aucune exception de faible risque ni approbation permanente n'est implicite. Les opérations de préparation locale peuvent être effectuées uniquement dans une portée déjà demandée ou autorisée; aucun effet externe ne découle de cette permission.
+The system keeps pending proposals, presents scope and consequences, invalidates
+agreement if the parameters change and resumes safely after expiry or failure.
+No low-risk exception or permanent approval is implicit. Local preparation
+operations may be performed only within a scope already requested or authorized;
+no external effect follows from that permission.

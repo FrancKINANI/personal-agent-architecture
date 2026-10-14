@@ -117,9 +117,16 @@ rebuildable from state plus events.
 - **Key:** `command_id`, which the specification already requires of every
   mutation.
 - **Fingerprint:** SHA-256 over the canonical serialisation of
-  `{principal_id, operation, workflow_id, expected_revision, input}` —
-  computed **after** schema validation, so key order or formatting differences
-  do not produce a spurious conflict.
+  `{principal_id, origin, operation, workflow_id, expected_revision, input,
+  source_refs}` — computed **after** schema validation, so key order or
+  formatting differences do not produce a spurious conflict. `source_refs` and
+  `origin` are included because they are semantically part of the command:
+  omitting them would let two commands that differ only in provenance replay as
+  if identical, silently dropping attribution or sources.
+- **Target and revision live on the envelope.** `workflow_id` and
+  `expected_revision` come from `KernelCommand`; operation `input` carries
+  payload only. There is exactly one place that decides the target and the
+  precondition, so no reconciliation between two copies is needed.
 - **Replay returns the stored outcome**, never a re-execution: same
   `new_revision`, same `event_id`, and no second `workflow_event` row.
 - **Retention:** command records live as long as their workflow. On workflow

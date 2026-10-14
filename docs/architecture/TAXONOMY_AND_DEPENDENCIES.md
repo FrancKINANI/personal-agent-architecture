@@ -1,24 +1,35 @@
-# Taxonomie des modules et dépendances
+# Module taxonomy and dependencies
 
-## Quatre briques d'apprentissage
+## Four learning building blocks
 
-1. **Connaissances** : faits, concepts et références avec provenance, date, confiance et limites.
-2. **Outils** : opérations bornées avec entrées/sorties, effets et erreurs connus.
-3. **Procédures** : étapes et décisions avec préconditions, points d'arrêt et résultat attendu.
-4. **Tests** : évaluations de connaissances, outils, procédures et régressions.
+1. **Knowledge**: facts, concepts and references with provenance, date,
+   confidence and limits.
+2. **Tools**: bounded operations with inputs/outputs, effects and known errors.
+3. **Procedures**: steps and decisions with preconditions, breakpoints and
+   expected result.
+4. **Tests**: evaluations of knowledge, tools, procedures and regressions.
 
-Un module peut composer ces briques, mais les distingue pour faciliter mise à jour, audit et retrait. Un corpus de connaissances seul ne confère aucune capacité d'action.
+A module may compose these building blocks, but distinguishes them to ease
+update, audit and removal. A knowledge corpus alone confers no capability to
+act.
 
-## Catégories fonctionnelles
+## Functional categories
 
-- **Domaine** : gestion de projets, recherche ou finances personnelles.
-- **Connecteur** : interface vers une source ou un service externe.
-- **Procédural** : méthodes de travail transversales.
-- **Évaluation** : jeux de tests et critères de qualité.
-- **Adaptateur** : canal utilisateur ou fournisseur de modèle, périphérique au noyau.
+- **Domain**: project management, research or personal finance.
+- **Connector**: interface to an external source or service.
+- **Procedural**: cross-cutting working methods.
+- **Evaluation**: test sets and quality criteria.
+- **Adapter**: user channel or model provider, peripheral to the kernel.
 
-## Graphe de dépendances
+## Dependency graph
 
-Les dépendances forment un graphe orienté, versionné et sans cycle au moment de l'activation. Chaque lien indique sa nature (`requires`, `optional`, `conflicts`), plage de versions, permissions (aucune par défaut) et comportement en absence. Le noyau résout et verrouille les versions effectives.
+Dependencies form a directed, versioned graph with no cycle at activation time.
+Each link states its nature (`requires`, `optional`, `conflicts`), version range,
+permissions (none by default) and behavior in absence. The kernel resolves and
+locks the effective versions.
 
-Un module ne peut pas ajouter une dépendance ou permission pendant un workflow. Toute modification du graphe implique une nouvelle évaluation et, si risque ou capacité change, une nouvelle approbation. Les états privés ne sont pas une API. Les cycles, versions absentes et incompatibilités bloquent l'activation; le retrait d'une dépendance bloque proprement ses dépendants.
+A module cannot add a dependency or permission during a workflow. Any change to
+the graph implies a new evaluation and, if risk or capability changes, a new
+approval. Private states are not an API. Cycles, absent versions and
+incompatibilities block activation; removing a dependency cleanly blocks its
+dependents.

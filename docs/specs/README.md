@@ -1,19 +1,42 @@
-# Spécifications d'implémentation
+# Implementation specifications
 
-Ces documents sont la base normative à relire avant le début du code. Les documents d'architecture expliquent les choix et motivations; les spécifications définissent les comportements exigés.
+These documents are the normative basis to re-read before code begins.
+Architecture documents explain choices and rationale; specifications define the
+required behavior.
 
-## Ordre de lecture
+## Reading order
 
-1. [Spécification système](SYSTEM_SPEC.md) — acteurs, composants, invariants, parcours et états.
-2. [Interfaces et protocole](INTERFACES_AND_PROTOCOL.md) — commande utilisateur, invocation de module, manifeste, erreurs, approbation et activation; schémas canoniques dans [`schemas/core-contracts.schema.json`](schemas/core-contracts.schema.json).
-3. [État et persistance](STATE_AND_PERSISTENCE_SPEC.md) — entités, transactions, concurrence, export, suppression et reprise. The concrete write path, idempotency and crash-recovery shape for the SQLite profile is in [Transaction and recovery protocol](TRANSACTION_AND_RECOVERY_PROTOCOL.md); it instantiates these rules without adding invariants.
-4. [Sécurité et exploitation](SECURITY_AND_OPERATIONS_SPEC.md) — identité, isolation, flux de données, secrets, journalisation et incident.
-5. [Acceptation et livraison](ACCEPTANCE_AND_RELEASE_SPEC.md) — évaluations et critères bloquants de conformité.
-6. [Protocole d'évaluation des modèles](MODEL_EVALUATION_PROTOCOL.md) — corpus synthétique, notation, répétition et critères de sélection d'un candidat.
+1. [System specification](SYSTEM_SPEC.md) — actors, components, invariants,
+   path and states.
+2. [Interfaces and protocol](INTERFACES_AND_PROTOCOL.md) — user command, module
+   invocation, manifest, errors, approval and activation; canonical schemas in
+   [`schemas/core-contracts.schema.json`](schemas/core-contracts.schema.json).
+3. [State and persistence](STATE_AND_PERSISTENCE_SPEC.md) — entities,
+   transactions, concurrency, export, deletion and recovery. The concrete write
+   path, idempotency and crash-recovery shape for the SQLite profile are in
+   [Transaction and recovery protocol](TRANSACTION_AND_RECOVERY_PROTOCOL.md); it
+   instantiates these rules without adding invariants.
+4. [Security and operations](SECURITY_AND_OPERATIONS_SPEC.md) — identity,
+   isolation, secrets, data flow, logging and incident response.
+5. [Model and agent-system evaluation protocol](MODEL_EVALUATION_PROTOCOL.md) —
+   how a candidate model and its agent-system configuration are evaluated before
+   influencing workflows.
+6. [Acceptance and release gates](ACCEPTANCE_AND_RELEASE_SPEC.md) — evidence
+   levels and blocking gates for the pilot.
 
-## Règle d'usage
+## Contracts and schemas
 
-Un choix technique peut préciser comment satisfaire un contrat, mais ne peut pas en affaiblir les invariants. Toute divergence exige une décision d'architecture et une mise à jour des spécifications avant implémentation. Les choix liés aux préférences du propriétaire restent dans le [registre de décisions](../architecture/DECISION_REGISTER.md).
+- Machine-readable canonical contracts: [`schemas/core-contracts.schema.json`](schemas/core-contracts.schema.json).
+- Canonical state transitions and guards: [`schemas/state-transitions.json`](schemas/state-transitions.json).
+- Validated examples: [`schemas/examples/`](schemas/examples/README.md).
+- Cross-component conformance criteria: [`../contracts/CONFORMANCE.md`](../contracts/CONFORMANCE.md).
 
-Le profil opérationnel recommandé (portable local, NVIDIA NIM pour essais synthétiques, chiffrement, sauvegarde et reprise) est décrit dans [`../architecture/DEPLOYMENT_AND_MODEL_DECISIONS.md`](../architecture/DEPLOYMENT_AND_MODEL_DECISIONS.md). L'identité concrète, la sauvegarde séparée et toute mise à l'échelle restent à confirmer.
+## Status vocabulary
 
+- **Specified:** the required behavior or boundary is documented; it is not
+  implemented or proven merely because it is written.
+- **Open before code:** must be decided or explicitly bounded before the first
+  application implementation begins.
+- **Validate before pilot:** a design exists but evidence is still required.
+- **Open before feature:** blocks only the named future capability.
+- **Deferred:** intentionally outside the present scope until a trigger appears.

@@ -6,9 +6,7 @@
   "operation": "project.get",
   "workflow_id": "wf-0001",
   "expected_revision": null,
-  "input": {
-    "workflow_id": "wf-0001"
-  },
+  "input": {},
   "source_refs": [],
   "trace_id": "trace-0001",
   "dry_run": true

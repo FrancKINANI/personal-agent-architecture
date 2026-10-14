@@ -57,6 +57,14 @@
       "def": "KernelCommand",
       "expect": [{ "instancePath": "/input", "keyword": "required" }]
     },
+    "KernelCommand.project.block.missing_reason.json": {
+      "def": "KernelCommand",
+      "expect": [{ "instancePath": "/input", "keyword": "required" }]
+    },
+    "KernelCommand.bad_origin_actor_type.json": {
+      "def": "KernelCommand",
+      "expect": [{ "instancePath": "/origin/actor_type", "keyword": "enum" }]
+    },
     "KernelCommand.task.cancel.missing_reason.json": {
       "def": "KernelCommand",
       "expect": [{ "instancePath": "/input", "keyword": "required" }]

@@ -1,26 +1,38 @@
-# Manifeste de module — champs requis
+# Module manifest — required fields
 
-Le manifeste est déclaratif; ce contrat ne fixe pas encore de format machine.
+The manifest is declarative. Its **machine-readable form is the `ModuleManifest`
+definition in
+[`../specs/schemas/core-contracts.schema.json`](../specs/schemas/core-contracts.schema.json)**,
+with validated examples in `../specs/schemas/examples/`. This document is the
+readable field guide; where it and the schema disagree, the schema and the
+[Interfaces and protocol specification](../specs/INTERFACES_AND_PROTOCOL.md)
+prevail.
 
-| Champ | Sens |
+| Field | Meaning |
 |---|---|
-| `module_id` | Identifiant stable et non réattribué |
-| `name`, `summary` | Nom et description compréhensible |
-| `module_version` | Version immuable de la révision |
-| `manifest_version` | Version du schéma du manifeste |
-| `contract_versions` | Interfaces prises en charge |
-| `component_types` | `knowledge`, `tool`, `procedure`, `evaluation` ou combinaison |
-| `owner` | Propriétaire humain; personnel par défaut |
-| `provenance` | Sources, créateur, date, licences et transformations |
-| `dependencies` | Modules/capacités requis avec versions compatibles |
-| `capabilities_requested` | Identifiants d'opérations, portée, finalité, classes, impact maximal, limites et justification demandés; aucune demande ne vaut permission |
-| `data_handling` | Classes lues/produites (D0–D3 ou inconnue), finalités, rétention et destinations demandées; la déclaration ne vaut pas autorisation |
-| `model_requirements` | Exigences de fournisseur, région ou rétention |
-| `entrypoints` | Opérations exposées, schémas et limites |
-| `procedures` | Étapes, préconditions et niveau de risque |
-| `evaluations` | Cas de test, seuils et version d'évaluation |
-| `failure_modes` | Erreurs, repli sûr et conditions de suspension |
-| `approval_scope` | Changements exigeant une approbation |
-| `integrity` | Empreinte/signature vérifiable à définir |
+| `module_id` | Stable, non-reassigned identifier |
+| `name`, `summary` | Name and understandable description |
+| `module_version` | Immutable revision version |
+| `manifest_version` | Version of the manifest schema |
+| `contract_versions` | Supported interfaces |
+| `component_types` | `knowledge`, `tool`, `procedure`, `evaluation` or a combination |
+| `owner` | Human owner; personal by default |
+| `provenance` | Sources, creator, date, licenses and transformations |
+| `dependencies` | Required modules/capabilities with compatible versions |
+| `capabilities_requested` | Operation identifiers, scope, purpose, classes, maximum impact, limits and justification requested; no request is a permission |
+| `data_handling` | Classes read/produced (D0–D3 or unknown), purposes, retention and destinations requested; the declaration is not an authorization |
+| `model_requirements` | Provider, region or retention requirements |
+| `operations` | Exposed operations, schemas and limits |
+| `procedures` | Steps, preconditions and risk level |
+| `evaluations` | Test cases, thresholds and evaluation version |
+| `failure_modes` | Errors, safe fallback and suspension conditions |
+| `approval_scope` | Changes requiring approval |
+| `integrity_signature` | Verifiable fingerprint/signature to be defined; required for externally distributed executable modules |
 
-Les demandes de permission suivent le [modèle des capacités et permissions](../architecture/CAPABILITY_AND_PERMISSION_MODEL.md). Les classes et profils de destination suivent [les règles de classification et routage](../architecture/DATA_CLASSIFICATION_AND_ROUTING.md). Les permissions demandées ne sont jamais accordées automatiquement. Dépendances explicites sans mise à jour silencieuse. Provenance inconnue marquée comme telle. Les instructions du module ne sont pas une politique du noyau. Aucun secret ni donnée personnelle dans le manifeste.
+Permission requests follow the [capability and permission
+model](../architecture/CAPABILITY_AND_PERMISSION_MODEL.md). Classes and
+destination profiles follow [the classification and routing
+rules](../architecture/DATA_CLASSIFICATION_AND_ROUTING.md). Requested permissions
+are never granted automatically. Explicit dependencies with no silent update.
+Unknown provenance is marked as such. A module's instructions are not kernel
+policy. No secret or personal data in the manifest.

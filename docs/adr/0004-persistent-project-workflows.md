@@ -1,16 +1,26 @@
-# ADR 0004 — Workflows de projets persistants
+# ADR 0004 — Persistent project workflows
 
-- **Statut :** Accepté provisoirement
-- **Date :** 2026-10-12
+- **Status:** Accepted provisionally
+- **Date:** 2026-10-12
 
-## Contexte
+## Context
 
-La première valeur attendue est d'accompagner des projets au fil du temps, au-delà d'un échange isolé. Ce choix fixe le premier domaine fonctionnel durable, pas la portée entière du système personnel à noyau. Plusieurs agents spécialisés doivent pouvoir contribuer au même historique autoritaire, sous l'orchestration et les permissions du noyau.
+The first expected value is to support projects over time, beyond an isolated
+exchange. This choice fixes the first durable functional domain, not the entire
+scope of the personal kernel system. Several specialized agents must be able to
+contribute to the same authoritative history, under the kernel's orchestration
+and permissions.
 
-## Décision
+## Decision
 
-Modéliser l'état durable, les étapes, décisions, attentes, références et historique d'un projet. Le canal et les agents sont des adaptateurs/participants et ne détiennent pas l'autorité sur l'état. Le noyau attribue chaque contribution et fournit aux agents des projections autorisées de l'historique partagé.
+Model the durable state, steps, decisions, expectations, references and history
+of a project. The channel and the agents are adapters/participants and do not
+hold authority over the state. The kernel attributes each contribution and
+provides authorized projections of the shared history to agents.
 
-## Conséquences
+## Consequences
 
-Le système devra gérer reprise, annulation, idempotence, transitions, sauvegardes et conflits entre sessions et entre agents. Les objectifs de disponibilité et de récupération seront arbitrés avant déploiement. Les agents peuvent partager l'historique sans partager une identité ou des permissions implicites.
+The system must handle resumption, cancellation, idempotency, transitions,
+backups and conflicts between sessions and between agents. Availability and
+recovery objectives will be decided before deployment. Agents may share the
+history without sharing an identity or implicit permissions.

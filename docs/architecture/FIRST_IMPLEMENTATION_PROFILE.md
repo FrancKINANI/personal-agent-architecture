@@ -60,8 +60,11 @@ manifest digest/provenance, declared purpose, requested capability IDs,
 maximum data class, compatible model route, evaluation references and
 activation status. The invocation envelope is kernel-issued and binds owner,
 agent/version, task/workflow, context references, granted capabilities,
-revision, deadline, budgets and trace. A manifest's declarations are requests,
-never permission grants.
+revision, deadline, budgets and trace. An agent-proposed mutation that the owner
+approves is carried as a `KernelCommand` whose `origin` records `actor_type:
+agent`, the agent `actor_id` and `actor_version`, and the originating
+`proposal_ref`; the owner remains the authorizing `principal_id`. A manifest's
+declarations are requests, never permission grants.
 
 ## Shared history across agents
 

@@ -1,12 +1,14 @@
-# Arborescence du dépôt
+# Repository tree
 
-Cette arborescence décrit les fichiers suivis du dépôt privé
-`FrancKINANI/personal-agent-architecture`. Elle est tenue à jour avec les
-documents réels; les répertoires générés localement et ignorés par Git ne sont
-pas représentés.
+This tree describes the tracked files of the private repository
+`FrancKINANI/personal-agent-architecture`. It is kept in sync with the real
+documents; locally generated directories ignored by Git are not represented.
 
 ```text
 personal-agent-architecture/
+├── .github/
+│   └── workflows/
+│       └── contract-check.yml
 ├── .gitignore
 ├── README.md
 ├── ROADMAP.md
@@ -60,8 +62,8 @@ personal-agent-architecture/
 │               ├── README.md
 │               ├── cases.json
 │               ├── transitions.json
-│               ├── valid/     (24 accepted canonical instances)
-│               └── invalid/   (47 rejected instances with declared reasons)
+│               ├── valid/     (28 accepted canonical instances)
+│               └── invalid/   (49 rejected instances with declared reasons)
 └── tools/
     └── contract-check/
         ├── README.md
@@ -70,24 +72,24 @@ personal-agent-architecture/
         └── package.json
 ```
 
-## État réel du dépôt
+## Actual repository state
 
-Le dépôt contient des décisions, contrats, spécifications, exemples de
-conformité et un outil de vérification des contrats. Il ne contient pas encore
-d'application, de tests du produit ni de déploiement. `tools/contract-check/`
-est un outil de vérification documentaire; ce n'est pas le runtime de
-l'application. Son `node_modules/` est généré localement et ignoré par Git.
+The repository contains decisions, contracts, specifications, conformance
+examples and a contract-checking tool. It does not yet contain an application,
+product tests or a deployment. `tools/contract-check/` is a documentation
+verification tool; it is not the application runtime. Its `node_modules/` is
+generated locally and ignored by Git. `.github/workflows/contract-check.yml`
+runs the checker on pushes and pull requests.
 
-Le profil initial documenté est un portable Linux, une interface locale et
-SQLite. NVIDIA NIM est uniquement un candidat d'évaluation sur données
-synthétiques; aucun usage payant ni envoi de données privées n'est prévu dans
-le profil actuel. Le portable est un point de départ, pas la limite de la
-roadmap à 1, 5 et 10 ans.
+The documented initial profile is a Linux laptop, a local interface and SQLite.
+NVIDIA NIM is only an evaluation candidate on synthetic data; no paid use or
+sending of private data is planned in the current profile. The laptop is a
+starting point, not the limit of the 1-, 5- and 10-year roadmap.
 
-Les décisions spécifiées, le profil proposé pour le premier parcours, le
-runtime agentique et l'ordre proposé des ADR sont décrits dans le [registre des
-décisions](docs/architecture/DECISION_REGISTER.md), le [profil de première
-implémentation](docs/architecture/FIRST_IMPLEMENTATION_PROFILE.md), le
-[document runtime/harness](docs/architecture/AGENT_RUNTIME_AND_HARNESS.md) et
-[la feuille de route des ADR](docs/architecture/ADR_ROADMAP.md). Consulter
-aussi [la roadmap](ROADMAP.md) et [le guide documentaire](docs/README.md).
+The specified decisions, the proposed first-path profile, the agent runtime and
+the proposed ADR order are described in the [decision
+register](docs/architecture/DECISION_REGISTER.md), the [first implementation
+profile](docs/architecture/FIRST_IMPLEMENTATION_PROFILE.md), the [runtime/harness
+document](docs/architecture/AGENT_RUNTIME_AND_HARNESS.md) and the [ADR
+roadmap](docs/architecture/ADR_ROADMAP.md). See also [the roadmap](ROADMAP.md)
+and [the documentation guide](docs/README.md).

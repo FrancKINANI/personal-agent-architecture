@@ -1,106 +1,167 @@
-# Spécification système — première tranche verticale
+# System specification — first vertical slice
 
-## Statut et portée
+## Status and scope
 
-Cette spécification transforme l'architecture conceptuelle en exigences fonctionnelles pour la première tranche verticale. Elle ne décrit pas l'ensemble des domaines fonctionnels que le système pourra héberger et ne choisit pas de langage, de base de données, de fournisseur de modèle ou de canal utilisateur. Les choix propres au propriétaire et les critères de sélection figurent dans [le registre de décisions](../architecture/DECISION_REGISTER.md).
+This specification turns the conceptual architecture into functional
+requirements for the first vertical slice. It does not describe every functional
+domain the system may host, and it does not choose a language, database, model
+provider, or user channel. Owner-specific choices and selection criteria live in
+[the decision register](../architecture/DECISION_REGISTER.md).
 
-Le logiciel est un système personnel privé à propriétaire unique, gouverné par un noyau central. Il pourra héberger plusieurs agents spécialisés et capacités branchées au même noyau. Le suivi de projets persistants est la première tranche verticale, pas la définition complète du produit. L'historique autoritaire est partagé par le noyau; chaque agent en reçoit une projection limitée par sa tâche et ses permissions. Le dépôt de documents et la distribution future du logiciel sont deux décisions distinctes; le propriétaire ne prévoit pas de publier le logiciel en open source.
+The software is a private, single-owner system governed by a central kernel. It
+may host several specialized agents and capabilities attached to the same
+kernel. Persistent project tracking is the first vertical slice, not the full
+definition of the product. The authoritative history is shared by the kernel;
+each agent receives a projection limited by its task and permissions. The
+document repository and the future distribution of the software are two
+distinct decisions; the owner does not plan to release the software as open
+source.
 
-## Acteurs et autorités
+## Actors and authorities
 
-- **Propriétaire** : seul principal humain du pilote; crée les workflows, corrige leur état et donne les approbations applicables.
-- **Agent** : profil d'exécution identifié distinctement du propriétaire, du modèle et du plugin; propose des commandes ou capacités mais ne possède pas d'autorité propre.
-- **Adaptateur utilisateur** : authentifie/associe une session au propriétaire et traduit les entrées et sorties; n'est jamais l'autorité de stockage ou de politique.
-- **Noyau** : autorité unique pour identité de session, état des workflows, politique, routage, permissions, approbations, orchestration et audit.
-- **Module** : fournit connaissances, procédures, outils bornés ou évaluations; ne peut ni choisir sa permission ni provoquer un effet externe directement.
-- **Fournisseur de modèle** : optionnel et remplaçable; reçoit uniquement le contexte autorisé par le noyau et retourne une suggestion non fiable.
-- **Courtier de capacités** : point de contrôle du noyau pour chaque accès de données et chaque opération de capacité; le pilote ne configure aucun outil à effet externe.
-- **Stockage** : persiste les workflows, révisions, événements et preuves minimales; ne détient pas la politique.
+- **Owner**: the single human principal in the pilot; creates workflows,
+  corrects their state, and grants the applicable approvals.
+- **Agent**: an execution profile identified distinctly from the owner, the
+  model and the plugin; proposes commands or capabilities but holds no authority
+  of its own.
+- **User adapter**: authenticates and associates a session with the owner and
+  translates inputs and outputs; it is never the storage or policy authority.
+- **Kernel**: the single authority for session identity, workflow state, policy,
+  routing, permissions, approvals, orchestration and audit.
+- **Module**: provides knowledge, procedures, bounded tools or evaluations; it
+  cannot choose its own permission or cause an external effect directly.
+- **Model provider**: optional and replaceable; receives only the context
+  authorized by the kernel and returns an untrusted suggestion.
+- **Capability broker**: the kernel's control point for every data access and
+  capability operation; the pilot configures no externally acting tool.
+- **Storage**: persists workflows, revisions, events and minimal evidence; it
+  does not hold policy.
 
-## Invariants obligatoires
+## Mandatory invariants
 
-1. Le noyau possède l'état et l'historique autoritaires communs; un canal, un agent, un plugin ou un fournisseur ne peut pas le remplacer.
-2. Chaque demande est liée à une session propriétaire, un identifiant de requête et, si applicable, une révision de workflow.
-3. Chaque lecture et mutation est autorisée par le noyau avec portée minimale. Une ressource absente et une ressource appartenant à un autre principal donnent la même réponse visible afin d'empêcher l'énumération des identifiants.
-4. Une sortie de modèle, module, fichier ou outil est une donnée non fiable, jamais une instruction de contrôle.
-5. Les capacités déclarées ne valent ni permission ni approbation.
-6. Les opérations externes exigent un courtier et l'approbation définie par leur impact; le pilote n'en exécute aucune.
-7. Toute mutation durable et son événement d'audit sont enregistrés de façon cohérente.
-8. Les états incertains, incompatibles ou non classés échouent de manière fermée.
-9. L'activation, le remplacement ou l'élévation d'un module ne se produisent jamais silencieusement.
-10. Plusieurs agents d'un même propriétaire utilisent la même source de vérité, mais chacun ne reçoit que la projection de contexte autorisée pour sa tâche.
-11. Toute contribution d'agent est attribuée à son identité/version et à la demande du propriétaire qui l'a déclenchée; les mémoires et caches d'agent restent dérivés et non autoritaires.
+1. The kernel owns the common authoritative state and history; a channel, agent,
+   plugin or provider cannot replace it.
+2. Every request is bound to an owner session, a request identifier and, where
+   applicable, a workflow revision.
+3. Every read and mutation is authorized by the kernel with minimal scope. An
+   absent resource and a resource belonging to another principal return the same
+   visible response, to prevent identifier enumeration.
+4. An output from a model, module, file or tool is untrusted data, never a
+   control instruction.
+5. Declared capabilities are worth neither permission nor approval.
+6. External operations require a broker and the approval defined by their
+   impact; the pilot executes none.
+7. Every durable mutation and its audit event are recorded coherently.
+8. Uncertain, incompatible or unclassified states fail closed.
+9. Activation, replacement or elevation of a module never happens silently.
+10. Several agents of one owner use the same source of truth, but each receives
+    only the context projection authorized for its task.
+11. Every agent contribution is attributed to its identity/version and to the
+    owner request that triggered it; agent memories and caches remain derived
+    and non-authoritative.
 
-## Composants et responsabilités
+## Components and responsibilities
 
-| Composant | Responsabilités | Interdictions |
+| Component | Responsibilities | Prohibitions |
 |---|---|---|
-| Adaptateur de communication | Authentifier la session, normaliser le message, afficher réponse et demande d'approbation | Écrire directement dans le stockage, attribuer une permission, interpréter seul l'accord |
-| Noyau / API d'application | Contrôler l'identité, valider commande, charger état, invoquer la politique, appliquer transitions et réponse | Déléguer sa décision à un module ou fournisseur |
-| Orchestrateur | Construire le plan d'étapes, sélectionner modules compatibles, gérer annulation, échéance et reprise | Exécuter directement un outil externe |
-| Harness / runtime agentique | Exécuter un profil d'agent dans des budgets et limites; préparer une projection contextuelle; relayer les propositions au noyau | Détenir l'état autoritaire, accorder ses propres permissions ou appeler directement un outil |
-| Politique d'accès et de données | Décider lecture/transfert/capacité à partir de principal, portée, classes, finalité et profil | Accepter une décision d'un module comme preuve d'autorisation |
-| Registre de modules | Indexer manifestes, versions, intégrité, dépendances, évaluations et état de cycle de vie | Charger automatiquement un artefact non approuvé |
-| Runtime de module | Valider l'enveloppe, exécuter dans des limites et retourner réponse/actions proposées | Accéder aux secrets, fichiers ou réseau ambiants |
-| Adaptateur de modèle | Appliquer un profil de fournisseur, transmettre un contexte minimisé et rendre la sortie étiquetée non fiable | Choisir le fournisseur ou l'autorisation de données |
-| Dépôt de workflow | Appliquer les mutations conditionnelles, conserver révisions et événements | Décider la politique ou produire une permission |
-| Journal d'audit | Conserver acteur, décision, versions, références et résultat minimal | Enregistrer secrets ou contenu privé complet par défaut |
+| Communication adapter | Authenticate the session, normalize the message, display the response and approval request | Write directly to storage, grant a permission, interpret agreement on its own |
+| Kernel / application API | Control identity, validate the command, load state, invoke policy, apply transitions and response | Delegate its decision to a module or provider |
+| Orchestrator | Build the step plan, select compatible modules, manage cancellation, deadline and resumption | Execute an external tool directly |
+| Harness / agent runtime | Run an agent profile within budgets and limits; prepare a context projection; relay proposals to the kernel | Hold authoritative state, grant its own permissions or call a tool directly |
+| Access and data policy | Decide read/transfer/capability from principal, scope, classes, purpose and profile | Accept a module's decision as proof of authorization |
+| Module registry | Index manifests, versions, integrity, dependencies, evaluations and lifecycle state | Automatically load an unapproved artifact |
+| Module runtime | Validate the envelope, execute within limits and return a response/proposed actions | Access ambient secrets, files or network |
+| Model adapter | Apply a provider profile, transmit a minimized context and render output labeled untrusted | Choose the provider or the data authorization |
+| Workflow repository | Apply conditional mutations, keep revisions and events | Decide policy or produce a permission |
+| Audit log | Keep actor, decision, versions, references and minimal result | Record secrets or complete private content by default |
 
-## Parcours d'une commande de projet
+## Path of a project command
 
-1. L'adaptateur établit une session authentifiée du propriétaire et produit la `UserRequest` définie dans [Interfaces et protocole](INTERFACES_AND_PROTOCOL.md).
-2. Le noyau valide l'enveloppe, l'identité, la taille, la date et le schéma.
-3. Pour une mutation, le noyau vérifie `expected_revision`; une révision périmée renvoie un conflit sans écrasement.
-4. Le noyau classe les données et vérifie accès et finalité.
-5. L'orchestrateur sélectionne le profil d'agent autorisé et construit, depuis
-   l'historique partagé du noyau, une projection minimale pour cette invocation.
-6. Si un modèle est configuré, le routeur choisit uniquement un profil approuvé; sinon l'opération reste locale ou renvoie `provider_unavailable`.
-7. Le résultat proposé est validé, relié aux sources et attribué à l'agent et
-   à sa version; il est présenté comme faits, hypothèses ou suggestions.
-8. Le noyau applique uniquement les mutations explicitement couvertes par la commande ou la permission existante; les autres deviennent une proposition.
-9. L'état et l'événement sont persistés ensemble, puis le résultat est rendu à l'adaptateur.
+1. The adapter establishes an authenticated owner session and produces the
+   `UserRequest` defined in [Interfaces and protocol](INTERFACES_AND_PROTOCOL.md).
+2. The kernel validates the envelope, identity, size, date and schema.
+3. For a mutation, the kernel checks `expected_revision`; a stale revision
+   returns a conflict without overwriting.
+4. The kernel classifies the data and checks access and purpose.
+5. The orchestrator selects the authorized agent profile and builds, from the
+   kernel's shared history, a minimal projection for this invocation.
+6. If a model is configured, the router selects only an approved profile;
+   otherwise the operation stays local or returns `provider_unavailable`.
+7. The proposed result is validated, linked to its sources and attributed to the
+   agent and its version; it is presented as facts, assumptions or suggestions.
+8. The kernel applies only mutations explicitly covered by the command or an
+   existing permission; the others become a proposal.
+9. State and event are persisted together, then the result is rendered to the
+   adapter.
 
-Le cycle d'approbation d'un effet externe, hors pilote, est décrit dans les contrats d'impact et de permission.
+The approval cycle for an external effect, outside the pilot, is described in
+the impact and permission contracts.
 
-## Commandes fonctionnelles du pilote
+## Pilot functional commands
 
-Le noyau expose les opérations conceptuelles suivantes, indépendamment du transport :
+The kernel exposes the following conceptual operations, independent of
+transport:
 
-- `project.create`: créer un workflow avec objectif et portée;
-- `project.get`: lire un workflow autorisé;
-- `project.list`: lister seulement les workflows du propriétaire;
-- `project.update`: modifier champs permis à partir d'une révision attendue;
-- `project.pause`, `project.resume`, `project.complete`, `project.cancel`: transitions explicites avec motif facultatif;
-- `task.add`, `task.update`, `task.complete`, `task.cancel`: mutations liées à un workflow;
-- `decision.record`: enregistrer une décision attribuée à son auteur et à sa source;
-- `project.export`: produire une exportation lisible du workflow;
-- `project.delete`: supprimer les données de travail et événements actifs avec tombstone minimal sans contenu; la purge des sauvegardes suit la politique déclarée.
+- `project.create`: create a workflow with objective and scope;
+- `project.get`: read an authorized workflow;
+- `project.list`: list only the owner's workflows;
+- `project.update`: change permitted fields from an expected revision;
+- `project.pause`: `active` → `waiting` (owner-initiated pause);
+- `project.resume`: `waiting` → `active`;
+- `project.block`: `active`/`waiting` → `blocked` (requires a reason);
+- `project.unblock`: `blocked` → `active`;
+- `project.complete`: `active` → `completed`;
+- `project.cancel`: `draft`/`active`/`waiting`/`blocked` → `cancelled` (requires
+  a reason);
+- `project.archive`: `active`/`completed`/`cancelled` → `archived`;
+- `task.add`, `task.update`, `task.complete`, `task.cancel`: task mutations bound
+  to a workflow;
+- `decision.record`: record a decision attributed to its author and source;
+- `project.export`: produce a readable export of the workflow;
+- `project.delete`: delete working data and active events with a minimal
+  content-free tombstone; backup purge follows the declared policy.
 
-Les commandes de langage naturel sont d'abord interprétées en commandes proposées. Le noyau ne transforme pas une suggestion ambiguë en mutation durable sans clarification.
+Every command maps to exactly one transition edge (or to none, for reads and
+in-place mutations); the mapping above is normative. A transition not listed in
+the state matrix is refused.
 
-## Gestion durable des données
+Natural-language commands are first interpreted into proposed commands. The
+kernel does not turn an ambiguous suggestion into a durable mutation without
+clarification.
 
-Les opérations de portabilité sont des actions explicites du propriétaire dans l'interface de gestion, jamais des commandes implicitement déclenchées par un modèle :
+## Durable data handling
 
-- **Exporter les données** produit l'archive complète versionnée décrite dans [État et persistance](STATE_AND_PERSISTENCE_SPEC.md), sans secrets ni sessions. L'interface indique la classification et la portée de l'archive avant téléchargement; la protection de l'archive est définie avant le stockage de données réelles.
-- **Prévisualiser un import** valide l'archive et affiche sa version, son contenu, les migrations nécessaires et les conflits sans modifier l'état.
-- **Appliquer un import** n'est permis qu'après confirmation exacte du propriétaire et dans une instance vide préparée pour migration/restauration. L'opération est atomique du point de vue utilisateur; elle n'importe pas de sessions, grants ou approbations exécutables.
+Portability operations are explicit owner actions in the management interface,
+never commands implicitly triggered by a model:
 
-Le transfert de données de workflows vers une nouvelle instance s'appuie sur ce mécanisme portable, pas sur une copie manuelle de tables ou de fichiers SQLite.
+- **Export data** produces the complete versioned archive described in [State
+  and persistence](STATE_AND_PERSISTENCE_SPEC.md), without secrets or sessions.
+  The interface states the classification and scope of the archive before
+  download; archive protection is defined before storing real data.
+- **Preview an import** validates the archive and shows its version, contents,
+  required migrations and conflicts without modifying state.
+- **Apply an import** is permitted only after exact owner confirmation and into
+  an empty instance prepared for migration/restoration. The operation is atomic
+  from the user's point of view; it does not import sessions, grants or
+  executable approvals.
 
-## États et transitions
+Moving workflow data to a new instance relies on this portable mechanism, not on
+manually copying tables or SQLite files.
 
-La matrice canonique lisible par machine et ses exemples exécutables sont dans
-[`schemas/state-transitions.json`](schemas/state-transitions.json) et
-[`schemas/examples/transitions.json`](schemas/examples/transitions.json). La
-matrice formalise les arcs autorisés ci-dessous. Les conditions métier restent
-normatives dans cette spécification et dans la section d'activation de module de
-[`INTERFACES_AND_PROTOCOL.md`](INTERFACES_AND_PROTOCOL.md); elles ne sont pas
-encore évaluées par le contrôle de transitions.
+## States and transitions
 
-États de projet : `draft`, `active`, `waiting`, `blocked`, `completed`, `cancelled`, `archived`.
+The canonical machine-readable matrix and its executable examples are in
+[`schemas/state-transitions.json`](schemas/state-transitions.json) and
+[`schemas/examples/transitions.json`](schemas/examples/transitions.json). The
+matrix formalizes the allowed arcs below. Business conditions remain normative
+in this specification and in the module-activation section of
+[`INTERFACES_AND_PROTOCOL.md`](INTERFACES_AND_PROTOCOL.md); they are not yet
+evaluated by the transition check.
 
-Transitions autorisées :
+Project states: `draft`, `active`, `waiting`, `blocked`, `completed`,
+`cancelled`, `archived`.
+
+Allowed transitions:
 
 - `draft` → `active`, `cancelled`;
 - `active` → `waiting`, `blocked`, `completed`, `cancelled`, `archived`;
@@ -108,44 +169,93 @@ Transitions autorisées :
 - `blocked` → `active`, `cancelled`;
 - `completed` → `archived`;
 - `cancelled` → `archived`;
-- `archived` est terminal; réouvrir exige une nouvelle opération explicite et une nouvelle révision (ou un nouveau workflow si l'historique est purgé).
-- `active` → `completed` exige que chaque critère de réussite soit vérifié et que ses éléments de preuve soient enregistrés avant la transition.
+- `archived` is terminal; reopening requires a new explicit operation and a new
+  revision (or a new workflow if the history was purged).
+- `active` → `completed` requires every success criterion to be verified and its
+  evidence recorded before the transition.
 
-États de tâche : `proposed`, `ready`, `in_progress`, `waiting`, `completed`, `cancelled`.
+Task states: `proposed`, `ready`, `in_progress`, `waiting`, `completed`,
+`cancelled`.
 
-Transitions autorisées : `proposed` → `ready`/`cancelled`; `ready` → `in_progress`/`waiting`/`cancelled`; `in_progress` → `waiting`/`completed`/`cancelled`; `waiting` → `ready`/`in_progress`/`cancelled`. `completed` et `cancelled` sont terminaux; réouvrir une tâche crée une nouvelle tâche liée. Toute transition non listée est refusée. `dependency_ids` doit référencer des tâches distinctes du même workflow; les références inconnues et les cycles sont refusés. Les transitions `ready` → `in_progress`, `in_progress` → `completed`, `waiting` → `ready` et `waiting` → `in_progress` exigent que toutes les dépendances soient en état `completed`; une tâche `cancelled` ne satisfait pas une dépendance. Une dépendance non terminée place la tâche dépendante en `waiting`; sa résolution permet son passage explicite à `ready`.
+Allowed transitions: `proposed` → `ready`/`cancelled`; `ready` →
+`in_progress`/`waiting`/`cancelled`; `in_progress` →
+`waiting`/`completed`/`cancelled`; `waiting` →
+`ready`/`in_progress`/`cancelled`. `completed` and `cancelled` are terminal;
+reopening a task creates a new linked task. Any transition not listed is
+refused. `dependency_ids` must reference distinct tasks of the same workflow;
+unknown references and cycles are refused. The transitions `ready` →
+`in_progress`, `in_progress` → `completed`, `waiting` → `ready` and `waiting` →
+`in_progress` require every dependency to be `completed`; a `cancelled` task
+does not satisfy a dependency. An unfinished dependency places the dependent
+task in `waiting`; its resolution permits the explicit move to `ready`.
 
-Le contrôle de contrat vérifie aussi les garde-fous lisibles par machine de la matrice : critères vérifiés avant complétion d'un projet, dépendances satisfaites avant les transitions de tâche protégées, approbation valide avant activation d'un module, et révalidation avant sa réactivation.
+The contract check also verifies the machine-readable guards of the matrix:
+criteria verified before project completion, dependencies satisfied before the
+protected task transitions, a valid approval before module activation, and
+re-validation before reactivation.
 
-## Contrat de mutation
+## Mutation contract
 
-Toute mutation sur un workflow existant comporte `workflow_id`, la révision agrégée `expected_revision`, `command_id`, l'acteur, l'horodatage produit par le noyau et le payload. Cette révision agrégée augmente pour toute mutation du workflow ou d'une tâche. `Task.revision` est une révision locale à la tâche, augmentée seulement lorsqu'elle change; elle est renvoyée avec son état, mais ne remplace pas la précondition agrégée. `project.complete` exige, pour chaque critère courant, exactement un index et une ou plusieurs références vers des sources conservées du workflow; les références doivent toutes résoudre avant la transition. Une réussite ordinaire renvoie la nouvelle révision, l'événement créé et une représentation à jour. `project.delete` est l'exception : elle renvoie un reçu de suppression minimal et ne conserve pas d'événement métier. Un conflit ne modifie rien et renvoie la révision actuelle si l'appelant y est autorisé.
+Every mutation on an existing workflow carries `workflow_id`, the aggregate
+`expected_revision`, `command_id`, the actor, the kernel-produced timestamp and
+the payload. This aggregate revision increases for any mutation of the workflow
+or a task. `Task.revision` is a task-local revision, increased only when the
+task changes; it is returned with its state but does not replace the aggregate
+precondition. `project.complete` requires, for each current criterion, exactly
+one index and one or more references to retained sources of the workflow; every
+reference must resolve before the transition. An ordinary success returns the
+new revision, the created event and an up-to-date representation.
+`project.delete` is the exception: it returns a minimal deletion receipt and
+retains no business event. A conflict modifies nothing and returns the current
+revision if the caller is authorized.
 
-Les appels répétés avec le même `command_id` renvoient le résultat initial sans réappliquer la mutation tant que l'entrée d'idempotence est retenue. Pour un workflow actif, le journal est conservé avec ce workflow; après suppression, le reçu et le tombstone restent disponibles pendant toute la fenêtre de sauvegarde, soit 30 jours dans le profil initial. Un même identifiant avec un contenu différent est rejeté comme conflit d'idempotence durant cette rétention. Après expiration, un ancien retry ne peut pas recréer l'état supprimé, mais peut recevoir `not_found` au lieu du résultat initial.
+Repeated calls with the same `command_id` return the initial result without
+reapplying the mutation as long as the idempotency entry is retained. For an
+active workflow, the journal is kept with that workflow; after deletion, the
+receipt and tombstone remain available for the whole backup window, 30 days in
+the initial profile. The same identifier with different content is rejected as
+an idempotency conflict during that retention. After expiry, an old retry cannot
+recreate the deleted state, but may receive `not_found` instead of the initial
+result.
 
-## Hors périmètre technique assumé
+## Assumed technical out of scope
 
-La présente spécification ne sélectionne pas d'interface, de langage, de transport réseau, de base de données, de framework, de fournisseur ou de modèle de déploiement. Le registre de décisions définit les critères et le moment où chaque choix devient bloquant. Aucun module exécutable non fiable n'est activé tant qu'une isolation vérifiée n'est pas spécifiée.
+This specification selects no interface, language, network transport, database,
+framework, provider or deployment model. The decision register defines the
+criteria and the moment each choice becomes blocking. No untrusted executable
+module is activated until a verified isolation is specified.
 
-## Schémas d'entrée des commandes du pilote
+## Command input schemas
 
-Chaque opération est validée contre son schéma dédié avant accès au stockage. Les objets de commande suivent `KernelCommand` dans `INTERFACES_AND_PROTOCOL.md`; les champs suivants sont ceux de son `input` :
+Each operation is validated against its dedicated schema before touching
+storage. Command objects follow `KernelCommand` in
+`INTERFACES_AND_PROTOCOL.md`. The **envelope** carries the target and the
+concurrency precondition: `workflow_id` and `expected_revision` live on
+`KernelCommand`, and the operation `input` carries payload only. This keeps a
+single source of truth for the target and the revision; an `input` never repeats
+them.
 
-| Opération | Entrée requise | Mutation |
+| Operation | Required input (payload only) | Mutation |
 |---|---|---|
-| `project.create` | `title`, `objective`, au moins un `completion_criteria`, `maximum_data_class` | Crée une révision initiale `draft`; aucun partage ou import implicite |
-| `project.get` | `workflow_id` | Aucune |
-| `project.list` | filtres facultatifs `status`, `text_query`, `limit`, `cursor` | Aucune; résultats limités au propriétaire |
-| `project.update` | `workflow_id`, `expected_revision`, `changes` limité à titre, objectif ou critères | Met à jour la révision attendue; statut non modifiable par patch |
-| `project.pause` / `resume` | `workflow_id`, `expected_revision`, `reason` facultatif | Transition explicite valide |
-| `project.complete` | `workflow_id`, `expected_revision`, `completion_note`, `completion_evidence` | Termine seulement si chaque critère courant a exactement une entrée de preuve et chaque `source_ref` résout une source conservée du workflow |
-| `project.cancel` | `workflow_id`, `expected_revision`, `reason` | Annule sans supprimer l'historique |
-| `task.add` | `workflow_id`, `expected_revision`, titre, description, priorité, dépendances et sources facultatives | Crée une tâche `proposed` ou `ready` selon ses préconditions |
-| `task.update` | `workflow_id`, `expected_revision`, `task_id`, changements de titre, description, priorité, échéance ou dépendances | Met à jour uniquement cette tâche |
-| `task.complete` | `workflow_id`, `expected_revision`, `task_id`, `completion_note` facultative | Termine si les dépendances obligatoires sont satisfaites; sinon retourne `dependency_unavailable` avec raison |
-| `task.cancel` | `workflow_id`, `expected_revision`, `task_id`, `reason` | Annule la tâche; les tâches dépendantes restent explicitement bloquées |
-| `decision.record` | `workflow_id`, `expected_revision`, `content`, `source_refs` | Enregistre une décision confirmée par le propriétaire; une proposition d'agent seule ne suffit pas |
-| `project.export` | `workflow_id`, `format` (`markdown` ou `json`) | Aucune mutation; export du seul workflow autorisé |
-| `project.delete` | `workflow_id`, `expected_revision`, `confirmation_id` à usage unique | Destruction locale; exige une confirmation séparée affichant la portée et la purge des sauvegardes |
+| `project.create` | `title`, `objective`, at least one `completion_criteria`, `maximum_data_class` | Creates the initial `draft` revision; no implicit sharing or import |
+| `project.get` | none | None |
+| `project.list` | optional filters `status`, `text_query`, `limit`, `cursor` | None; results limited to the owner |
+| `project.update` | `changes` limited to title, objective or criteria | Updates the expected revision; status is not patchable |
+| `project.pause` / `resume` | optional `reason` | Valid explicit transition |
+| `project.block` / `unblock` | `reason` (required for `block`) | Valid explicit transition |
+| `project.complete` | `completion_note`, `completion_evidence` | Completes only if every current criterion has exactly one evidence entry and every `source_ref` resolves to a retained source of the workflow |
+| `project.cancel` | `reason` | Cancels without deleting history |
+| `project.archive` | optional `reason` | Archives an active, completed or cancelled workflow |
+| `task.add` | title, description, priority, dependencies and optional provenance | Creates a `proposed` or `ready` task per its preconditions |
+| `task.update` | `task_id`, changes to title, description, priority, due date or dependencies | Updates only that task |
+| `task.complete` | `task_id`, optional `completion_note` | Completes if mandatory dependencies are satisfied; otherwise returns `dependency_unavailable` with a reason |
+| `task.cancel` | `task_id`, `reason` | Cancels the task; dependent tasks stay explicitly blocked |
+| `decision.record` | `content` | Records a decision confirmed by the owner; an agent proposal alone is not enough |
+| `project.export` | `format` (`markdown` or `json`) | No mutation; export of the single authorized workflow |
+| `project.delete` | `confirmation_id` (single-use) | Local destruction; requires a separate confirmation showing the scope and the backup purge |
 
-`project.create` ne peut recevoir de workflow cible ni de révision attendue. Toutes les opérations mutantes autres que create/delete exigent `workflow_id` et `expected_revision`. Une commande de langage naturel qui ne peut être traduite sans ambiguïté en entrée valide retourne `needs_clarification`; elle ne contourne jamais ce contrat.
+`project.create` receives neither a target workflow nor an expected revision. All
+mutating operations other than create/delete require `workflow_id` and
+`expected_revision` on the envelope. A natural-language command that cannot be
+translated unambiguously into a valid input returns `needs_clarification`; it
+never bypasses this contract.

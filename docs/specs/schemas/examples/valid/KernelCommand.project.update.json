@@ -7,8 +7,6 @@
   "workflow_id": "wf-0001",
   "expected_revision": 7,
   "input": {
-    "workflow_id": "wf-0001",
-    "expected_revision": 7,
     "changes": {
       "objective": "Migrate before the March closing."
     }

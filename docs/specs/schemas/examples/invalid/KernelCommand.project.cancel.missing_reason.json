@@ -6,10 +6,7 @@
   "operation": "project.cancel",
   "workflow_id": "wf-0001",
   "expected_revision": 7,
-  "input": {
-    "workflow_id": "wf-0001",
-    "expected_revision": 7
-  },
+  "input": {},
   "source_refs": [],
   "trace_id": "trace-0001"
 }
