@@ -60,9 +60,10 @@ to override a contract.
 ## Current project state
 
 The repository remains documentation-first in its governance: contracts and
-specifications define the implementation, and there is no deployment. A
-deterministic kernel foundation is now implemented under `crates/`; it is not
-pilot-ready and must not be used with real project data. The first environment
+specifications define the implementation, and there is no deployment. The code
+itself lives in the sibling repository `personal-agent`; the deterministic
+kernel foundation there is not pilot-ready and must not be used with real
+project data. The first environment
 is the owner's current Linux laptop, with local-only access and SQLite.
 NVIDIA NIM is a synthetic-data evaluation candidate only; there is no
 production model route and no paid use in the current profile. See the

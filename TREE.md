@@ -4,65 +4,20 @@ This tree describes the tracked files of the private repository
 `FrancKINANI/personal-agent-architecture`. It is kept in sync with the real
 documents; locally generated directories ignored by Git are not represented.
 
+The repository holds the design of the project. The code is in the sibling
+repository `personal-agent`; nothing here is executable except the
+documentation checker below.
+
 ```text
 personal-agent-architecture/
 ├── .github/
 │   └── workflows/
-│       ├── contract-check.yml
-│       └── rust.yml
+│       └── contract-check.yml
 ├── .gitignore
-├── .mise.toml
-├── Cargo.toml                (workspace root)
-├── Cargo.lock
+├── .mise.toml                (Node for the contract checker)
 ├── README.md
 ├── ROADMAP.md
 ├── TREE.md
-├── crates/                   (Rust workspace: deterministic kernel foundation)
-│   ├── domain/               (pure domain model, no I/O)
-│   │   ├── Cargo.toml
-│   │   └── src/lib.rs
-│   ├── kernel/               (command validation, service and persistence contract)
-│   │   ├── Cargo.toml
-│   │   ├── src/
-│   │   │   ├── lib.rs
-│   │   │   ├── service.rs
-│   │   │   └── validation.rs
-│   │   └── tests/schema_conformance.rs
-│   ├── store/                (trusted SQLite persistence adapter)
-│   │   ├── Cargo.toml
-│   │   ├── src/
-│   │   │   ├── lib.rs
-│   │   │   └── sqlite.rs
-│   │   └── tests/
-│   │       ├── common/mod.rs
-│   │       ├── conflicts.rs
-│   │       ├── create.rs
-│   │       ├── idempotency.rs
-│   │       ├── list.rs
-│       │   ├── tasks.rs
-│       │   ├── transitions.rs
-│   │       └── update.rs
-│   └── app/                  (CLI adapter: pad-app)
-│       ├── Cargo.toml
-│       └── src/main.rs
-├── specs/                    (Spec Kit feature artifacts)
-│   └── 001-kernel-walking-skeleton/
-│       ├── spec.md
-│       ├── plan.md
-│       ├── research.md
-│       ├── data-model.md
-│       ├── quickstart.md
-│       ├── tasks.md
-│       ├── checklists/requirements.md
-│       └── contracts/commands.md
-├── .specify/                 (Spec Kit configuration, templates and scripts)
-│   ├── memory/constitution.md
-│   ├── templates/
-│   ├── scripts/bash/
-│   ├── integrations/
-│   └── workflows/
-├── .pi/                      (Spec Kit command prompts for the Pi agent)
-│   └── prompts/
 ├── docs/
 │   ├── README.md
 │   ├── THREAT_MODEL.md
@@ -112,8 +67,8 @@ personal-agent-architecture/
 │               ├── README.md
 │               ├── cases.json
 │               ├── transitions.json
-│               ├── valid/     (29 accepted canonical instances)
-│               └── invalid/   (49 rejected instances with declared reasons)
+│               ├── valid/     (canonical accepted instances)
+│               └── invalid/   (rejected instances with declared reasons)
 └── tools/
     └── contract-check/
         ├── README.md
@@ -124,30 +79,24 @@ personal-agent-architecture/
 
 ## Actual repository state
 
-The repository contains decisions, contracts, specifications, conformance
-examples and a contract-checking tool. It also contains the first executable
-slice of the kernel: `crates/` is a Rust workspace whose `domain` crate holds
-the pure state machines and command types, `kernel` validates commands against
-`docs/specs/schemas/core-contracts.schema.json` and runs the application
-service, `store` implements SQLite transactional persistence with idempotency
-and revision checks, and `app` is the unauthenticated CLI adapter. The current
-command set includes project create/get/list/update and selected lifecycle
-transitions; it is not ready for real project data. The scope of that slice is
-fixed by [`specs/001-kernel-walking-skeleton/spec.md`](specs/001-kernel-walking-skeleton/spec.md)
-and its plan, tasks and contracts.
+The repository contains decisions, contracts, specifications and the conformance
+examples that make them executable. `docs/specs/schemas/` is the single source
+of truth for the contracts: the JSON Schema, the allowed state transitions with
+their guards, and one canonical example per document and per refusal. The code
+repository `personal-agent` keeps a copy of that directory and fails when the
+two diverge.
 
 `tools/contract-check/` is a documentation verification tool; it is not the
-application runtime. Its `node_modules/` is generated locally and ignored by
-Git, as is the Rust `target/` directory. Two workflows run on pushes and pull
-requests: `.github/workflows/contract-check.yml` runs the schema checker and
-`.github/workflows/rust.yml` formats, builds and tests the workspace.
+application runtime. It meta-validates the schema, requires every valid example
+to match exactly one branch of the root `oneOf`, and requires every invalid
+example to be rejected for the reason declared in `cases.json`. Its
+`node_modules/` is generated locally and ignored by Git. The
+`.github/workflows/contract-check.yml` workflow runs it on pushes and pull
+requests.
 
-`.mise.toml` pins the toolchain (Node for the checker, Python and `uv` for the
-Spec Kit CLI) and exposes `mise run contract-check`, `mise run build`,
-`mise run test` and `mise run ci`, plus `mise run spec-kit` to install or
-refresh the Spec Kit CLI and `mise run spec-kit-check` to verify it. The `.specify/` and `.pi/` directories are
-generated by the Spec Kit CLI (`specify init --ai pi`) and carry the
-constitution, templates and command prompts; they do not affect the runtime.
+`.mise.toml` pins the Node toolchain and exposes `mise run contract-check`,
+`mise run contract-report` and `mise run ci`. The Rust toolchain, the Spec Kit
+CLI and the workspace build and tests are configured in `personal-agent`.
 
 The documented initial profile is a Linux laptop, a local interface and SQLite.
 NVIDIA NIM is only an evaluation candidate on synthetic data; no paid use or

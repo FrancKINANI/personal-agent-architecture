@@ -28,14 +28,13 @@ architecture.
 
 ## Current state
 
-The repository is documentation-first in its governance: decisions, contracts
-and specifications define the code, and there is no deployment. A deterministic
-kernel foundation now exists under `crates/`: a Rust workspace that implements
-project creation, reading, owner-scoped listing, field updates, proposed task
-creation and supported project lifecycle transitions, from the validated
-command to a storage transaction.
+This repository holds the design only: decisions, contracts and
+specifications. The code lives in the sibling repository `personal-agent`, a
+Rust workspace that implements project creation, reading, owner-scoped listing,
+field updates, proposed task creation and supported project lifecycle
+transitions, from the validated command to a storage transaction.
 It covers only what
-[`specs/001-kernel-walking-skeleton/spec.md`](specs/001-kernel-walking-skeleton/spec.md)
+`personal-agent/specs/001-kernel-walking-skeleton/spec.md`
 fixes; the rest of the vision is still specification. SQLite and PostgreSQL
 are alternative trusted persistence adapters behind the same kernel-defined
 `Store` contract, statically composed by the application; neither is a
@@ -74,24 +73,27 @@ and acceptance gates in the roadmap and limitations ledger.
 10. [Limitations and open questions](docs/architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md)
 11. [Decision register](docs/architecture/DECISION_REGISTER.md)
 
-## Working on the code
+## Where the code lives
 
-The Rust workspace in `crates/` implements a growing deterministic kernel
-foundation: create, read, owner-scoped list, field update, proposed task
-creation, task updates and task lifecycle transitions, and supported project
-lifecycle transitions. Schema-defined operations not explicitly implemented
-are refused. The CLI is not authenticated and is not ready for real project
-data.
-`mise install`
-provisions the pinned tools, then `mise run ci` runs everything CI runs (the
-contract checker plus the workspace build and tests). Equivalent direct
-commands are `cargo test --workspace` from the repository root and
-`npm run check` inside `tools/contract-check/`. The end-to-end command line is
-documented in the [walking skeleton
-quickstart](specs/001-kernel-walking-skeleton/quickstart.md).
+No executable code is kept here. The implementation is the sibling repository
+`../personal-agent`, which carries the Rust workspace, its Spec Kit feature
+artifacts and a vendored copy of [`docs/specs/schemas/`](docs/specs/schemas) so
+it builds without this checkout. The contracts in this repository stay their
+single source of truth; the code repository refreshes the copy with
+`mise run contracts:sync` and fails on drift.
+
+The kernel there implements a growing deterministic foundation: create, read,
+owner-scoped list, field update, proposed task creation, task updates and task
+lifecycle transitions, and supported project lifecycle transitions.
+Schema-defined operations not explicitly implemented are refused. The CLI is
+not authenticated and is not ready for real project data. Its end-to-end
+command line is documented in
+`personal-agent/specs/001-kernel-walking-skeleton/quickstart.md`.
+
+Here, `mise install` provisions the pinned tools and `mise run ci` validates the
+contracts: the schema, the canonical examples and the state transitions.
 
 ## Actual tree
 
-See [TREE.md](TREE.md). The repository stays documentation-first: no deployment
-or runtime service is present yet, and the executable code is limited to the
-kernel walking skeleton.
+See [TREE.md](TREE.md). The repository stays documentation-first: no deployment,
+no runtime service, and no executable code.
