@@ -25,12 +25,24 @@ documents; storage types are omitted.
 | `workflow` | `workflow_id` | Holds `revision`, `status`, `maximum_data_class`, `updated_at`. |
 | `task` | `task_id` | Foreign key to `workflow_id`; carries a task-local `revision`, dependency IDs and source references. |
 | `decision` | `decision_id` | Foreign key to `workflow_id`; `author_type` distinguishes owner, agent and imported source. |
-| `workflow_event` | `event_id` | Append-only during workflow lifetime. `UNIQUE(workflow_id, sequence)`; owner deletion purges its events. |
+| `workflow_event` | `event_id` | Append-only during workflow lifetime. `UNIQUE(workflow_id, sequence)`; owner deletion purges its events. Carries `trace_id` and the optional `proposal_ref` next to the acting `actor_type`/`actor_ref`, so attribution survives without replaying the command. |
 | `deletion_tombstone` | `workflow_id` | No foreign key to the purged workflow. Holds only `workflow_id`, `command_id`, `deleted_at`, `final_revision`. |
 | `command_log` | `command_id` | Idempotency and recovery record. Stores `workflow_id`, request fingerprint, minimal outcome, resulting revision and optional `event_id` (`NULL` for deletion); no raw command payload or rendered response. |
 
 `command_log` is the one table the specifications imply but never name. It is
 what makes idempotent replay and post-crash resolution a primary-key lookup.
+
+### Schema migrations
+
+Both adapters open through an ordered, checksummed, forward-only migration
+runner backed by a `schema_meta` table (`version`, `name`, `checksum`,
+`applied_at`). Opening a store applies every migration after the recorded
+version inside one transaction per entry, then verifies integrity. An applied
+migration is never edited: a changed checksum, a missing intermediate version or
+a database newer than the build is refused instead of being served. A database
+created before `schema_meta` existed replays migration `0001` idempotently
+(`CREATE TABLE IF NOT EXISTS`) and then the additive `0002`, preserving rows.
+Backup-before-migration and restore rehearsal remain operational gates.
 
 ## 2. The single write path
 
@@ -137,11 +149,12 @@ rebuildable from state plus events.
   mutation.
 - **Fingerprint:** SHA-256 over the canonical serialisation of
   `{principal_id, origin, operation, workflow_id, expected_revision, input,
-  source_refs}` — computed **after** schema validation, so key order or
-  formatting differences do not produce a spurious conflict. `source_refs` and
-  `origin` are included because they are semantically part of the command:
-  omitting them would let two commands that differ only in provenance replay as
-  if identical, silently dropping attribution or sources.
+  source_refs, extensions}` — computed **after** schema validation, so key order
+  or formatting differences do not produce a spurious conflict. `source_refs`,
+  `origin` and `extensions` are included because they are semantically part of
+  the command: omitting them would let two commands that differ only in
+  provenance or versioned extension replay as if identical, silently dropping
+  attribution, sources or extension data.
 - **Target and revision live on the envelope.** `workflow_id` and
   `expected_revision` come from `KernelCommand`; operation `input` carries
   payload only. There is exactly one place that decides the target and the
@@ -251,19 +264,34 @@ controls.
 
 ## 9. Verification
 
-The properties above are testable, and none of them are tested today. The
-acceptance specification's resilience level requires, at minimum:
+The acceptance specification's resilience level requires the following. Some
+properties are covered today; the gaps are stated explicitly rather than
+implied.
+
+Implemented in the store adapters:
+
+- migration of an existing database without `schema_meta`, preserving rows and
+  adding the event attribution columns;
+- refusal to open a database whose recorded migration checksum does not match
+  the build;
+- duplicate delivery of one command, asserting a single event and an identical
+  replayed result;
+- the same `command_id` with a different payload, asserting
+  `idempotency_conflict` and no state change;
+- two mutations on one revision, asserting one winner and one
+  `revision_conflict`;
+- `quick_check` on open, refusing to serve a store that fails it.
+
+Still open:
+
+
 
 - crash injection before intent, after durable intent, during commit and after
   commit, asserting all four deletion/mutation windows
   of §4 and, for each retained workflow, that every committed revision change
   has exactly one corresponding business event (with creation at revision 1);
-- duplicate delivery of one command, asserting a single event and an identical
-  replayed result;
-- the same `command_id` with a different payload, asserting
-  `idempotency_conflict` and no state change;
-- two concurrent mutations on one revision, asserting one winner and one
-  `revision_conflict`;
 - restart with an unknown `command_id`, then the same `command_id`, asserting a
   single applied mutation;
-- a corrupted store, asserting refusal to serve rather than degraded service.
+- a deliberately corrupted store file, asserting refusal to serve rather than
+  degraded service (the integrity check exists but has no failure-injection
+  test yet).

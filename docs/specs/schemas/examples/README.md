@@ -36,10 +36,13 @@ The same check runs in CI on every push and pull request
   the conditional branches of `KernelCommand`. The target (`workflow_id`) and the
   concurrency precondition (`expected_revision`) live only on the envelope; the
   operation `input` carries payload only.
-- `KernelCommand.origin`, which attributes a mutation to an actor other than the
+- `KernelCommand.origin`, which attributes a command to an actor other than the
   owner principal (for example an agent proposal converted into a command):
-  `actor_type`, `actor_id`, `actor_version`, `proposal_ref`. One valid
-  agent-origin task mutation and one invalid `actor_type` are included.
+  `actor_type`, `actor_id`, `actor_version`, `proposal_ref`. The field is
+  optional (omitted means the owner acts directly); a non-owner origin must
+  carry `actor_id` and `actor_version`, and an agent origin also needs
+  `proposal_ref`. One valid agent-origin task mutation and one invalid
+  `actor_type` are included.
 - Item-level definitions reached through those documents — `ContextItem`,
   `CapabilityGrant`, `ProposedAction`, `Evidence`, `Error`, `Task`, `Decision`,
   `Provenance`, `Dependency`, `DataHandling`, `Limits` and the per-operation
@@ -56,8 +59,8 @@ The same check runs in CI on every push and pull request
   approvals, task dependencies or completion evidence. Those source-data and
   authorization checks remain component-level acceptance cases.
 - **Semantic rules.** Authorization, routing, classification decisions, revision
-  conflicts, idempotency and the requirement that a mutation carry a valid
-  `origin` are behavioral properties of the kernel. A schema check cannot observe
+  conflicts, idempotency and the completeness rule for a non-owner `origin` are
+  behavioral properties of the kernel. A schema check cannot observe
   them; they belong to the component, integration and security levels of
   evidence.
 

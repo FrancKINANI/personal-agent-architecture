@@ -1,6 +1,6 @@
 # Limitations and open questions
 
-**Status:** living decision and readiness ledger. Updated 2026-10-14.
+**Status:** living decision and readiness ledger. Updated 2026-11-03.
 **Purpose:** distinguish genuine gaps from choices already settled, work that
 needs evidence, and features deliberately deferred. The [decision register](DECISION_REGISTER.md)
 is the compact accepted/open decision index; this file tracks closure criteria.
@@ -29,7 +29,7 @@ to their source documents and the decision register.
 | Durable kernel | Rust stable, authority and policy in the kernel, provider-independent domain contracts | [ADR 0005](../adr/0005-initial-implementation-profile.md), [core and modules](CORE_AND_MODULES.md) |
 | Module trust boundary | Modules never receive implicit authority; executable modules stay outside the privileged kernel and use versioned protocols | [System spec](../specs/SYSTEM_SPEC.md), [module protocol](../contracts/MODULE_PROTOCOL.md) |
 | Contract validation | JSON Schema Draft 2020-12; transitions, guards, examples and expected rejection reasons are machine-readable | [Schemas](../specs/schemas/), [contract examples](../specs/schemas/examples/README.md) |
-| Persistence semantics | SQLite is the initial local store and PostgreSQL is an alternative adapter; mutation, idempotency and revision checks are implemented, while crash recovery, export, deletion, migration and restoration remain open | [State and persistence](../specs/STATE_AND_PERSISTENCE_SPEC.md), [transaction protocol](../specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md) |
+| Persistence semantics | SQLite is the initial local store and PostgreSQL is an alternative adapter; mutation, idempotency, revision checks and ordered checksummed migrations are implemented, while crash recovery, export, deletion and restoration remain open | [State and persistence](../specs/STATE_AND_PERSISTENCE_SPEC.md), [transaction protocol](../specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md) |
 | Learning | Means controlled preparation, evaluation, owner approval, activation and rollback of capabilities; no autonomous kernel or permission changes | [Capability lifecycle](LEARNING_AND_CAPABILITY_LIFECYCLE.md), [pilot scope](PROJECT_SCOPE_AND_PILOT.md) |
 | Model use now | NVIDIA NIM hosted API is only an evaluation candidate for synthetic data; no paid use or real project data | [Model evaluation protocol](../specs/MODEL_EVALUATION_PROTOCOL.md), [deployment profile](DEPLOYMENT_AND_MODEL_DECISIONS.md) |
 | Growth approach | Preserve replaceable boundaries, portable data and migration paths; add remote hosting, sync or multi-user behavior only after a concrete need | [Roadmap](../../ROADMAP.md) |
@@ -43,10 +43,10 @@ the profile and close these deployment and operational gates before pilot use.
 | Question | Closure required | Why it blocks pilot use |
 |---|---|---|
 | Local owner authentication and bootstrap | Implement and review the proposed passphrase, session, CSRF and recovery path; explicitly defer OIDC/MFA to remote access. The current CLI accepts caller-supplied `principal_id` and does not authenticate it. | The current command path is suitable for deterministic development only; it cannot establish who owns a command. |
-| Database schema migrations | Review the proposed ordered, checksummed, forward-only migrations, backup-before-migration, and failure/restore behavior | Durable data cannot be entrusted to an evolving schema without a recovery rule |
+| Database schema migrations | The ordered, checksummed, forward-only runner is implemented for both adapters; still rehearse backup-before-migration and restore-from-backup on a real database before pilot use | Durable data cannot be entrusted to an evolving schema without a proven recovery rule |
 | Rust workspace and schema validation | The workspace and Draft 2020-12 validator are selected and canonical examples pass; keep input-size/depth limits under review before exposing a network-facing interface. | A schema check alone does not bound all resource use at an external trust boundary. |
 | First user interaction flows | Implement the local interface's correction, clarification, approval and error flows; approve/reject is reserved for model proposals or later capabilities. | The CLI is an engineering adapter, not the intended owner-facing interface. |
-| Shared history and agent attribution | `KernelCommand.origin` and `WorkflowEvent` carry attribution fields. Still define the `AgentProfile` and kernel-issued invocation contract, per-invocation projections, and distinct agent identity/version before agent execution. | No agent runtime or agent-authorized command path is implemented. |
+| Shared history and agent attribution | `KernelCommand.origin` is validated for completeness (non-owner needs `actor_id` + `actor_version`, agent also `proposal_ref`) and `trace_id`/`proposal_ref` are persisted on each event. Still define the `AgentProfile` and kernel-issued invocation contract, per-invocation projections, and distinct agent identity/version before agent execution. | No agent runtime or agent-authorized command path is implemented. |
 | Audit and diagnostics details | Review the proposed event fields, trace correlation, redaction, 30-day operational-log retention, and local-only diagnostics export | Existing policy says what to log, but operational diagnosis needs a precise first profile |
 | Export, deletion and recovery | Implement the portable archive, durable deletion ledger, encrypted backups and clean-location restore procedure before storing real data. | SQLite transactions do not by themselves satisfy portability, deletion or recovery requirements. |
 

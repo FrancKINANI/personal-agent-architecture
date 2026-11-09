@@ -79,7 +79,7 @@ Resolve these questions before enabling the relevant surface:
 - the local owner identity and bootstrap/recovery path for a localhost-only
   user-facing application (the current CLI trusts `principal_id` in the
   submitted command and is not an authenticated interface);
-- database schema versioning and migration/rollback rules;
+- migration rollback and restore rehearsal (ordered checksummed migrations are implemented; rollback means restore from backup);
 - the first interface's approval, correction, clarification, and error flows;
 - the audit/event fields, redaction policy, diagnostics, and trace lifetime;
 - export, deletion, backup and restore, including the independent deletion
@@ -105,9 +105,9 @@ first slice that excludes model assistance.
    list/read, revision-guarded mutations and explicit state transitions for
    projects and tasks. Keep unsupported operations refused; do not infer
    behavior from the schema alone.
-3. **Add recovery before relying on data.** Implement migrations, export,
-   deletion ledger, backup, and restore exercises before real project data is
-   entrusted to the application.
+3. **Add recovery before relying on data.** Ordered migrations are implemented;
+   finish export, the deletion ledger, backup, and restore exercises before real
+   project data is entrusted to the application.
 4. **Add an authenticated local interface.** Bind identity to a verified owner
    session instead of trusting command-supplied principal identifiers; expose
    distinct validation, conflict and storage-failure outcomes.

@@ -272,17 +272,26 @@ negotiates a different schema.
 After interpretation, the kernel handles a `KernelCommand` comprising
 `command_version` (`1.0`), `command_id`, `request_id`, `principal_id`,
 `operation`, `workflow_id` (or `null` for creation/list), `expected_revision`
-(or `null` for reads), `input`, `source_refs`, the optional `origin` and
-`trace_id`. Its machine schema is in `schemas/core-contracts.schema.json`. The
-kernel validates the schema, then the authorization, state, revision and class
-invariants before any read or mutation.
+(or `null` for reads), `input`, `source_refs`, the optional `origin`, `trace_id`
+and the optional versioned `extensions`. Its machine schema is in
+`schemas/core-contracts.schema.json`. The kernel validates the schema, then the
+authorization, state, revision and class invariants before any read or
+mutation.
 
 The **envelope** is the single source of truth for the target and the
 concurrency precondition: `workflow_id` and `expected_revision` live on
 `KernelCommand` and are never repeated in `input`. `origin` attributes the
 command's author when it differs from the owner principal (for example an agent
-proposal converted into a command); mutations must set it, and the kernel
-rejects a mutation without a valid origin.
+proposal converted into a command). It is optional: an omitted `origin` means
+the owner acts directly, and an explicit `{"actor_type": "owner"}` is equivalent.
+A non-owner origin must be complete — `actor_id` and `actor_version` are
+required, and an agent origin additionally requires `proposal_ref`; the kernel
+rejects an incomplete or unknown origin before touching storage.
+
+`trace_id` and `origin.proposal_ref` are written to the attributed
+`workflow_event` row in the same commit as the state change, so the audit trail
+keeps the correlation and the proposal that produced each mutation. On replay,
+the stored event is returned unchanged and no second event is written.
 
 The exact inputs of each operation are defined in [the system
 specification](SYSTEM_SPEC.md). No generic `patch` is accepted: each mutation has

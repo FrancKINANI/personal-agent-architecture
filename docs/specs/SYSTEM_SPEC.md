@@ -261,7 +261,7 @@ them.
 
 | Operation | Required input (payload only) | Mutation |
 |---|---|---|
-| `project.create` | `title`, `objective`, at least one `completion_criteria`, `maximum_data_class` | Creates the initial `draft` revision; no implicit sharing or import |
+| `project.create` | `title`, `objective`, at least one `completion_criteria`, `maximum_data_class` | Creates the initial `draft` revision; no implicit sharing or import. The kernel refuses `maximum_data_class` `D3` or `unknown`: such data cannot enter an authoritative project workflow in the initial profile |
 | `project.get` | none | None |
 | `project.list` | optional filters `status`, `text_query`, `limit`, `cursor` | None; results limited to the owner |
 | `project.update` | `changes` limited to title, objective or criteria | Updates the expected revision; status is not patchable |
