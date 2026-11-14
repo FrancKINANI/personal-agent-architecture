@@ -277,7 +277,7 @@ them.
 | `task.cancel` | `task_id`, `reason` | Cancels the task; dependent tasks stay explicitly blocked |
 | `decision.record` | `content` | Appends an owner-confirmed decision, bumps the workflow revision and records `decision.recorded`; every `source_ref` must resolve to a retained event or task of the same workflow. An agent proposal alone is not a decision: the current kernel refuses a non-owner origin until an approval mechanism exists |
 | `project.export` | `format` (`markdown` or `json`) | No mutation and no event. Renders the single authorized workflow (state, tasks, decisions, versions, classes, events) for its owner; an agent-originated command is refused. This readable export is not the portable versioned archive |
-| `project.delete` | `confirmation_id` (single-use) | Local destruction; requires a separate confirmation showing the scope and the backup purge |
+| `project.delete` | `confirmation_id` (single-use) | Local destruction; requires a separate confirmation showing the scope and the backup purge. The current slice purges locally and keeps a content-free tombstone plus a minimal receipt; the off-host deletion ledger and the backup purge remain gated |
 
 For `project.list`, results are ordered by `workflow_id` ascending. `cursor` is
 exclusive and contains the last workflow ID from the preceding page; the
