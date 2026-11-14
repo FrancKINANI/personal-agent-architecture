@@ -24,8 +24,8 @@ documents; storage types are omitted.
 |---|---|---|
 | `workflow` | `workflow_id` | Holds `revision`, `status`, `maximum_data_class`, `updated_at`. |
 | `task` | `task_id` | Foreign key to `workflow_id`; carries a task-local `revision`, dependency IDs and source references. |
-| `decision` | `decision_id` | Foreign key to `workflow_id`; `author_type` distinguishes owner, agent and imported source. |
-| `workflow_event` | `event_id` | Append-only during workflow lifetime. `UNIQUE(workflow_id, sequence)`; owner deletion purges its events. Carries `trace_id` and the optional `proposal_ref` next to the acting `actor_type`/`actor_ref`, so attribution survives without replaying the command. |
+| `decision` | `decision_id` | Foreign key to `workflow_id`; append-only. `author_type` distinguishes owner, agent and imported source. `decision.record` bumps the workflow revision and appends a `decision.recorded` event in the same commit. |
+| `workflow_event` | `event_id` | Append-only during workflow lifetime. `UNIQUE(workflow_id, sequence)`; owner deletion purges its events. Carries `trace_id` and, as persistence metadata, the optional `proposal_ref` next to the acting `actor_type`/`actor_ref`, so attribution survives without replaying the command. The wire `WorkflowEvent` contract currently exposes `trace_id` and not yet `proposal_ref`; that projection is deferred with the event read/export path. |
 | `deletion_tombstone` | `workflow_id` | No foreign key to the purged workflow. Holds only `workflow_id`, `command_id`, `deleted_at`, `final_revision`. |
 | `command_log` | `command_id` | Idempotency and recovery record. Stores `workflow_id`, request fingerprint, minimal outcome, resulting revision and optional `event_id` (`NULL` for deletion); no raw command payload or rendered response. |
 

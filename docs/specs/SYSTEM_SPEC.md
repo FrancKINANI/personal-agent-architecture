@@ -275,7 +275,7 @@ them.
 | `task.ready` / `task.start` / `task.wait` | `task_id`, optional `reason` | Applies the named allowed transition |
 | `task.complete` | `task_id`, optional `completion_note` | Completes if mandatory dependencies are satisfied; otherwise returns `dependency_unavailable` with a reason |
 | `task.cancel` | `task_id`, `reason` | Cancels the task; dependent tasks stay explicitly blocked |
-| `decision.record` | `content` | Records a decision confirmed by the owner; an agent proposal alone is not enough |
+| `decision.record` | `content` | Appends an owner-confirmed decision, bumps the workflow revision and records `decision.recorded`; every `source_ref` must resolve to a retained event or task of the same workflow. An agent proposal alone is not a decision: the current kernel refuses a non-owner origin until an approval mechanism exists |
 | `project.export` | `format` (`markdown` or `json`) | No mutation; export of the single authorized workflow |
 | `project.delete` | `confirmation_id` (single-use) | Local destruction; requires a separate confirmation showing the scope and the backup purge |
 
