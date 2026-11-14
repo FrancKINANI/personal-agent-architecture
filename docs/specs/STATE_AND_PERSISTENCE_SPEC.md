@@ -79,6 +79,10 @@ pilot has no external effects; this rule is required before adding a connector.
 - A workflow export includes its current state, tasks, decisions, useful events,
   versions and classes; it excludes secrets, session identifiers and the content
   of other workflows.
+- `project.export` produces that readable document in Markdown or JSON without
+  mutating state or appending an event; it is an explicit owner action and is
+  scoped to one workflow. The portable, versioned archive below is a distinct
+  management operation.
 - A complete export must allow moving the data to another instance or engine. It
   follows the format defined in [ADR 0005](../adr/0005-initial-implementation-profile.md):
   a versioned ZIP archive, a UTF-8 JSON manifest, structured records conforming
