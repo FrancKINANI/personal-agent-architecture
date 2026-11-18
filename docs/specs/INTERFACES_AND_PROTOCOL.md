@@ -259,6 +259,16 @@ and the session identity. The kernel compares fingerprint, target, classes,
 deadline and status before consumption; it does not trust an `approved=true`
 value sent by an adapter or module.
 
+In the current local profile the kernel issues approvals for one action,
+`project.delete`, on the owner's direct command. The issued approval is
+`pending`; the owner's `project.delete` carrying that `approval_id` is the
+approval act, and the store consumes the row atomically with the purge. There is
+no separate approve/reject command yet, so an unused token simply expires; it
+cannot be revoked explicitly. `capability_id` is `kernel`,
+`outbound_data_classes` is empty and `destination` is null because nothing
+leaves the host. The `action_fingerprint` covers the owner, the action, the
+workflow and its revision.
+
 ## Canonicalization and validation
 
 Control objects have an explicit version, UTF-8 encoding and documented required
@@ -305,5 +315,6 @@ the stored event is returned unchanged and no second event is written.
 The exact inputs of each operation are defined in [the system
 specification](SYSTEM_SPEC.md). No generic `patch` is accepted: each mutation has
 its own operation and its own list of modifiable fields. `project.delete`
-requires a separate `confirmation_id`, issued after displaying the deletion
-scope and the backup policy.
+requires a separate `confirmation_id`: the `approval_id` of a kernel-issued
+approval for that workflow and revision. `approval.issue` returns the approval
+the adapter must present before the owner confirms.

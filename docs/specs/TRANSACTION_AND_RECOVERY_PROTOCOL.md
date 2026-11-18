@@ -27,7 +27,8 @@ documents; storage types are omitted.
 | `decision` | `decision_id` | Foreign key to `workflow_id`; append-only. `author_type` distinguishes owner, agent and imported source. `decision.record` bumps the workflow revision and appends a `decision.recorded` event in the same commit. |
 | `workflow_event` | `event_id` | Append-only during workflow lifetime. `UNIQUE(workflow_id, sequence)`; owner deletion purges its events. Carries `trace_id` and, as persistence metadata, the optional `proposal_ref` next to the acting `actor_type`/`actor_ref`, so attribution survives without replaying the command. The wire `WorkflowEvent` contract currently exposes `trace_id` and not yet `proposal_ref`; that projection is deferred with the event read/export path. |
 | `deletion_tombstone` | `workflow_id` | No foreign key to the purged workflow. Holds only `workflow_id`, `command_id`, `deleted_at`, `final_revision`. |
-| `command_log` | `command_id` | Idempotency and recovery record. Stores `workflow_id`, request fingerprint, minimal outcome, resulting revision and optional `event_id` (`NULL` for deletion); no raw command payload or rendered response. |
+| `approval` | `approval_id` | Kernel-issued confirmation. No foreign key to `workflow`: it outlives the purge it authorized and keeps no business text. Holds the owner, action, target, scope fingerprint, summary, impact level, dates and status. |
+| `command_log` | `command_id` | Idempotency and recovery record. Stores `workflow_id`, request fingerprint, minimal outcome, resulting revision, optional `event_id` (`NULL` for deletion) and the optional `approval_id` an issuance produced; no raw command payload or rendered response. |
 
 `command_log` is the one table the specifications imply but never name. It is
 what makes idempotent replay and post-crash resolution a primary-key lookup.
@@ -101,7 +102,13 @@ requests is not a shared snapshot.
    same-workflow membership and cycles; guarded transitions re-read dependency
    statuses under the write transaction.
 6. **Deletion branch.** After the idempotency and revision checks, but before
-   deleting any SQLite rows, `project.delete` appends a minimal, durable
+   deleting any SQLite rows, `project.delete` consumes the named approval with a
+   single conditional `UPDATE` (`status = 'consumed'` only where the owner,
+   action, target workflow, scope fingerprint and `pending` status still match
+   and the deadline has not passed). Zero rows changed → `forbidden`, rollback;
+   a rolled-back attempt leaves the token pending. The consumption shares the
+   transaction with the purge, so an approval authorizes exactly one deletion.
+   Then `project.delete` appends a minimal, durable
    deletion intent to the independent deletion ledger. The ledger must confirm
    durable storage on the protected backup target within a bounded configured
    timeout; if it is unavailable, roll back and do not delete. The intent
@@ -125,8 +132,15 @@ requests is not a shared snapshot.
    privacy purge takes precedence over retaining an append-only event after the
    workflow itself has been deleted.
 8. **Command log.** Insert the `command_log` row as committed, with the
-   fingerprint, `base_revision`, `new_revision` and `event_id`.
+   fingerprint, `base_revision`, `new_revision`, `event_id` and, for
+   `approval.issue`, the new `approval_id`.
 9. `COMMIT`.
+
+`approval.issue` is the one write that appends an event without changing
+workflow state: it verifies ownership and `expected_revision`, inserts the
+pending approval and its `approval.issued` event, and records the command with
+`approval_id` set. It does not bump the revision; a replay returns the stored
+approval and writes no second event.
 
 For operations that retain a workflow, the ordering property is: **no reader can
 observe a revision without its event, or an event without the revision it belongs

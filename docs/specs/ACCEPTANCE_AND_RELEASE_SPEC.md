@@ -74,6 +74,9 @@ The acceptance set includes at least:
   done, plus cycles and cross-workflow references; verify module reactivation
   with an expired, revoked or other-digest approval;
 - export a workflow and verify that no other workflow, token or secret leaks;
+- issue a deletion approval and verify that only the exact workflow and revision
+  it names can consume it, that a second use is refused, that an expired or
+  pre-dated token is refused, and that the workflow survives every refusal;
 - delete and verify active purge, minimal marker and absence of resurrection
   from an earlier backup;
 - interrupt deletion after the durable intent write and verify that no read

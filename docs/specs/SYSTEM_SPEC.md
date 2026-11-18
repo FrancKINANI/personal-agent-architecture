@@ -278,9 +278,19 @@ them.
 | `task.ready` / `task.start` / `task.wait` | `task_id`, optional `reason` | Applies the named allowed transition |
 | `task.complete` | `task_id`, optional `completion_note` | Completes if mandatory dependencies are satisfied; otherwise returns `dependency_unavailable` with a reason |
 | `task.cancel` | `task_id`, `reason` | Cancels the task; dependent tasks stay explicitly blocked |
-| `decision.record` | `content` | Appends an owner-confirmed decision, bumps the workflow revision and records `decision.recorded`; every `source_ref` must resolve to a retained event or task of the same workflow. An agent proposal alone is not a decision: the current kernel refuses a non-owner origin until an approval mechanism exists |
+| `decision.record` | `content` | Appends an owner-confirmed decision, bumps the workflow revision and records `decision.recorded`; every `source_ref` must resolve to a retained event or task of the same workflow. An agent proposal alone is not a decision: the current kernel refuses a non-owner origin until an approval mechanism for agent proposals exists |
 | `project.export` | `format` (`markdown` or `json`) | No mutation and no event. Renders the single authorized workflow (state, tasks, decisions, versions, classes, events) for its owner; an agent-originated command is refused. This readable export is not the portable versioned archive |
-| `project.delete` | `confirmation_id` (single-use) | Local destruction; requires a separate confirmation showing the scope and the backup purge. The current slice purges locally and keeps a content-free tombstone plus a minimal receipt; the off-host deletion ledger and the backup purge remain gated |
+| `approval.issue` | none | Owner-only. Loads the target workflow, requires the envelope `expected_revision` to match, binds an `approval_id` to that revision and records `approval.issued`; it does not mutate the workflow. The action approved in this profile is `project.delete` |
+| `project.delete` | `confirmation_id` = `approval_id` | Local destruction. The approval must be pending, unexpired, owner-scoped and bound to this workflow and revision; the store consumes it atomically with the purge. Keeps a content-free tombstone, the consumed approval and a minimal receipt; the off-host deletion ledger and the backup purge remain gated |
+
+`approval.issue` is the only way to obtain a `confirmation_id`. It returns a
+`pending` approval that describes the action, the target, the impact level and
+the scope, with a deadline; the owner confirms by naming that `approval_id` in
+`project.delete`. Any retained mutation bumps the workflow revision, so an
+approval issued before a change no longer matches and is refused. A consumed
+approval authorizes exactly one deletion and survives the purge as content-free
+evidence of the confirmation. The object and its presentation rules are in
+[interfaces and protocol](INTERFACES_AND_PROTOCOL.md#approval-object).
 
 For `project.list`, results are ordered by `workflow_id` ascending. `cursor` is
 exclusive and contains the last workflow ID from the preceding page; the
@@ -290,8 +300,9 @@ matching in both available storage adapters. The result carries
 `workflows` and `next_cursor`; a missing cursor means there are no more results.
 Each page is a separate read and is not a snapshot across concurrent changes.
 
-`project.create` receives neither a target workflow nor an expected revision. All
-mutating operations other than create/delete require `workflow_id` and
-`expected_revision` on the envelope. A natural-language command that cannot be
-translated unambiguously into a valid input returns `needs_clarification`; it
-never bypasses this contract.
+`project.create` receives neither a target workflow nor an expected revision.
+Every other operation that acts on a stored workflow requires `workflow_id`;
+mutations, `project.delete` and `approval.issue` also require
+`expected_revision`, while reads ignore it. A natural-language command that
+cannot be translated unambiguously into a valid input returns
+`needs_clarification`; it never bypasses this contract.

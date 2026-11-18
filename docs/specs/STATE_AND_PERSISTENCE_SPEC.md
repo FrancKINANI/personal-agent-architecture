@@ -13,7 +13,7 @@
 | Event | `event_id`, workflow, sequence, type, author, date, `command_id`, minimal payload | Append-only; agent identified/versioned if it is the actor; no secret or full conversation content by default |
 | Module/revision | identifier, version, digest, manifest, state, evaluations, provenance | An approved version is immutable; update = new revision, see [activation cycle](INTERFACES_AND_PROTOCOL.md) |
 | Grant | id, capability, scope, principal/module, invocation, classes, limit, expiry, revocation | Not reusable between invocations |
-| Approval | id, approver, proposal fingerprint, target, outbound classes, impact, dates, state | Single-use; consumed atomically or expired/revoked |
+| Approval | id, approver, proposal fingerprint, target, outbound classes, impact, dates, state | Single-use; consumed atomically with the effect, or expired. A consumed row outlives the workflow it authorized and holds no business text |
 | Destination profile | id, provider, authorized purposes/classes, region, retention, version, state | Disabled by default until owner review and approval |
 
 Several authorized agent profiles may consult the same authoritative history on
@@ -102,9 +102,12 @@ pilot has no external effects; this rule is required before adding a connector.
   active events in one transaction. A tombstone without a foreign key keeps only
   the opaque workflow identifier, the deletion command identifier, the date and
   the final revision; it keeps no business text and no deletion event. The
-  command journal keeps just enough fingerprint to make the same command
-  idempotent. Residual SQLite pages are not considered a guaranteed physical
-  purge.
+  consumed approval row also survives, with its action, target identifier,
+  scope fingerprint, summary and dates, so the confirmation that authorized the
+  purge remains auditable; the summary names the workflow and the counted
+  objects, never their content. The command journal keeps just enough
+  fingerprint to make the same command idempotent. Residual SQLite pages are not
+  considered a guaranteed physical purge.
 - Deletion first writes a minimal intent into an independent, durable deletion
   ledger synchronized to the backup target before the local commit. Each backup
   generation includes this ledger and its sequence number, encrypted at rest and
