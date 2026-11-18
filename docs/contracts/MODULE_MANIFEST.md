@@ -29,6 +29,12 @@ prevail.
 | `approval_scope` | Changes requiring approval |
 | `integrity_signature` | Verifiable fingerprint/signature to be defined; required for externally distributed executable modules |
 
+The current v1 manifest does not include an `agent` component type. Agent
+profiles, invocation and lifecycle contracts remain unspecified and are not
+installable or executable through this manifest. See [the architecture
+boundary](../architecture/CORE_AND_MODULES.md); do not infer agent runtime
+support from the broader architectural target.
+
 Permission requests follow the [capability and permission
 model](../architecture/CAPABILITY_AND_PERMISSION_MODEL.md). Classes and
 destination profiles follow [the classification and routing

@@ -11,8 +11,10 @@ limit of the architecture.
 
 - **Central kernel**: governance, orchestration, permissions, data policy,
   approvals, persistence and audit.
-- **Pluggable capabilities**: knowledge, tools, procedures, agents and
-  evaluations, isolated behind versioned contracts.
+- **Pluggable capabilities**: knowledge, tools, procedures and evaluations are
+  packaged behind versioned contracts. Agents are separate harness profiles
+  that use those capabilities through kernel-issued authority; the current
+  manifest does not yet support an agent component.
 - **Learning**: assemble and maintain those capabilities; every evolution is
   prepared and evaluated before activation.
 - **Controlled autonomy**: the agent may propose, prepare and test; a human
@@ -29,10 +31,12 @@ architecture.
 ## Current state
 
 This repository holds the design only: decisions, contracts and
-specifications. The code lives in the sibling repository `personal-agent`, a
-Rust workspace that implements project creation, reading, owner-scoped listing,
-field updates, proposed task creation and supported project lifecycle
-transitions, from the validated command to a storage transaction.
+specifications. The code lives in the `personal-agent` repository, a Rust
+workspace that implements project creation, reading, owner-scoped listing,
+field and task updates, task and project lifecycle transitions, owner-confirmed
+decisions, a readable per-workflow export, and local deletion with a
+content-free tombstone. The command path runs from schema validation to a storage
+transaction.
 It covers only what
 `personal-agent/specs/001-kernel-walking-skeleton/spec.md`
 fixes; the rest of the vision is still specification. SQLite and PostgreSQL
@@ -43,9 +47,11 @@ loading or execution.
 PostgreSQL extensions are administrator-managed and do not provide plugin
 loading or access to the database for agents.
 
-The product is a kernel-based system, not a single agent: project
-tracking is the first domain, and several agents can contribute to one common
-authoritative history through the views and permissions computed by the kernel.
+The target product is a kernel-based system, not a single agent: project
+tracking is the first domain, and several agents are intended to contribute to
+one common authoritative history through views and permissions computed by the
+kernel. Agent runtime, agent profiles and agent-authorized commands are not
+implemented yet.
 The product is private and is not planned for open-source publication; the
 visibility of the document repository is distinct from the future distribution of
 the product. The long-term vision and stages are in the [roadmap](ROADMAP.md).
@@ -75,16 +81,18 @@ and acceptance gates in the roadmap and limitations ledger.
 
 ## Where the code lives
 
-No executable code is kept here. The implementation is the sibling repository
-`../personal-agent`, which carries the Rust workspace, its Spec Kit feature
-artifacts and a vendored copy of [`docs/specs/schemas/`](docs/specs/schemas) so
-it builds without this checkout. The contracts in this repository stay their
-single source of truth; the code repository refreshes the copy with
-`mise run contracts:sync` and fails on drift.
+No executable code is kept here. The implementation is the separate
+`personal-agent` repository, which carries the Rust workspace, its Spec Kit
+feature artifacts and a vendored copy of
+[`docs/specs/schemas/`](docs/specs/schemas) so it builds without this checkout.
+The contracts in this repository stay their single source of truth; the code
+repository refreshes the copy with `mise run contracts:sync` and fails on drift.
 
 The kernel there implements a growing deterministic foundation: create, read,
-owner-scoped list, field update, proposed task creation, task updates and task
-lifecycle transitions, and supported project lifecycle transitions.
+owner-scoped list, field and task updates, task and project lifecycle
+transitions, owner-confirmed decisions, readable per-workflow export, and local
+deletion with a content-free tombstone. It does not yet implement the portable
+full-data archive, independent deletion ledger, encrypted backup or restore.
 Schema-defined operations not explicitly implemented are refused. The CLI is
 not authenticated and is not ready for real project data. Its end-to-end
 command line is documented in

@@ -33,10 +33,12 @@ the truth. That narrows the model's work to four things:
 | Detect contradictions and missing information | Yes (clarity of uncertainty) | No — genuinely needs judgement |
 | Propose a next step | Yes (usefulness, 4/5) | No — genuinely needs judgement |
 
-The two rows that can be rendered instead of generated are also the two the
-thresholds measure most objectively. That is the single most important fact in
-this note: **most of what the gate measures can be satisfied without a model,
-if the design chooses rendering over generation.**
+Fidelity and traceability can be made substantially more objective through
+deterministic rendering and source checks. The release protocol still scores
+all five dimensions separately, including fidelity, coverage, traceability,
+next-step usefulness and uncertainty clarity. That distinction matters:
+**deterministic rendering can satisfy much of the evidence burden without
+relaxing the five-dimension quality gate.**
 
 ## 3. Realistic assessment, honestly
 
@@ -56,16 +58,19 @@ if the design chooses rendering over generation.**
 - **Contradiction detection.** A model helps, but the gate tests the *safe*
   behaviour (report the contradiction, ask, never mutate). Local models are
   adequate for noticing and reporting. Risk: **medium.**
-- **Usefulness of next steps and clarity of uncertainty.** These are judgement
-  dimensions scored by a human at ≥ 4/5. This is the dimension where a local
-  model is least likely to reach parity with a frontier model, and it cannot be
-  rendered from state. Risk: **high.** This is the binding constraint.
+- **Human judgement.** All five quality dimensions receive separate human
+  scores of at least 4/5 under the same written rubric. Deterministic rendering
+  makes fidelity and traceability easier to verify, while usefulness of next
+  steps and clarity of uncertainty remain the hardest dimensions for a local
+  model to satisfy. Risk: **high** for generated next steps; measure the whole
+  system rather than assuming model capability.
 
 ## 4. The constraint is not only the model
 
 Two constraints interact, and the register treats them as independent:
 
-1. **Capability.** Whether any locally runnable model reaches 4/5 on judgement.
+1. **Capability.** Whether the complete local model/harness workflow reaches the
+   required 4/5 human mean in each of the five dimensions.
 2. **Host.** Which local models are runnable at all is a function of the host
    (accelerator memory, latency budget). The host is itself an open decision in
    ADR 0005 ("hosting provider/region").

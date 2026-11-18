@@ -54,7 +54,7 @@ These principles apply at every horizon:
 
 | Horizon | Product outcome | Main work | Exit evidence |
 |---|---|---|---|
-| **Now — deterministic kernel foundation** | A reviewable local command path with authoritative project state | Continue the Rust kernel slice: validated project commands, owner-scoped reads, explicit transitions, atomic SQLite and PostgreSQL adapters, idempotency and revision checks; keep authentication, UI, agents, modules and external effects out until their contracts are implemented | Kernel behavior conforms to schemas and transition rules; persistence and conflict tests pass; limitations are accurately documented; no claim of pilot readiness or authorization for real project data |
+| **Now — deterministic kernel foundation** | A reviewable local command path with authoritative project state | Continue the Rust kernel slice: validated project commands, owner-scoped reads, explicit transitions, atomic SQLite persistence and an optional PostgreSQL adapter; keep authentication, UI, agents, modules and external effects out until their contracts are implemented | Kernel behavior conforms to schemas and transition rules; persistence and conflict tests pass; limitations are accurately documented; no claim of pilot readiness or authorization for real project data |
 | **0–1 year — dependable local foundation** | A private single-owner agent system with shared authoritative history and reliable project tracking | Establish authenticated owner identity and agent provenance; kernel-built history projections; SQLite migrations; local interface; export/delete/backup/recovery; schema and transition conformance; evaluate a bounded model/harness only with synthetic data and zero-spend access | Acceptance and security gates pass; agents read/write only through kernel grants; shared history remains coherent and attributed; backup restoration and deletion recovery are demonstrated; no unapproved effects |
 | **1–5 years — controlled capability platform** | A maintainable personal system with replaceable models, plugins and specialized agent workers, and optional stronger owner-controlled hardware | Add a tested harness, agent profiles, capability broker, versioned package registry and rollback; isolate executable workers; add integrations one at a time; evaluate local and approved hosted models on the same corpus; preserve export/import across storage changes | Each agent/plugin/integration has narrow grants, provenance, version compatibility, adversarial and task evaluations, budget/stop behavior, rollback and measured resource limits; no worker writes around the kernel |
 | **5–10 years — broader personal infrastructure, if wanted** | A durable system that can use better hardware, modalities and trusted devices without losing one policy authority | Revisit multi-device synchronization, independent agent identities, delegated work, key rotation, recovery, backup regions, and conflict semantics; adopt mature inter-agent standards through adapters; replace single-host storage only when measurements justify it | Concurrent effects and revocations remain auditable and recoverable; cross-device policy is consistent; standards can evolve without replacing internal authority; operational complexity is justified by demonstrated use |
@@ -84,6 +84,9 @@ Resolve these questions before enabling the relevant surface:
 - the audit/event fields, redaction policy, diagnostics, and trace lifetime;
 - export, deletion, backup and restore, including the independent deletion
   ledger required by the persistence specification.
+- acceptance of the deletion availability trade-off: if the protected
+  independent ledger target is unavailable, deletion must fail closed and the
+  user must be told that no local purge occurred; verify this before real data.
 
 The executable module sandbox, external secrets broker, remote OIDC provider,
 multi-device synchronization, and deployment vendor do not block a
@@ -105,9 +108,11 @@ first slice that excludes model assistance.
    list/read, revision-guarded mutations and explicit state transitions for
    projects and tasks. Keep unsupported operations refused; do not infer
    behavior from the schema alone.
-3. **Add recovery before relying on data.** Ordered migrations are implemented;
-   finish export, the deletion ledger, backup, and restore exercises before real
-   project data is entrusted to the application.
+3. **Add recovery before relying on data.** Ordered migrations, readable
+   per-workflow export and local deletion with a content-free tombstone are
+   implemented. Complete portable full-data archive/import, the independent
+   deletion ledger, protected backups and restore exercises before real project
+   data is entrusted to the application.
 4. **Add an authenticated local interface.** Bind identity to a verified owner
    session instead of trusting command-supplied principal identifiers; expose
    distinct validation, conflict and storage-failure outcomes.

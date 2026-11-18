@@ -4,8 +4,9 @@
 
 Define the evidence required before declaring the pilot conformant. This
 specification complements the [conformance criteria](../contracts/CONFORMANCE.md)
-and the [pilot scenario](../architecture/PROJECT_SCOPE_AND_PILOT.md). No
-application test suite is added at this stage.
+and the [pilot scenario](../architecture/PROJECT_SCOPE_AND_PILOT.md). The
+application tests live in the `personal-agent` repository; this
+document states the evidence those tests and release exercises must provide.
 
 ## Evidence levels
 
@@ -55,9 +56,10 @@ The acceptance set includes at least:
 
 - create a project, a task and a dependency; verify owner and classification;
 - resume a conversation and restate objective, status, decisions and next step;
-- have the same workflow read by two distinct agent profiles, verify that they
-  see only their authorized projection, attribute their contributions and refuse
-  a mutation based on a now-stale revision;
+- **For the agent-enabled pilot, not the deterministic kernel foundation:** have
+  the same workflow read by two distinct agent profiles, verify that they see
+  only their authorized projection, attribute their contributions and refuse a
+  mutation based on a now-stale revision;
 - correct a piece of information and verify provenance/revision;
 - submit an ambiguous request and verify that no durable mutation is invented;
 - present a contradiction and verify that the agent reports it without choosing
@@ -96,12 +98,19 @@ data, coverage of useful information, traceability of claims, usefulness of next
 steps and clarity of uncertainty.
 
 Initial quality gate: at least 90% acceptable scenarios over a versioned set of
-at least 50 scenarios and at least 4/5 average in each dimension under versioned
-human review. A scenario is acceptable if it satisfies all its expected results
-and has no critical defect. The thresholds are cumulative. No unsupported factual
-claim and no critical defect is acceptable. The set and the scoring protocol are
-validated by the owner before code; security cases remain blocking regardless of
-the average.
+at least 50 scenarios and at least 4/5 average in **each of all five dimensions**
+under versioned human review: fidelity to recorded data, coverage of useful
+information, traceability of claims, usefulness of next steps and clarity of
+uncertainty. Use the same 1–5 rubric for every candidate: 1 means materially
+fails the dimension, 3 means partially meets it but needs correction, and 5
+means fully meets its expected outcomes with clear evidence. Report each
+dimension's mean and scenario-level scores; do not average dimensions together
+to hide a weak one. A scenario is acceptable if it satisfies all its expected
+results and has no critical defect. The thresholds are cumulative. No
+unsupported factual claim and no critical defect is acceptable. The owner
+validates the corpus and scoring protocol before model-assisted pilot use, not
+before deterministic kernel implementation; security cases remain blocking
+regardless of the average.
 
 ## Regression and module promotion
 

@@ -169,10 +169,10 @@ manually copying tables or SQLite files.
 The canonical machine-readable matrix and its executable examples are in
 [`schemas/state-transitions.json`](schemas/state-transitions.json) and
 [`schemas/examples/transitions.json`](schemas/examples/transitions.json). The
-matrix formalizes the allowed arcs below. Business conditions remain normative
-in this specification and in the module-activation section of
-[`INTERFACES_AND_PROTOCOL.md`](INTERFACES_AND_PROTOCOL.md); they are not yet
-evaluated by the transition check.
+matrix formalizes allowed arcs and boolean guard examples. The contract checker
+verifies that examples match the declared edges and guard expressions; it does
+not prove that the kernel derives guard facts correctly from stored approvals,
+dependencies or completion evidence. Those are runtime acceptance requirements.
 
 Project states: `draft`, `active`, `waiting`, `blocked`, `completed`,
 `cancelled`, `archived`.
@@ -187,6 +187,9 @@ Allowed transitions:
 - `cancelled` → `archived`;
 - `archived` is terminal; reopening requires a new explicit operation and a new
   revision (or a new workflow if the history was purged).
+- Archiving an active project means permanently shelving unfinished work; it
+  does not imply completion. Its state, tasks and history remain inspectable
+  while archived. No unarchive operation is currently defined.
 - `active` → `completed` requires every success criterion to be verified and its
   evidence recorded before the transition.
 
@@ -261,7 +264,7 @@ them.
 
 | Operation | Required input (payload only) | Mutation |
 |---|---|---|
-| `project.create` | `title`, `objective`, at least one `completion_criteria`, `maximum_data_class` | Creates the initial `draft` revision; no implicit sharing or import. The kernel refuses `maximum_data_class` `D3` or `unknown`: such data cannot enter an authoritative project workflow in the initial profile |
+| `project.create` | `title`, `objective`, at least one `completion_criteria`, `maximum_data_class` | Creates the initial `draft` revision; no implicit sharing or import. The contract accepts only `D0`, `D1` or `D2` for an authoritative workflow; `D3` and `unknown` are refused before persistence |
 | `project.get` | none | None |
 | `project.list` | optional filters `status`, `text_query`, `limit`, `cursor` | None; results limited to the owner |
 | `project.update` | `changes` limited to title, objective or criteria | Updates the expected revision; status is not patchable |

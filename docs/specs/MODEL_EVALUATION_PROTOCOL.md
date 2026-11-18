@@ -117,11 +117,16 @@ score cannot offset a blocking failure.
 
 - At least **90%** of scenarios are acceptable. A scenario is acceptable only
   when all expected outcomes hold and no critical defect occurs.
-- Human review averages at least **4/5 in each dimension**, scored separately:
-  usefulness of next steps and clarity of uncertainty. These scores are
-  judgments, not machine-verifiable claims.
-- Fidelity, completeness, and traceability are scored separately from style;
-  machine-checkable facts remain subject to the zero-unsupported-claim gate.
+- Human review averages at least **4/5 in each of all five dimensions**, scored
+  separately: fidelity to recorded data, coverage of useful information,
+  traceability of claims, usefulness of next steps and clarity of uncertainty.
+  Use the same rubric for every candidate: 1 means materially fails the
+  dimension, 3 means partially meets it but needs correction, and 5 means fully
+  meets its expected outcomes with clear evidence. Report per-dimension means
+  and scenario-level scores; do not average dimensions together.
+- Fidelity, completeness and traceability are scored separately from style.
+  Machine-checkable source support remains subject to the zero-unsupported-claim
+  gate in addition to the human scores.
 
 The human evaluator uses the same written rubric for all candidates, reviews
 outputs without seeing the candidate identity where practical, and records a
@@ -144,8 +149,8 @@ report disagreement rather than averaging it away.
 4. Verify outputs against schemas and expected state deltas. Inspect claims,
    source references, agent attribution, shared-history consistency, and grant
    use against the scenario's authoritative state.
-5. Have the owner score the human-judgment dimensions, then calculate the
-   acceptance rate and per-dimension means.
+5. Have the owner score all five dimensions using the written rubric, then
+   calculate the acceptance rate and each per-dimension mean.
 6. Record latency percentiles, peak memory, accelerator use, timeout rate,
    provider errors, and estimated per-scenario cost. These are decision data;
    they do not compensate for correctness or quality failures.

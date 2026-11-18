@@ -47,6 +47,13 @@ plugin/capability package. The architecture now distinguishes that package from
 the agent profiles and components it contains; the contracts will be aligned at
 the stage planned in [the ADR roadmap](ADR_ROADMAP.md).
 
+The current `ModuleManifest` v1 does **not** declare `agent` as a component
+type, and there is no canonical `AgentProfile` or invocation schema yet. Agent
+profiles are an architectural target, not an installable or executable plugin
+component in the current kernel foundation. Do not package, activate or run an
+agent through this manifest until the agent profile, invocation, provenance and
+lifecycle contracts have been separately specified and accepted.
+
 A plugin is a **versioned package** of declarative components and, when
 necessary, executable workers. The package may contain several component types,
 but each component declares separately its contract, provenance, dependencies,

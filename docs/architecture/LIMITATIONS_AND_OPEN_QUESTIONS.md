@@ -1,6 +1,6 @@
 # Limitations and open questions
 
-**Status:** living decision and readiness ledger. Updated 2026-11-03.
+**Status:** living decision and readiness ledger. Updated 2026-11-14.
 **Purpose:** distinguish genuine gaps from choices already settled, work that
 needs evidence, and features deliberately deferred. The [decision register](DECISION_REGISTER.md)
 is the compact accepted/open decision index; this file tracks closure criteria.
@@ -29,7 +29,7 @@ to their source documents and the decision register.
 | Durable kernel | Rust stable, authority and policy in the kernel, provider-independent domain contracts | [ADR 0005](../adr/0005-initial-implementation-profile.md), [core and modules](CORE_AND_MODULES.md) |
 | Module trust boundary | Modules never receive implicit authority; executable modules stay outside the privileged kernel and use versioned protocols | [System spec](../specs/SYSTEM_SPEC.md), [module protocol](../contracts/MODULE_PROTOCOL.md) |
 | Contract validation | JSON Schema Draft 2020-12; transitions, guards, examples and expected rejection reasons are machine-readable | [Schemas](../specs/schemas/), [contract examples](../specs/schemas/examples/README.md) |
-| Persistence semantics | SQLite is the initial local store and PostgreSQL is an alternative adapter; mutation, idempotency, revision checks and ordered checksummed migrations are implemented, while crash recovery, export, deletion and restoration remain open | [State and persistence](../specs/STATE_AND_PERSISTENCE_SPEC.md), [transaction protocol](../specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md) |
+| Persistence semantics | SQLite is the initial local store; PostgreSQL is an optional adapter not yet approved for real-data use. Atomic mutations, idempotency, revision checks, ordered migrations, readable workflow export and local deletion with a content-free tombstone are implemented. Portable archive/import, the independent deletion ledger, backup and restore remain open | [State and persistence](../specs/STATE_AND_PERSISTENCE_SPEC.md), [transaction protocol](../specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md) |
 | Learning | Means controlled preparation, evaluation, owner approval, activation and rollback of capabilities; no autonomous kernel or permission changes | [Capability lifecycle](LEARNING_AND_CAPABILITY_LIFECYCLE.md), [pilot scope](PROJECT_SCOPE_AND_PILOT.md) |
 | Model use now | NVIDIA NIM hosted API is only an evaluation candidate for synthetic data; no paid use or real project data | [Model evaluation protocol](../specs/MODEL_EVALUATION_PROTOCOL.md), [deployment profile](DEPLOYMENT_AND_MODEL_DECISIONS.md) |
 | Growth approach | Preserve replaceable boundaries, portable data and migration paths; add remote hosting, sync or multi-user behavior only after a concrete need | [Roadmap](../../ROADMAP.md) |
@@ -46,9 +46,9 @@ the profile and close these deployment and operational gates before pilot use.
 | Database schema migrations | The ordered, checksummed, forward-only runner is implemented for both adapters; still rehearse backup-before-migration and restore-from-backup on a real database before pilot use | Durable data cannot be entrusted to an evolving schema without a proven recovery rule |
 | Rust workspace and schema validation | The workspace and Draft 2020-12 validator are selected and canonical examples pass; keep input-size/depth limits under review before exposing a network-facing interface. | A schema check alone does not bound all resource use at an external trust boundary. |
 | First user interaction flows | Implement the local interface's correction, clarification, approval and error flows; approve/reject is reserved for model proposals or later capabilities. | The CLI is an engineering adapter, not the intended owner-facing interface. |
-| Shared history and agent attribution | `KernelCommand.origin` is validated for completeness (non-owner needs `actor_id` + `actor_version`, agent also `proposal_ref`) and `trace_id`/`proposal_ref` are persisted on each event. Still define the `AgentProfile` and kernel-issued invocation contract, per-invocation projections, and distinct agent identity/version before agent execution. | No agent runtime or agent-authorized command path is implemented. |
+| Shared history and agent attribution | The command envelope validates non-owner `origin` fields and the store retains proposal attribution. The wire `WorkflowEvent` and readable export do not yet expose structured agent identity/version and `proposal_ref`. Define `AgentProfile`, the kernel-issued invocation contract and per-invocation projections, then complete event/export provenance before agent execution. | No agent runtime or agent-authorized command path is implemented. The deterministic kernel foundation is not the agent-enabled pilot. |
 | Audit and diagnostics details | Review the proposed event fields, trace correlation, redaction, 30-day operational-log retention, and local-only diagnostics export | Existing policy says what to log, but operational diagnosis needs a precise first profile |
-| Export, deletion and recovery | `project.export` and a local `project.delete` that purges one workflow with a content-free tombstone and a minimal receipt are implemented. Until an approval mechanism issues confirmation tokens, the kernel requires `confirmation_id` to equal the target `workflow_id`. Still implement the portable archive, the independent durable deletion ledger, encrypted backups and clean-location restore procedure before storing real data. | SQLite transactions do not by themselves satisfy portability, deletion or recovery requirements. |
+| Export, deletion and recovery | `project.export` produces a readable per-workflow document; it is not the portable archive. A local `project.delete` purges one workflow and retains a content-free tombstone and minimal receipt. Until an approval mechanism issues confirmation tokens, the kernel requires `confirmation_id` to equal the target `workflow_id`; this is development-only and is not owner confirmation. Implement the portable archive/import, independent durable deletion ledger, encrypted backups and clean-location restore procedure before storing real data. | Local persistence operations do not by themselves satisfy portability, secure deletion policy or recovery requirements. |
 
 ## Validate before real project data or pilot use
 
@@ -59,6 +59,7 @@ These are evidence gates, not documentation-only decisions.
 | Laptop storage protection | Verify full-disk encryption and prove the owner can reboot and recover access |
 | Independent backup | Select a separate physical backup target; encrypt it; back up a consistent snapshot from the selected adapter and the deletion ledger |
 | Restore and deletion | Restore into a clean location, apply the newest deletion ledger before opening service, and meet the documented RPO/RTO targets |
+| Deletion availability trade-off | Make the protected ledger unavailable; verify deletion fails closed, the local workflow remains intact, and the owner-facing interface clearly reports that no purge occurred; record owner acceptance before real-data use |
 | Model-assisted capability | Before enabling it, run the exploratory synthetic batch and, if justified within free quota, the frozen 50-case evaluation; record model, prompt, rubric, host, quality, latency, and errors |
 | Security behavior | Demonstrate all blocking security and transition cases at 100%; a design statement is not proof of a running system |
 | Release and recovery procedure | Record versions, backup, rollback, owner shutdown and recovery steps; rehearse them before relying on the pilot |
@@ -152,11 +153,14 @@ evolution without promising that every capability will be built.
 ## Readiness status
 
 The deterministic kernel foundation is authorized and under implementation;
-the system is **not pilot-ready**. Its CLI trusts a caller-provided principal,
-several schema operations remain unimplemented, and migrations, authenticated
-UI, export, deletion, backup and restore are absent. Do not use it as the
-authoritative store for real project data. The 50-case corpus remains a separate
-gate before any model-assisted capability.
+the system is **not pilot-ready**. Its CLI trusts a caller-provided principal
+and several schema operations remain unimplemented. A readable workflow export
+and local deletion with a tombstone exist, but there is no authenticated owner
+interface, portable archive/import, independent deletion ledger, encrypted
+backup or tested restore. The current deletion confirmation is not owner
+authentication. Do not use the implementation as the authoritative store for
+real project data. The 50-case corpus remains a separate gate before any
+model-assisted capability.
 
 Update this ledger and the [decision register](DECISION_REGISTER.md) when these
 gates close or their scope changes. Application implementation and pilot

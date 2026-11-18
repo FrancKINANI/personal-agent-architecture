@@ -167,6 +167,15 @@ The kernel produces a `CommandDecision` with `request_id`, `status`, `intent`,
 request or proposal does not modify authoritative state. A `completed` response
 includes the new revision and the persistent event, where applicable.
 
+If a command's commit outcome cannot be returned with certainty, the kernel
+returns `status: failed` with an `Error` whose code is `state_uncertain`. The
+caller resolves this outcome with one lookup by the same `command_id`. If a
+committed record exists, the caller returns its stored outcome. For an ordinary
+local transaction, if no record exists, the caller may retry the exact command
+with the same `command_id`; for deletion, it must first consult and reconcile
+the independent deletion ledger. Never use a new `command_id` or blindly replay
+the mutation. A resolved replay returns the original stored outcome.
+
 `project.complete` requires a `completion_evidence` per current criterion:
 `criterion_index` (the index in the expected revision's criteria array) and at
 least one `source_ref`. The indexes must form exactly `0..N-1` without
