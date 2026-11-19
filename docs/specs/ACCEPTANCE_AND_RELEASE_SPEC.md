@@ -75,8 +75,8 @@ The acceptance set includes at least:
   with an expired, revoked or other-digest approval;
 - export a workflow and verify that no other workflow, token or secret leaks;
 - create the portable archive and verify its manifest: every file's SHA-256
-  matches, the record counts match the files, no approval, tombstone or command
-  journal is inside, and another owner's data is absent;
+  matches, the record counts match the files, no approval record, tombstone or
+  command journal is inside, and another owner's data is absent;
 - issue a deletion approval and verify that only the exact workflow and revision
   it names can consume it, that a second use is refused, that an expired or
   pre-dated token is refused, and that the workflow survives every refusal;

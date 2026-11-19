@@ -322,10 +322,19 @@ declares `archive_version` (`1.0`), the creation time, the producer, the record
 counts, the highest data class present, and one `{path, sha256, bytes}` entry per
 file. The sums detect corruption; they do not authenticate the sender.
 
-The archive contains no secret, session, grant, live approval, deletion
-tombstone or command journal, and this slice has no attachments. Approvals and
-tombstones are deliberately absent: a restore must not reactivate a
-confirmation, and deletion evidence is the job of the independent ledger.
+The archive contains no secret, session, grant, approval *record*, deletion
+tombstone or command journal, and this slice has no attachments. Tombstones are
+deliberately absent: deletion evidence is the job of the independent ledger.
+The record files are the workflow history verbatim, so an `approval.issued`
+event archived while its approval was pending still describes that approval —
+identifier, scope and deadline — inside `events.json`. That is history, not a
+usable confirmation: nothing in the archive recreates a pending approval, and
+consuming one also requires the owner, the matching revision and an unexpired
+deadline. Import must preserve that distinction.
+
 Creation reads one consistent snapshot of the owner's history and appends no
 event; a repeated `command_id` therefore returns a fresh archive rather than a
-stored result, like any other read. Import is not implemented yet.
+stored result, like any other read. The produced name combines the creation
+instant with a digest of the contents, so two different archives never collide
+and a caller that trusts the suggested name cannot silently overwrite one with
+the other. Import is not implemented yet.
