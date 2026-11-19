@@ -90,9 +90,10 @@ repository refreshes the copy with `mise run contracts:sync` and fails on drift.
 
 The kernel there implements a growing deterministic foundation: create, read,
 owner-scoped list, field and task updates, task and project lifecycle
-transitions, owner-confirmed decisions, readable per-workflow export, and local
-deletion with a content-free tombstone. It does not yet implement the portable
-full-data archive, independent deletion ledger, encrypted backup or restore.
+transitions, owner-confirmed decisions, readable per-workflow export, the
+versioned whole-instance archive, a kernel-issued deletion confirmation and
+local deletion with a content-free tombstone. It does not yet implement archive
+import, the independent deletion ledger, encrypted backup or restore.
 Schema-defined operations not explicitly implemented are refused. The CLI is
 not authenticated and is not ready for real project data. Its end-to-end
 command line is documented in

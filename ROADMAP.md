@@ -109,9 +109,9 @@ first slice that excludes model assistance.
    projects and tasks. Keep unsupported operations refused; do not infer
    behavior from the schema alone.
 3. **Add recovery before relying on data.** Ordered migrations, readable
-   per-workflow export, a kernel-issued deletion approval and local deletion with
-   a content-free tombstone are implemented. Complete portable full-data
-   archive/import, the independent deletion ledger, protected backups and restore
+   per-workflow export, the versioned archive, a kernel-issued deletion approval
+   and local deletion with a content-free tombstone are implemented. Complete the
+   archive import, the independent deletion ledger, protected backups and restore
    exercises before real project data is entrusted to the application.
 4. **Add an authenticated local interface.** Bind identity to a verified owner
    session instead of trusting command-supplied principal identifiers; expose

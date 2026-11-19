@@ -60,6 +60,14 @@ reads at most `limit + 1` rows to determine whether to return `next_cursor`.
 Each page is internally consistent as one statement; pagination across separate
 requests is not a shared snapshot.
 
+`project.export` and `archive.create` are reads, not mutations: they open one
+read transaction that returns a single snapshot of the owner's history, append
+no event and write no `command_log` row, so their `command_id` buys no
+idempotency. In SQLite the deferred transaction is the snapshot; in PostgreSQL
+the adapter sets `REPEATABLE READ` for the same guarantee. An archive taken
+while another process mutates the store reflects the instant its snapshot
+began, never a half-applied revision.
+
 1. `BEGIN IMMEDIATE`. Take the write lock up front, before reading. In deferred
    mode a read-then-write transaction can fail on lock upgrade, and the
    retry logic that results is exactly where lost updates come from. The profile

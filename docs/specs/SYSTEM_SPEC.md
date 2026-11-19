@@ -282,6 +282,7 @@ them.
 | `project.export` | `format` (`markdown` or `json`) | No mutation and no event. Renders the single authorized workflow (state, tasks, decisions, versions, classes, events) for its owner; an agent-originated command is refused. This readable export is not the portable versioned archive |
 | `approval.issue` | none | Owner-only. Loads the target workflow, requires the envelope `expected_revision` to match, binds an `approval_id` to that revision and records `approval.issued`; it does not mutate the workflow. The action approved in this profile is `project.delete` |
 | `project.delete` | `confirmation_id` = `approval_id` | Local destruction. The approval must be pending, unexpired, owner-scoped and bound to this workflow and revision; the store consumes it atomically with the purge. Keeps a content-free tombstone, the consumed approval and a minimal receipt; the off-host deletion ledger and the backup purge remain gated |
+| `archive.create` | none | No mutation and no event. Renders one owner's whole instance as the portable archive of ADR 0005: a ZIP container with a manifest and JSON records; refuses a non-owner origin. It is not a workflow export, and it names no target on the envelope |
 
 `approval.issue` is the only way to obtain a `confirmation_id`. It returns a
 `pending` approval that describes the action, the target, the impact level and
@@ -300,9 +301,31 @@ matching in both available storage adapters. The result carries
 `workflows` and `next_cursor`; a missing cursor means there are no more results.
 Each page is a separate read and is not a snapshot across concurrent changes.
 
-`project.create` receives neither a target workflow nor an expected revision.
-Every other operation that acts on a stored workflow requires `workflow_id`;
-mutations, `project.delete` and `approval.issue` also require
+`project.create` and `archive.create` receive no target workflow and no expected
+revision. Every other operation that acts on a stored workflow requires
+`workflow_id`; mutations, `project.delete` and `approval.issue` also require
 `expected_revision`, while reads ignore it. A natural-language command that
 cannot be translated unambiguously into a valid input returns
 `needs_clarification`; it never bypasses this contract.
+
+### Portable archive
+
+`archive.create` is the management operation that makes the owner's data
+portable, distinct from `project.export`: the export is a readable document
+about one workflow, the archive is the complete, re-importable instance.
+
+The archive is a ZIP container holding a `manifest.json` conforming to
+`ArchiveManifest` and one JSON file per record type, each an array of canonical
+documents: `workflows.json` holds `WorkflowState` documents (state, tasks,
+decisions) and `events.json` holds `WorkflowEvent` documents. The manifest
+declares `archive_version` (`1.0`), the creation time, the producer, the record
+counts, the highest data class present, and one `{path, sha256, bytes}` entry per
+file. The sums detect corruption; they do not authenticate the sender.
+
+The archive contains no secret, session, grant, live approval, deletion
+tombstone or command journal, and this slice has no attachments. Approvals and
+tombstones are deliberately absent: a restore must not reactivate a
+confirmation, and deletion evidence is the job of the independent ledger.
+Creation reads one consistent snapshot of the owner's history and appends no
+event; a repeated `command_id` therefore returns a fresh archive rather than a
+stored result, like any other read. Import is not implemented yet.

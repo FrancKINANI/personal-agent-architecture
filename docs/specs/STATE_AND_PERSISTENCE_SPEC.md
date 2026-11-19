@@ -84,11 +84,15 @@ pilot has no external effects; this rule is required before adding a connector.
   scoped to one workflow. The portable, versioned archive below is a distinct
   management operation.
 - A complete export must allow moving the data to another instance or engine. It
-  follows the format defined in [ADR 0005](../adr/0005-initial-implementation-profile.md):
+  follows the format defined in [ADR 0005](../adr/0005-initial-implementation-profile.md)
+  and specified in [the system specification](SYSTEM_SPEC.md#portable-archive):
   a versioned ZIP archive, a UTF-8 JSON manifest, structured records conforming
-  to the schemas, attachments with SHA-256 sums and no secret/session/active
-  grant. The sums detect corruption; they do not prove the sender's identity.
-  Transformations required by a migration are versioned and documented.
+  to the schemas, attachments with SHA-256 sums (none exist in this slice) and no
+  secret/session/active grant. The sums detect corruption; they do not prove the
+  sender's identity.
+  Transformations required by a migration are versioned and documented. The
+  archive is produced from one consistent read snapshot and holds no approval,
+  tombstone or command journal, so a restore cannot reactivate a confirmation.
 - The archive may contain D2 data; it must be protected during generation,
   download and storage. The encryption format or mechanism is a gate before
   storing real data; no proprietary cryptography will be designed.
