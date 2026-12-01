@@ -77,6 +77,11 @@ The acceptance set includes at least:
 - create the portable archive and verify its manifest: every file's SHA-256
   matches, the record counts match the files, no approval record, tombstone or
   command journal is inside, and another owner's data is absent;
+- inspect a container and verify that it is refused when one byte of a record
+  changed, when an undeclared entry was added, when a count or the data class
+  lies, when an event lost its workflow or its sequence, and when the manifest
+  leaves the contract — each refusal naming the offending entry and proving that
+  the reported container digest equals the file digest computed independently;
 - issue a deletion approval and verify that only the exact workflow and revision
   it names can consume it, that a second use is refused, that an expired or
   pre-dated token is refused, and that the workflow survives every refusal;

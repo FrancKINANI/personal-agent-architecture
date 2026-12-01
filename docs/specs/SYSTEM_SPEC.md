@@ -337,4 +337,42 @@ event; a repeated `command_id` therefore returns a fresh archive rather than a
 stored result, like any other read. The produced name combines the creation
 instant with a digest of the contents, so two different archives never collide
 and a caller that trusts the suggested name cannot silently overwrite one with
-the other. Import is not implemented yet.
+the other.
+
+### Archive verification
+
+A container is untrusted input. Before any restore trusts it, one verification
+pass derives every fact from the bytes instead of believing the manifest:
+
+- `manifest.json` satisfies `ArchiveManifest`, including the version constant;
+- the container holds exactly the entries the manifest covers, once each, and
+  nothing else — an omitted entry is data no sum protects, a repeated path hides
+  one of the two;
+- every declared file is present, with the declared size and SHA-256;
+- every record satisfies its canonical document, as bytes the kernel could have
+  written itself;
+- the declared counts equal the number of records actually held;
+- every event belongs to an archived workflow, and each workflow's events are
+  numbered `1..n` with no gap and no repeat, so the history can stand alone;
+- the declared `maximum_data_class` is at least the class of the records: a
+  class may be raised but never lowered, otherwise D2 content could be filed
+  where D2 is not allowed.
+
+Verification is a local check, not a protocol command: it concerns bytes on a
+filesystem, needs no principal, revision or stored state, and the kernel never
+receives a file handle. It reports the manifest facts, one verified entry per
+file, and the digest and size of the container itself.
+
+It does **not** establish authenticity. The sums detect corruption and
+accidental mismatch; anyone can rebuild a self-consistent archive. A recipient
+who cares whether the file is the expected one compares the reported container
+digest against a value received out of band.
+
+The reader performs no decompression: it accepts the stored entries that
+creation writes, and refuses a container whose entries use a compression method
+it does not implement, naming the method. A copy re-packed by another tool with
+its usual compression is therefore refused rather than read, which is a
+limitation of the current reader, not a verdict on the records.
+
+Import is not implemented yet; verification exists so that the step which writes
+the records has a gate to pass first.
