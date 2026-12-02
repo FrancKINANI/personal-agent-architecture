@@ -368,6 +368,17 @@ accidental mismatch; anyone can rebuild a self-consistent archive. A recipient
 who cares whether the file is the expected one compares the reported container
 digest against a value received out of band.
 
+The reader is bounded, because its input is hostile until proven otherwise. It
+refuses a container larger than 32 MiB, one holding more than 8 entries, a
+manifest larger than 4 MiB, and any single record file larger than 8 MiB. The
+entry count is checked before any entry name is read, and each file is read
+through a hard limit rather than trusted to match its declared size. Creation
+applies the same ceilings, so the kernel never writes a container its own
+reader would refuse. These are published constants (`MAX_CONTAINER_BYTES`,
+`MAX_ENTRIES`, `MAX_MANIFEST_BYTES`, `MAX_RECORD_BYTES`); raising them is a
+decision, not a tuning knob. The CLI additionally checks the file size before
+reading, so an oversized file is refused without being loaded into memory.
+
 The reader performs no decompression: it accepts the stored entries that
 creation writes, and refuses a container whose entries use a compression method
 it does not implement, naming the method. A copy re-packed by another tool with

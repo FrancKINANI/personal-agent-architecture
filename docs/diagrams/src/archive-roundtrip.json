@@ -1,0 +1,258 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Portable Archive: Create and Verify",
+    "subtitle": "Creation writes one container; verification trusts only its bytes; import is not built",
+    "output": "docs/diagrams/archive-roundtrip.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/FrancKINANI/personal-agent.git",
+      "provider": "github",
+      "revision": "fff7eaef7f9ed3160f93bb96bbb0597623632bbe",
+      "link_mode": "web"
+    }
+  },
+  "lanes": [
+    {
+      "id": "create",
+      "label": "Read, seal, write"
+    },
+    {
+      "id": "verify",
+      "label": "Verify the bytes"
+    },
+    {
+      "id": "refuse",
+      "label": "Refuse",
+      "variant": "exception"
+    }
+  ],
+  "groups": [
+    {
+      "id": "creating",
+      "label": "archive.create",
+      "lane": "create",
+      "fromCol": 1,
+      "toCol": 2,
+      "variant": "emphasis"
+    },
+    {
+      "id": "verifying",
+      "label": "archive.inspect",
+      "lane": "verify",
+      "fromCol": 3,
+      "toCol": 4,
+      "variant": "security"
+    }
+  ],
+  "mainPath": [
+    "snapshot",
+    "records",
+    "manifest",
+    "container",
+    "verify",
+    "verified"
+  ],
+  "nodes": [
+    {
+      "id": "snapshot",
+      "lane": "create",
+      "col": 0,
+      "type": "database",
+      "label": "One read snapshot",
+      "sublabel": "owner's workflows and events",
+      "tag": "BEGIN DEFERRED",
+      "sources": [
+        {
+          "path": "crates/store/src/sqlite.rs",
+          "line": 2001,
+          "end_line": 2007,
+          "label": "snapshot transaction"
+        }
+      ],
+      "width": 152
+    },
+    {
+      "id": "records",
+      "lane": "create",
+      "col": 1,
+      "type": "backend",
+      "label": "Canonical records",
+      "sublabel": "WorkflowState + WorkflowEvent",
+      "tag": "JSON",
+      "sources": [
+        {
+          "path": "crates/kernel/src/archive.rs",
+          "line": 333,
+          "end_line": 340,
+          "label": "serialize the records"
+        }
+      ],
+      "width": 152
+    },
+    {
+      "id": "manifest",
+      "lane": "create",
+      "col": 2,
+      "type": "backend",
+      "label": "Manifest + SHA-256",
+      "sublabel": "counts, sizes, per-file digest",
+      "tag": "ArchiveManifest",
+      "sources": [
+        {
+          "path": "crates/kernel/src/archive.rs",
+          "line": 341,
+          "end_line": 359,
+          "label": "manifest and class check"
+        }
+      ],
+      "width": 152
+    },
+    {
+      "id": "container",
+      "lane": "create",
+      "col": 3,
+      "type": "database",
+      "label": "pad-archive-*.zip",
+      "sublabel": "stored entries only",
+      "tag": "archives v1.0",
+      "sources": [
+        {
+          "path": "crates/kernel/src/archive.rs",
+          "line": 361,
+          "end_line": 383,
+          "label": "ZIP writer"
+        }
+      ],
+      "width": 152
+    },
+    {
+      "id": "verify",
+      "lane": "verify",
+      "col": 3,
+      "type": "security",
+      "label": "Verify from the bytes",
+      "sublabel": "six checks on the bytes",
+      "tag": "never trusts the manifest",
+      "sources": [
+        {
+          "path": "crates/kernel/src/archive.rs",
+          "line": 102,
+          "end_line": 166,
+          "label": "inspect"
+        }
+      ],
+      "width": 152
+    },
+    {
+      "id": "verified",
+      "lane": "verify",
+      "col": 4,
+      "type": "external",
+      "label": "Verified",
+      "sublabel": "report and container digest",
+      "tag": "exit 0",
+      "sources": [
+        {
+          "path": "crates/app/src/main.rs",
+          "line": 143,
+          "end_line": 182,
+          "label": "inspect_archive"
+        }
+      ],
+      "width": 152
+    },
+    {
+      "id": "rejected",
+      "lane": "refuse",
+      "col": 3,
+      "type": "external",
+      "label": "Rejected",
+      "sublabel": "offending entry or field",
+      "tag": "exit 1",
+      "sources": [
+        {
+          "path": "crates/app/src/main.rs",
+          "line": 143,
+          "end_line": 182,
+          "label": "archive_rejected"
+        }
+      ],
+      "width": 152
+    }
+  ],
+  "edges": [
+    {
+      "from": "snapshot",
+      "to": "records",
+      "label": "one owner's rows",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "from": "records",
+      "to": "manifest",
+      "label": "count and digest",
+      "role": "main"
+    },
+    {
+      "from": "manifest",
+      "to": "container",
+      "label": "seal and write",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "from": "container",
+      "to": "verify",
+      "label": "re-read the bytes",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "from": "verify",
+      "to": "verified",
+      "label": "every invariant holds",
+      "role": "main"
+    },
+    {
+      "from": "verify",
+      "to": "rejected",
+      "label": "first defect, named",
+      "variant": "security",
+      "role": "error"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Create Reads, It Never Writes",
+      "items": [
+        "One consistent snapshot of one owner, inside a single read transaction",
+        "No row, no event, no stored result: the same command id yields a fresh archive",
+        "The suggested file name carries a content digest, so two archives never collide"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Verification Believes Only Bytes",
+      "items": [
+        "The manifest must parse, declare archives v1.0, an owner and a legal data class",
+        "The entry set must match exactly: once each, and nothing the manifest does not cover",
+        "Every declared size and SHA-256 must match the record file it names",
+        "Event counts, event history and the achieved data class must agree with the records"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Not Yet a Round Trip",
+      "items": [
+        "Import is not implemented: nothing writes a verified archive back into a store",
+        "An imported history must replay approval events as history, never as a usable confirmation",
+        "The container digest proves integrity, not authorship: a self-consistent archive is easy to rebuild"
+      ]
+    }
+  ]
+}

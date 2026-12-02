@@ -163,6 +163,26 @@ scope and the intent, not the identity of the caller. Do not use the
 implementation as the authoritative store for real project data. The 50-case
 corpus remains a separate gate before any model-assisted capability.
 
+Three implementation gaps sit under that boundary and are not yet closed:
+
+- The CLI accepts a caller-supplied `principal_id` and does not authenticate it,
+  so ownership is a claim the command makes about itself.
+- The optional PostgreSQL adapter has no transport security (`NoTls`): it
+  refuses every non-loopback host before opening a connection, so it can only
+  serve a local database until TLS support is added.
+- `archive.inspect` is bounded rather than trusting its input: it refuses a
+  container above 32 MiB, more than 8 entries, a manifest above 4 MiB and any
+  record file above 8 MiB, and the CLI checks the file size before reading, so
+  an oversized file is refused instead of being loaded. Creation applies the
+  same ceilings, so the kernel never writes a container it would refuse.
+
+Agent execution is not implemented, so its security controls wait until that
+boundary exists. When the runtime is introduced, prompt injection and excessive
+agency need explicit treatment, starting from the
+[OWASP prompt-injection guidance](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)
+and the
+[OWASP excessive-agency guidance](https://genai.owasp.org/llmrisk/llm062025-excessive-agency).
+
 Update this ledger and the [decision register](DECISION_REGISTER.md) when these
 gates close or their scope changes. Application implementation and pilot
 readiness are separate states.

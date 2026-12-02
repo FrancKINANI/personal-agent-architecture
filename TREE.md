@@ -51,6 +51,12 @@ personal-agent-architecture/
 │   │   ├── MODULE_MANIFEST.md
 │   │   ├── MODULE_PROTOCOL.md
 │   │   └── WORKFLOW_CONTRACT.md
+│   ├── diagrams/
+│   │   ├── README.md
+│   │   ├── project-lifecycle.html
+│   │   ├── command-path.html
+│   │   ├── archive-roundtrip.html
+│   │   └── persistence-erd.html
 │   └── specs/
 │       ├── README.md
 │       ├── ACCEPTANCE_AND_RELEASE_SPEC.md

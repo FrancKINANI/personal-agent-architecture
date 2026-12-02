@@ -1,0 +1,296 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Project Lifecycle and the Deletion Gate",
+    "subtitle": "Seven statuses, one guarded completion, one approval-gated purge",
+    "output": "docs/diagrams/project-lifecycle.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/FrancKINANI/personal-agent-architecture.git",
+      "provider": "github",
+      "revision": "8406afcb0896dcf98f67ca935cee22bdc4caf810",
+      "link_mode": "web"
+    }
+  },
+  "mainPath": [
+    "draft",
+    "active",
+    "completed",
+    "archived"
+  ],
+  "states": [
+    {
+      "id": "draft",
+      "type": "start",
+      "label": "Draft",
+      "sublabel": "revision 1, owner set",
+      "tag": "project.create",
+      "step": "01",
+      "sources": [
+        {
+          "path": "docs/specs/schemas/state-transitions.json",
+          "line": 6,
+          "end_line": 15,
+          "label": "allowed states"
+        }
+      ]
+    },
+    {
+      "id": "active",
+      "type": "active",
+      "label": "Active",
+      "sublabel": "work in progress",
+      "tag": "activate",
+      "step": "02",
+      "sources": [
+        {
+          "path": "docs/specs/schemas/state-transitions.json",
+          "line": 6,
+          "end_line": 15
+        }
+      ]
+    },
+    {
+      "id": "completed",
+      "type": "success",
+      "label": "Completed",
+      "sublabel": "criteria verified",
+      "tag": "guarded",
+      "step": "03",
+      "sources": [
+        {
+          "path": "docs/specs/schemas/state-transitions.json",
+          "line": 14,
+          "end_line": 16,
+          "label": "completion guard"
+        }
+      ]
+    },
+    {
+      "id": "archived",
+      "type": "neutral",
+      "label": "Archived",
+      "sublabel": "retained, no more work",
+      "tag": "archive",
+      "step": "04",
+      "sources": [
+        {
+          "path": "docs/specs/schemas/state-transitions.json",
+          "line": 8,
+          "end_line": 15
+        }
+      ]
+    },
+    {
+      "id": "waiting",
+      "type": "waiting",
+      "label": "Waiting",
+      "sublabel": "paused by the owner",
+      "tag": "pause",
+      "sources": [
+        {
+          "path": "docs/specs/schemas/state-transitions.json",
+          "line": 9,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "blocked",
+      "type": "waiting",
+      "label": "Blocked",
+      "sublabel": "a dependency is missing",
+      "tag": "block",
+      "sources": [
+        {
+          "path": "docs/specs/schemas/state-transitions.json",
+          "line": 9,
+          "end_line": 13
+        }
+      ]
+    },
+    {
+      "id": "cancelled",
+      "type": "neutral",
+      "label": "Cancelled",
+      "sublabel": "stopped before completion",
+      "tag": "cancel",
+      "sources": [
+        {
+          "path": "docs/specs/schemas/state-transitions.json",
+          "line": 8,
+          "end_line": 15
+        }
+      ]
+    },
+    {
+      "id": "purged",
+      "type": "neutral",
+      "label": "Purged",
+      "sublabel": "tombstone and receipt only",
+      "tag": "approved delete",
+      "explanation": "The workflow row, its tasks, decisions and events are gone. What remains is a content-free tombstone, the consumed approval and a minimal receipt, so the destructive command can be recognised but not replayed.",
+      "sources": [
+        {
+          "path": "docs/specs/STATE_AND_PERSISTENCE_SPEC.md",
+          "line": 105,
+          "end_line": 114,
+          "label": "purge and tombstone"
+        },
+        {
+          "path": "docs/specs/SYSTEM_SPEC.md",
+          "line": 283,
+          "end_line": 284,
+          "label": "approval gate"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "draft-active",
+      "from": "draft",
+      "to": "active",
+      "label": "activate",
+      "variant": "emphasis"
+    },
+    {
+      "id": "active-completed",
+      "from": "active",
+      "to": "completed",
+      "label": "criteria verified"
+    },
+    {
+      "id": "completed-archived",
+      "from": "completed",
+      "to": "archived",
+      "label": "archive"
+    },
+    {
+      "id": "draft-cancelled",
+      "from": "draft",
+      "to": "cancelled",
+      "label": "cancel"
+    },
+    {
+      "id": "active-waiting",
+      "from": "active",
+      "to": "waiting",
+      "label": "pause"
+    },
+    {
+      "id": "waiting-active",
+      "from": "waiting",
+      "to": "active",
+      "label": "resume"
+    },
+    {
+      "id": "active-blocked",
+      "from": "active",
+      "to": "blocked",
+      "label": "block"
+    },
+    {
+      "id": "waiting-blocked",
+      "from": "waiting",
+      "to": "blocked",
+      "label": "block"
+    },
+    {
+      "id": "blocked-active",
+      "from": "blocked",
+      "to": "active",
+      "label": "unblock"
+    },
+    {
+      "id": "active-cancelled",
+      "from": "active",
+      "to": "cancelled",
+      "label": "cancel"
+    },
+    {
+      "id": "waiting-cancelled",
+      "from": "waiting",
+      "to": "cancelled",
+      "label": "cancel"
+    },
+    {
+      "id": "blocked-cancelled",
+      "from": "blocked",
+      "to": "cancelled",
+      "label": "cancel"
+    },
+    {
+      "id": "active-archived",
+      "from": "active",
+      "to": "archived",
+      "label": "archive early"
+    },
+    {
+      "id": "cancelled-archived",
+      "from": "cancelled",
+      "to": "archived",
+      "label": "archive"
+    },
+    {
+      "id": "draft-purged",
+      "from": "draft",
+      "to": "purged",
+      "label": "approved purge",
+      "variant": "security"
+    },
+    {
+      "id": "active-purged",
+      "from": "active",
+      "to": "purged",
+      "label": "approved purge",
+      "variant": "security"
+    },
+    {
+      "id": "completed-purged",
+      "from": "completed",
+      "to": "purged",
+      "label": "approved purge",
+      "variant": "security"
+    },
+    {
+      "id": "archived-purged",
+      "from": "archived",
+      "to": "purged",
+      "label": "approved purge",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Status Is Not Permission",
+      "items": [
+        "The seven statuses describe the work, not who may touch it",
+        "A transition the canonical matrix does not allow is refused before any write",
+        "Completion is the only transition with a content guard"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Deletion Is a Gate, Not a Status",
+      "items": [
+        "approval.issue binds the confirmation to the workflow revision and expires",
+        "Any retained mutation bumps the revision, so an older approval no longer matches",
+        "project.delete consumes it inside the purge transaction: one approval, one deletion",
+        "The same approved purge applies to waiting, blocked and cancelled work; those three exits are omitted only to keep the drawing legible"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "What Survives",
+      "items": [
+        "The tombstone keeps the workflow identifier, command identifier, date and final revision",
+        "The consumed approval stays as evidence, without business text",
+        "Archival keeps the workflow; only the approved purge removes it"
+      ]
+    }
+  ]
+}

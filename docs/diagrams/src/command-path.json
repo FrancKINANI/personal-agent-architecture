@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Path of One Command",
+    "subtitle": "From pad-app to one committed transaction",
+    "output": "docs/diagrams/command-path.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/FrancKINANI/personal-agent.git",
+      "provider": "github",
+      "revision": "fff7eaef7f9ed3160f93bb96bbb0597623632bbe",
+      "link_mode": "web"
+    }
+  },
+  "participants": [
+    {
+      "id": "cli",
+      "type": "frontend",
+      "label": "pad-app CLI",
+      "sublabel": "adapter, holds no policy",
+      "sources": [
+        {
+          "path": "crates/app/src/main.rs",
+          "line": 184,
+          "end_line": 268,
+          "label": "entry and dispatch"
+        }
+      ]
+    },
+    {
+      "id": "kernel",
+      "type": "backend",
+      "label": "ApplicationService",
+      "sublabel": "the kernel decides",
+      "sources": [
+        {
+          "path": "crates/kernel/src/service.rs",
+          "line": 337,
+          "end_line": 366,
+          "label": "execute dispatch"
+        }
+      ]
+    },
+    {
+      "id": "contract",
+      "type": "security",
+      "label": "Canonical contract",
+      "sublabel": "JSON Schema 2020-12",
+      "sources": [
+        {
+          "path": "crates/kernel/src/validation.rs",
+          "line": 53,
+          "end_line": 76,
+          "label": "validate instance and command"
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "type": "backend",
+      "label": "SqliteStore",
+      "sublabel": "Store adapter",
+      "sources": [
+        {
+          "path": "crates/store/src/sqlite.rs",
+          "line": 1094,
+          "end_line": 1110,
+          "label": "create in one transaction"
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "SQLite file",
+      "sublabel": "WAL, foreign keys on",
+      "sources": [
+        {
+          "path": "crates/store/src/sqlite.rs",
+          "line": 27,
+          "end_line": 72,
+          "label": "tables and journal"
+        },
+        {
+          "path": "crates/store/src/sqlite.rs",
+          "line": 1096,
+          "end_line": 1100,
+          "label": "BEGIN IMMEDIATE"
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "id": "invoke",
+      "from": "cli",
+      "to": "kernel",
+      "y": 168,
+      "label": "execute(command)",
+      "variant": "emphasis",
+      "note": "The CLI parses JSON and refuses an operation argument that disagrees with the command."
+    },
+    {
+      "id": "validate",
+      "from": "kernel",
+      "to": "contract",
+      "y": 240,
+      "label": "validate_command + validate_origin",
+      "variant": "security"
+    },
+    {
+      "id": "accepted",
+      "from": "contract",
+      "to": "kernel",
+      "y": 268,
+      "label": "accepted, or a typed refusal",
+      "variant": "return"
+    },
+    {
+      "id": "request",
+      "from": "kernel",
+      "to": "store",
+      "y": 300,
+      "label": "create / transition request",
+      "variant": "emphasis",
+      "note": "The kernel checks the stored workflow and the guard; the store performs one guarded write."
+    },
+    {
+      "id": "begin",
+      "from": "store",
+      "to": "db",
+      "y": 372,
+      "label": "BEGIN IMMEDIATE",
+      "variant": "security"
+    },
+    {
+      "id": "writes",
+      "from": "store",
+      "to": "db",
+      "y": 400,
+      "label": "update + event + journal",
+      "note": "Idempotency row, state and event share one commit; a replay returns the stored outcome."
+    },
+    {
+      "id": "committed",
+      "from": "db",
+      "to": "store",
+      "y": 472,
+      "label": "committed",
+      "variant": "return"
+    },
+    {
+      "id": "outcome",
+      "from": "store",
+      "to": "kernel",
+      "y": 500,
+      "label": "outcome or refusal",
+      "variant": "return"
+    },
+    {
+      "id": "result",
+      "from": "kernel",
+      "to": "cli",
+      "y": 528,
+      "label": "CommandResult",
+      "variant": "return",
+      "note": "stdout: result JSON, exit 0; refusal exit 1. Archive bytes go to --out, never here."
+    }
+  ],
+  "activations": [
+    {
+      "participant": "cli",
+      "from": 168,
+      "to": 600,
+      "type": "frontend"
+    },
+    {
+      "participant": "kernel",
+      "from": 176,
+      "to": 590,
+      "type": "backend"
+    },
+    {
+      "participant": "contract",
+      "from": 236,
+      "to": 274,
+      "type": "security"
+    },
+    {
+      "participant": "store",
+      "from": 306,
+      "to": 560,
+      "type": "backend"
+    },
+    {
+      "participant": "db",
+      "from": 366,
+      "to": 478,
+      "type": "database"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Refusal Happens Before the Write",
+      "items": [
+        "The command version and the canonical contract are checked first",
+        "Origin and ownership are decided in the kernel, never in the adapter",
+        "A refused command leaves no row behind: the transaction never begins"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "One Transaction, One Outcome",
+      "items": [
+        "Revision check, state change, event and journal row commit together",
+        "The command journal makes the same command idempotent, not the caller",
+        "A conflicting fingerprint is an idempotency conflict, not a second write"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "What the Envelope Cannot Carry",
+      "items": [
+        "Archive bytes leave through --out; stdout carries identity and digest only",
+        "Errors are normalized codes with a correlation id, retryable or not",
+        "The CLI is an engineering adapter, not the owner-facing interface"
+      ]
+    }
+  ]
+}

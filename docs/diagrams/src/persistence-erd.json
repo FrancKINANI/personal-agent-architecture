@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Physical Schema of One Owner's Store",
+    "subtitle": "Eight tables, two foreign keys, four identifiers that deliberately outlive a purge",
+    "output": "docs/diagrams/persistence-erd.html",
+    "locale": "en",
+    "quality_profile": "standard",
+    "repository": {
+      "url": "https://github.com/FrancKINANI/personal-agent.git",
+      "provider": "github",
+      "revision": "fff7eaef7f9ed3160f93bb96bbb0597623632bbe",
+      "link_mode": "web"
+    }
+  },
+  "layout": { "mode": "grid" },
+  "entities": [
+    {
+      "id": "workflow",
+      "label": "workflow",
+      "sublabel": "the unit of ownership and revision",
+      "tag": "work",
+      "row": 0,
+      "col": 1,
+      "sources": [
+        { "path": "crates/store/src/sqlite.rs", "line": 27, "end_line": 38, "label": "workflow DDL" }
+      ],
+      "attributes": [
+        { "name": "workflow_id", "type": "TEXT", "key": "pk" },
+        { "name": "owner_id", "type": "TEXT" },
+        { "name": "title", "type": "TEXT" },
+        { "name": "objective", "type": "TEXT" },
+        { "name": "completion_criteria", "type": "TEXT" },
+        { "name": "status", "type": "TEXT" },
+        { "name": "maximum_data_class", "type": "TEXT" },
+        { "name": "revision", "type": "INTEGER" },
+        { "name": "created_at", "type": "TEXT" },
+        { "name": "updated_at", "type": "TEXT" }
+      ]
+    },
+    {
+      "id": "task",
+      "label": "task",
+      "sublabel": "work inside one workflow",
+      "tag": "work",
+      "row": 0,
+      "col": 0,
+      "sources": [
+        { "path": "crates/store/src/sqlite.rs", "line": 39, "end_line": 52, "label": "task DDL" }
+      ],
+      "attributes": [
+        { "name": "task_id", "type": "TEXT", "key": "pk" },
+        { "name": "workflow_id", "type": "TEXT", "key": "fk", "references": "workflow.workflow_id" },
+        { "name": "title", "type": "TEXT" },
+        { "name": "description", "type": "TEXT" },
+        { "name": "status", "type": "TEXT" },
+        { "name": "priority", "type": "TEXT" },
+        { "name": "dependency_ids", "type": "TEXT｜JSON array, no foreign key" },
+        { "name": "due_at", "type": "TEXT" },
+        { "name": "source_refs", "type": "TEXT｜JSON array, no foreign key" },
+        { "name": "revision", "type": "INTEGER" },
+        { "name": "created_at", "type": "TEXT" },
+        { "name": "updated_at", "type": "TEXT" }
+      ]
+    },
+    {
+      "id": "decision",
+      "label": "decision",
+      "sublabel": "an owner-confirmed choice",
+      "tag": "work",
+      "row": 0,
+      "col": 2,
+      "sources": [
+        { "path": "crates/store/src/sqlite.rs", "line": 86, "end_line": 96, "label": "decision DDL and index" }
+      ],
+      "attributes": [
+        { "name": "decision_id", "type": "TEXT", "key": "pk" },
+        { "name": "workflow_id", "type": "TEXT", "key": "fk", "references": "workflow.workflow_id" },
+        { "name": "content", "type": "TEXT" },
+        { "name": "author_type", "type": "TEXT" },
+        { "name": "author_ref", "type": "TEXT" },
+        { "name": "created_at", "type": "TEXT" },
+        { "name": "source_refs", "type": "TEXT｜JSON array, no foreign key" }
+      ]
+    },
+    {
+      "id": "workflow_event",
+      "label": "workflow_event",
+      "sublabel": "append-only history, one row per change",
+      "tag": "history",
+      "row": 1,
+      "col": 0,
+      "sources": [
+        { "path": "crates/store/src/sqlite.rs", "line": 53, "end_line": 64, "label": "workflow_event DDL" },
+        { "path": "crates/store/src/sqlite.rs", "line": 81, "end_line": 82, "label": "migration 0002 adds trace_id, proposal_ref" }
+      ],
+      "attributes": [
+        { "name": "event_id", "type": "TEXT", "key": "pk" },
+        { "name": "workflow_id", "type": "TEXT｜no foreign key" },
+        { "name": "sequence", "type": "INTEGER｜UNIQUE (workflow_id, sequence)" },
+        { "name": "event_type", "type": "TEXT" },
+        { "name": "actor_type", "type": "TEXT" },
+        { "name": "actor_ref", "type": "TEXT" },
+        { "name": "command_id", "type": "TEXT" },
+        { "name": "occurred_at", "type": "TEXT" },
+        { "name": "payload", "type": "TEXT" },
+        { "name": "trace_id", "type": "TEXT" },
+        { "name": "proposal_ref", "type": "TEXT" }
+      ]
+    },
+    {
+      "id": "command_log",
+      "label": "command_log",
+      "sublabel": "idempotency, one row per accepted command",
+      "tag": "history",
+      "row": 1,
+      "col": 1,
+      "sources": [
+        { "path": "crates/store/src/sqlite.rs", "line": 65, "end_line": 72, "label": "command_log DDL" },
+        { "path": "crates/store/src/sqlite.rs", "line": 133, "end_line": 133, "label": "migration 0005 adds approval_id" }
+      ],
+      "attributes": [
+        { "name": "command_id", "type": "TEXT", "key": "pk" },
+        { "name": "fingerprint", "type": "TEXT" },
+        { "name": "workflow_id", "type": "TEXT｜no foreign key" },
+        { "name": "base_revision", "type": "INTEGER" },
+        { "name": "new_revision", "type": "INTEGER" },
+        { "name": "event_id", "type": "TEXT" },
+        { "name": "approval_id", "type": "TEXT｜no foreign key" }
+      ]
+    },
+    {
+      "id": "deletion_tombstone",
+      "label": "deletion_tombstone",
+      "sublabel": "the only trace of a purged workflow",
+      "tag": "survivors",
+      "row": 2,
+      "col": 0,
+      "sources": [
+        { "path": "crates/store/src/sqlite.rs", "line": 100, "end_line": 105, "label": "deletion_tombstone DDL" }
+      ],
+      "attributes": [
+        { "name": "workflow_id", "type": "TEXT｜primary key, no foreign key", "key": "pk" },
+        { "name": "command_id", "type": "TEXT", "key": "uk" },
+        { "name": "deleted_at", "type": "TEXT" },
+        { "name": "final_revision", "type": "INTEGER" }
+      ]
+    },
+    {
+      "id": "approval",
+      "label": "approval",
+      "sublabel": "a confirmation bound to a revision",
+      "tag": "survivors",
+      "row": 2,
+      "col": 1,
+      "sources": [
+        { "path": "crates/store/src/sqlite.rs", "line": 106, "end_line": 132, "label": "approval DDL and open index" }
+      ],
+      "attributes": [
+        { "name": "approval_id", "type": "TEXT", "key": "pk" },
+        { "name": "principal_id", "type": "TEXT" },
+        { "name": "request_id", "type": "TEXT" },
+        { "name": "workflow_id", "type": "TEXT｜no foreign key" },
+        { "name": "action_id", "type": "TEXT" },
+        { "name": "action_fingerprint", "type": "TEXT" },
+        { "name": "capability_id", "type": "TEXT" },
+        { "name": "target", "type": "TEXT" },
+        { "name": "parameters_summary", "type": "TEXT" },
+        { "name": "outbound_data_classes", "type": "TEXT" },
+        { "name": "destination", "type": "TEXT" },
+        { "name": "impact_level", "type": "TEXT" },
+        { "name": "consequences", "type": "TEXT" },
+        { "name": "reversibility", "type": "TEXT" },
+        { "name": "created_at", "type": "TEXT" },
+        { "name": "expires_at", "type": "TEXT" },
+        { "name": "status", "type": "TEXT" }
+      ]
+    },
+    {
+      "id": "schema_meta",
+      "label": "schema_meta",
+      "sublabel": "applied migrations, checksummed",
+      "tag": "schema",
+      "row": 2,
+      "col": 2,
+      "sources": [
+        { "path": "crates/store/src/sqlite.rs", "line": 143, "end_line": 148, "label": "schema_meta DDL" }
+      ],
+      "attributes": [
+        { "name": "version", "type": "INTEGER", "key": "pk" },
+        { "name": "name", "type": "TEXT" },
+        { "name": "checksum", "type": "TEXT" },
+        { "name": "applied_at", "type": "TEXT" }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "task-owns",
+      "from": "task",
+      "to": "workflow",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "identifying": false,
+      "variant": "dashed",
+      "label": "belongs to"
+    },
+    {
+      "id": "decision-owns",
+      "from": "decision",
+      "to": "workflow",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "identifying": false,
+      "variant": "dashed",
+      "label": "belongs to"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Only Two Foreign Keys Are Declared",
+      "items": [
+        "task and decision point at workflow, so the database refuses an orphan of those two kinds",
+        "Every other workflow_id is a plain column the store fills and the kernel checks",
+        "Ownership is not a foreign key: owner_id is compared in the query, not by a constraint"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Rows That Must Survive the Purge",
+      "items": [
+        "A tombstone, a consumed approval and a journal row must outlive the workflow they name",
+        "A foreign key would cascade or block the deletion, so none is declared on those four identifiers",
+        "The tombstone makes its workflow_id the primary key: one tombstone per deleted workflow, ever"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Constraints the Schema Cannot State",
+      "items": [
+        "dependency_ids, source_refs and payload are JSON text: their shape is checked by the kernel",
+        "Event order is safe because (workflow_id, sequence) is unique, not because sequence is",
+        "Statuses and data classes are TEXT columns whose allowed values live in the canonical contract"
+      ]
+    }
+  ]
+}
