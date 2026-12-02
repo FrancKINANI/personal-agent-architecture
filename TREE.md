@@ -56,7 +56,8 @@ personal-agent-architecture/
 │   │   ├── project-lifecycle.html
 │   │   ├── command-path.html
 │   │   ├── archive-roundtrip.html
-│   │   └── persistence-erd.html
+│   │   ├── persistence-erd.html
+│   │   └── src/                (JSON sources for byte-exact reproduction)
 │   └── specs/
 │       ├── README.md
 │       ├── ACCEPTANCE_AND_RELEASE_SPEC.md

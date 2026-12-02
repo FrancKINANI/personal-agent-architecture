@@ -43,7 +43,15 @@ real D2 data is stored.
   possession of a network route as sufficient authorization to approve actions.
 - Keep provider selection open until the owner identifies an existing trusted
   identity account or explicitly accepts the operational cost of hosting one.
-  Do not create a password system in the application as a shortcut.
+  Do not build a reusable password system as a substitute for OIDC.
+
+  This does not forbid the localhost bootstrap in
+  [ADR 0005](../adr/0005-initial-implementation-profile.md): a one-time owner
+  passphrase, stored only as an Argon2id hash, that exists to make the loopback
+  interface refuse an unproven caller. It is a local setup gate for one owner,
+  not an account store, not a remote credential, and not a reason to defer OIDC.
+  Any use beyond local development still requires the provider; adding a second
+  account, password reset, or a remote login form would contradict this rule.
 
 ### Encryption and keys
 

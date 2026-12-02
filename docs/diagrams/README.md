@@ -12,7 +12,7 @@ pinned revision, so a fact shown here can be checked at its source.
 | [project-lifecycle.html](project-lifecycle.html) | lifecycle | Which project statuses exist, which transition is guarded, and how deletion is gated | documentation at `8406afc` |
 | [command-path.html](command-path.html) | sequence | How one command travels from `pad-app` to a single commit, and where it is refused | code at `fff7eae` |
 | [archive-roundtrip.html](archive-roundtrip.html) | workflow | What `archive.create` writes, what `archive.inspect` verifies, and what is missing | code at `fff7eae` |
-| [persistence-erd.html](persistence-erd.html) | entity-relationship | The eight physical tables, their columns, and the two declared foreign keys | code at `fff7eae` |
+| [persistence-erd.html](persistence-erd.html) | entity-relationship | The ten physical tables, their columns, and the three declared foreign keys | code at `06a53ee` |
 
 ## What each diagram is careful about
 
@@ -28,9 +28,11 @@ pinned revision, so a fact shown here can be checked at its source.
 - **Archive round trip.** Creation reads one consistent snapshot and writes one
   container; verification derives every fact from the bytes. Import is not
   implemented, and the drawing says so rather than implying a round trip.
-- **Persistence.** Every column is shown with its SQL type. Only `task` and
-  `decision` declare a foreign key to `workflow`; the identifiers that must
-  outlive a purge carry none, and the type string says so.
+- **Persistence.** Every column is shown with its SQL type. `task` and
+  `decision` declare a foreign key to `workflow`, and `session` to `principal`;
+  the identifiers that must outlive a purge carry none, and the type string says
+  so. The identity tables are drawn with the rest because the schema, not a
+  convention, is what allows one owner.
 
 ## Reproducing an artifact
 
@@ -53,15 +55,16 @@ archify finalize erd docs/diagrams/src/persistence-erd.json \
 ```
 
 The ERD keeps the `standard` profile because complete field visibility matters
-more than showcase composition for a 72-column schema. All four pass the
+more than showcase composition for an 81-column schema. All four pass the
 validate, deliver, artifact and browser gates, and each renders byte-identically
 from its committed source.
 
 ## Scope
 
 These diagrams describe the design and the implemented kernel at the pinned
-revisions. They are not a security statement: the current implementation still
-trusts a caller-supplied principal, has no agent runtime, and its PostgreSQL
-adapter refuses non-loopback hosts because it has no TLS. See the
+revisions. They are not a security statement: the current implementation
+authenticates one local owner with a passphrase and opaque sessions, but has no
+agent runtime, no remote identity, and no passphrase recovery, and its
+PostgreSQL adapter refuses non-loopback hosts because it has no TLS. See the
 [readiness status](../architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md#readiness-status)
 before relying on any of it for real data.

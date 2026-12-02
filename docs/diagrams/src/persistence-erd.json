@@ -3,14 +3,14 @@
   "diagram_type": "erd",
   "meta": {
     "title": "Physical Schema of One Owner's Store",
-    "subtitle": "Eight tables, two foreign keys, four identifiers that deliberately outlive a purge",
+    "subtitle": "Ten tables, three foreign keys, four identifiers that deliberately outlive a purge",
     "output": "docs/diagrams/persistence-erd.html",
     "locale": "en",
     "quality_profile": "standard",
     "repository": {
       "url": "https://github.com/FrancKINANI/personal-agent.git",
       "provider": "github",
-      "revision": "fff7eaef7f9ed3160f93bb96bbb0597623632bbe",
+      "revision": "06a53eea1c473f85d295e16b8cf055d0e25c9f9d",
       "link_mode": "web"
     }
   },
@@ -193,6 +193,41 @@
         { "name": "checksum", "type": "TEXT" },
         { "name": "applied_at", "type": "TEXT" }
       ]
+    },
+    {
+      "id": "principal",
+      "label": "principal",
+      "sublabel": "the single local owner",
+      "tag": "identity",
+      "row": 3,
+      "col": 0,
+      "sources": [
+        { "path": "crates/store/src/sqlite.rs", "line": 139, "end_line": 145, "label": "migration 0006 principal DDL" }
+      ],
+      "attributes": [
+        { "name": "principal_id", "type": "TEXT", "key": "pk" },
+        { "name": "passphrase_hash", "type": "TEXT｜Argon2id PHC string" },
+        { "name": "created_at", "type": "TEXT" },
+        { "name": "singleton", "type": "INTEGER｜UNIQUE, CHECK (singleton = 1)" }
+      ]
+    },
+    {
+      "id": "session",
+      "label": "session",
+      "sublabel": "opaque bearer tokens, stored as digests",
+      "tag": "identity",
+      "row": 3,
+      "col": 1,
+      "sources": [
+        { "path": "crates/store/src/sqlite.rs", "line": 146, "end_line": 154, "label": "migration 0006 session DDL and index" }
+      ],
+      "attributes": [
+        { "name": "token_hash", "type": "TEXT", "key": "pk" },
+        { "name": "principal_id", "type": "TEXT", "key": "fk", "references": "principal.principal_id" },
+        { "name": "created_at", "type": "TEXT" },
+        { "name": "expires_at", "type": "TEXT" },
+        { "name": "revoked_at", "type": "TEXT" }
+      ]
     }
   ],
   "relationships": [
@@ -215,14 +250,25 @@
       "identifying": false,
       "variant": "dashed",
       "label": "belongs to"
+    },
+    {
+      "id": "session-proves",
+      "from": "session",
+      "to": "principal",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "identifying": false,
+      "variant": "dashed",
+      "label": "proves"
     }
   ],
   "cards": [
     {
       "dot": "cyan",
-      "title": "Only Two Foreign Keys Are Declared",
+      "title": "Three Foreign Keys Are Declared",
       "items": [
         "task and decision point at workflow, so the database refuses an orphan of those two kinds",
+        "session points at principal, so a session cannot name an owner that does not exist",
         "Every other workflow_id is a plain column the store fills and the kernel checks",
         "Ownership is not a foreign key: owner_id is compared in the query, not by a constraint"
       ]
@@ -243,6 +289,15 @@
         "dependency_ids, source_refs and payload are JSON text: their shape is checked by the kernel",
         "Event order is safe because (workflow_id, sequence) is unique, not because sequence is",
         "Statuses and data classes are TEXT columns whose allowed values live in the canonical contract"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "One Owner, Enforced by the Schema",
+      "items": [
+        "principal.singleton is UNIQUE and CHECK (singleton = 1): the database allows one row, not a convention",
+        "session stores only the SHA-256 of the bearer token, so a database copy yields no usable session",
+        "Revocation is a timestamp on the row; expiry is a second timestamp read by the kernel gate"
       ]
     }
   ]

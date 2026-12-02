@@ -387,3 +387,42 @@ limitation of the current reader, not a verdict on the records.
 
 Import is not implemented yet; verification exists so that the step which writes
 the records has a gate to pass first.
+
+## Local identity and sessions
+
+The pilot has exactly one owner and no account system. ADR 0005 fixes the
+profile, and the kernel enforces it instead of trusting the adapter:
+
+- `owner.bootstrap` creates the single principal from a passphrase of at least
+  12 characters, read from standard input and never from the command line. Only
+  an Argon2id PHC hash is stored; the passphrase is never written, logged or
+  returned. A second bootstrap is refused, and the schema itself allows at most
+  one `principal` row.
+- `session.open` verifies the passphrase in constant time and mints a 256-bit
+  opaque token, returned once. The `session` row stores only the token's
+  SHA-256 digest, the principal, the creation time, the expiry and a revocation
+  time. A session lasts 12 hours.
+- `session.close` revokes a token. Revocation is idempotent: closing an unknown
+  or already-closed token is not an error.
+- Every other command must present a token, through `--session` or `PAD_SESSION`.
+  The kernel resolves it before reading the command's version, schema or
+  payload. A missing, unknown, expired or revoked token is `unauthenticated`; a
+  valid token that proves a different principal than the command claims is
+  `forbidden`.
+- `principal_id` in the envelope is a claim, and the kernel accepts it only when
+  a live session proves exactly that principal. The token travels beside the
+  command, never inside it, so a command cannot carry its own proof.
+- With no owner bootstrapped, nothing runs: `session.open` and every command
+  fail closed. There is no default, anonymous or development principal.
+
+The `unauthenticated` code is non-retryable and distinct from `forbidden`: the
+first says the caller did not prove who it is, the second says it proved a
+different principal than the command names. Separating them keeps a rejected
+identity from being mistaken for a policy denial.
+
+This is the localhost-only profile, not remote authentication. There is no
+OIDC, no MFA, no recovery or passphrase-rotation path, no lockout beyond
+Argon2id's cost, and no CSRF surface until a browser interface exists. Before
+any use beyond local development, ADR 0005 requires OpenID Connect and an
+explicit remote identity decision. The PostgreSQL adapter has no session store,
+so the CLI refuses to run commands against it rather than run them unproven.

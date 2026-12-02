@@ -42,13 +42,13 @@ the profile and close these deployment and operational gates before pilot use.
 
 | Question | Closure required | Why it blocks pilot use |
 |---|---|---|
-| Local owner authentication and bootstrap | Implement and review the proposed passphrase, session, CSRF and recovery path; explicitly defer OIDC/MFA to remote access. The current CLI accepts caller-supplied `principal_id` and does not authenticate it. | The current command path is suitable for deterministic development only; it cannot establish who owns a command. |
+| Local owner authentication and bootstrap | Implemented: passphrase bootstrap, Argon2id hash, opaque 12-hour sessions, a kernel gate that requires the session to prove the claimed principal, and `unauthenticated` on any missing, unknown, expired or revoked token. Still open: a recovery/rotation path, and CSRF once a browser interface exists. OIDC/MFA stay deferred to remote access. | The command path can now establish who owns a command, but losing the passphrase has no in-application recovery, and there is no owner-facing interface yet. |
 | Database schema migrations | The ordered, checksummed, forward-only runner is implemented for both adapters; still rehearse backup-before-migration and restore-from-backup on a real database before pilot use | Durable data cannot be entrusted to an evolving schema without a proven recovery rule |
 | Rust workspace and schema validation | The workspace and Draft 2020-12 validator are selected and canonical examples pass; keep input-size/depth limits under review before exposing a network-facing interface. | A schema check alone does not bound all resource use at an external trust boundary. |
 | First user interaction flows | Implement the local interface's correction, clarification, approval and error flows; approve/reject is reserved for model proposals or later capabilities. | The CLI is an engineering adapter, not the intended owner-facing interface. |
 | Shared history and agent attribution | The command envelope validates non-owner `origin` fields and the store retains proposal attribution. The wire `WorkflowEvent` and readable export do not yet expose structured agent identity/version and `proposal_ref`. Define `AgentProfile`, the kernel-issued invocation contract and per-invocation projections, then complete event/export provenance before agent execution. | No agent runtime or agent-authorized command path is implemented. The deterministic kernel foundation is not the agent-enabled pilot. |
 | Audit and diagnostics details | Review the proposed event fields, trace correlation, redaction, 30-day operational-log retention, and local-only diagnostics export | Existing policy says what to log, but operational diagnosis needs a precise first profile |
-| Export, deletion and recovery | `project.export` produces a readable per-workflow document; it is not the portable archive. `archive.create` writes the whole instance as the ADR 0005 ZIP with a manifest and per-file SHA-256, but it is plaintext — anyone holding the file reads every project — and no import exists yet, so the data is portable in form, not yet restorable. A verification pass checks a container against its own manifest and the canonical contract, and reports the container digest; that proves integrity, not authorship, because a self-consistent archive is trivial to rebuild. The reader implements stored entries only, so a container re-packed with another tool's default compression is refused rather than read. The workflow history it embeds also records any approval that was pending at creation time, identifier and scope included; a future import must replay that as history and must never resurrect a consumable confirmation. `approval.issue` issues a single-use, expiring confirmation bound to the workflow revision, and a local `project.delete` consumes it atomically while retaining a content-free tombstone, the consumed approval and a minimal receipt. There is no separate approve/reject command, explicit revocation or approval for any action other than deletion, and the approval still rests on the caller-supplied principal. Implement the archive import, independent durable deletion ledger, encrypted backups and clean-location restore procedure before storing real data. | Local persistence operations do not by themselves satisfy portability, secure deletion policy or recovery requirements. |
+| Export, deletion and recovery | `project.export` produces a readable per-workflow document; it is not the portable archive. `archive.create` writes the whole instance as the ADR 0005 ZIP with a manifest and per-file SHA-256, but it is plaintext — anyone holding the file reads every project — and no import exists yet, so the data is portable in form, not yet restorable. A verification pass checks a container against its own manifest and the canonical contract, and reports the container digest; that proves integrity, not authorship, because a self-consistent archive is trivial to rebuild. The reader implements stored entries only, so a container re-packed with another tool's default compression is refused rather than read. The workflow history it embeds also records any approval that was pending at creation time, identifier and scope included; a future import must replay that as history and must never resurrect a consumable confirmation. `approval.issue` issues a single-use, expiring confirmation bound to the workflow revision, and a local `project.delete` consumes it atomically while retaining a content-free tombstone, the consumed approval and a minimal receipt. There is no separate approve/reject command, explicit revocation or approval for any action other than deletion, and the approval rests on the session-proven principal, not a claim in the command. Implement the archive import, independent durable deletion ledger, encrypted backups and clean-location restore procedure before storing real data. | Local persistence operations do not by themselves satisfy portability, secure deletion policy or recovery requirements. |
 
 ## Validate before real project data or pilot use
 
@@ -153,23 +153,29 @@ evolution without promising that every capability will be built.
 ## Readiness status
 
 The deterministic kernel foundation is authorized and under implementation;
-the system is **not pilot-ready**. Its CLI trusts a caller-provided principal
-and several schema operations remain unimplemented. A readable workflow export,
+the system is **not pilot-ready**. Its CLI now authenticates a caller — one
+Argon2id-hashed passphrase, opaque sessions and a kernel gate — but several
+schema operations remain unimplemented. A readable workflow export,
 a versioned whole-instance archive (creation and verification only, plaintext),
 a kernel-issued deletion confirmation and local deletion with a tombstone exist,
-but there is no authenticated owner interface, archive import, independent
+but there is no owner-facing interface, archive import, independent
 deletion ledger, encrypted backup or tested restore. The confirmation proves the
-scope and the intent, not the identity of the caller. Do not use the
+scope and the intent, and the session proves the principal; neither proves that
+the owner understood the consequence. Do not use the
 implementation as the authoritative store for real project data. The 50-case
 corpus remains a separate gate before any model-assisted capability.
 
-Three implementation gaps sit under that boundary and are not yet closed:
+Three residual limits sit under that boundary and are not yet closed:
 
-- The CLI accepts a caller-supplied `principal_id` and does not authenticate it,
-  so ownership is a claim the command makes about itself.
+- The local identity profile has no recovery or rotation path: losing the
+  passphrase means losing the owner session, and changing it is not implemented.
+  `session.open` has no lockout or rate limit, so an attacker who can run the
+  binary can make repeated guesses, slowed only by Argon2id's cost. It is a
+  localhost profile with one owner, not remote authentication.
 - The optional PostgreSQL adapter has no transport security (`NoTls`): it
   refuses every non-loopback host before opening a connection, so it can only
-  serve a local database until TLS support is added.
+  serve a local database until TLS support is added. It also has no session
+  store, so the CLI refuses to run commands against it.
 - `archive.inspect` is bounded rather than trusting its input: it refuses a
   container above 32 MiB, more than 8 entries, a manifest above 4 MiB and any
   record file above 8 MiB, and the CLI checks the file size before reading, so
