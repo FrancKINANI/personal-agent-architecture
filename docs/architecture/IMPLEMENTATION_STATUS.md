@@ -12,8 +12,8 @@ specification, ADR or contract, those win and this file is corrected.
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `f2962ce` | clean, pushed |
-| `personal-agent-architecture` (docs) | `0b67c5d` + this file | clean, pushed |
+| `personal-agent` (code) | `7007aaf` | clean, pushed |
+| `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
 gates that block that are listed in
