@@ -152,6 +152,10 @@ evolution without promising that every capability will be built.
 
 ## Readiness status
 
+For a slice-by-slice record of what is implemented, how it was proven and the
+ordered next gates, see
+[Implementation status and handoff](IMPLEMENTATION_STATUS.md).
+
 The deterministic kernel foundation is authorized and under implementation;
 the system is **not pilot-ready**. Its CLI now authenticates a caller — one
 Argon2id-hashed passphrase, opaque sessions and a kernel gate — but several

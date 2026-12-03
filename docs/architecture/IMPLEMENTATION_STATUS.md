@@ -1,0 +1,264 @@
+# Implementation status and handoff
+
+This document exists so that a fresh session, with no conversation history, can
+continue the implementation without re-deriving decisions or repeating finished
+work. It records what is implemented, how it was proven, what is deliberately
+open, and in what order to proceed.
+
+It is a status report, not a normative specification. When it disagrees with a
+specification, ADR or contract, those win and this file is corrected.
+
+**Snapshot: 2026-12-04.**
+
+| Repository | Revision | State |
+|---|---|---|
+| `personal-agent` (code) | `f2962ce` | clean, pushed |
+| `personal-agent-architecture` (docs) | `0b67c5d` + this file | clean, pushed |
+
+The system is **not pilot-ready** and must not hold real project data yet. The
+gates that block that are listed in
+[Open gates](#open-gates-in-recommended-order) and in
+[Limitations and open questions](LIMITATIONS_AND_OPEN_QUESTIONS.md#readiness-status).
+
+**Next action: implement `archive.import`** (gate 1). Keep this line and the
+snapshot current at the end of every slice.
+
+## Resuming in a fresh session
+
+Read, in this order:
+
+1. this file;
+2. [Limitations and open questions](LIMITATIONS_AND_OPEN_QUESTIONS.md), section
+   "Readiness status";
+3. [System spec](../specs/SYSTEM_SPEC.md), sections "Path of a project command"
+   and "Local identity and sessions";
+4. the task log at
+   `personal-agent/specs/001-kernel-walking-skeleton/tasks.md` in the code
+   repository (a sibling checkout).
+
+Then verify the workspace is what this file claims:
+
+```bash
+cd ~/lab/projects/personal-agent
+git status --short && git log --oneline -1
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace
+mise run contracts:check
+```
+
+Expected at this snapshot: both trees clean, fmt clean, clippy clean,
+**105 tests passed, 0 failed, 1 ignored** (the PostgreSQL integration test,
+skipped unless `PAD_TEST_POSTGRES_URL` is set), and no contract drift. The suite
+takes about 64 s in debug because Argon2id is intentionally slow.
+
+For a working CLI flow (bootstrap, session, create, read, and the refusals), see
+`personal-agent/specs/001-kernel-walking-skeleton/quickstart.md`.
+
+## What is implemented
+
+The kernel is a deterministic command processor over a versioned contract, with
+one owner, a local SQLite store and a bounded portable archive.
+
+| Slice | State | Where |
+|---|---|---|
+| Command envelope, Draft 2020-12 validation, canonical conformance | done | `crates/kernel/src/validation.rs`, `contracts/` |
+| Project lifecycle: create, get, list, update, export, delete, and the full transition matrix | done | `crates/domain`, `crates/kernel/src/service.rs` |
+| Tasks: add, update, ready/start/wait/complete/cancel, dependencies | done | `crates/kernel/src/service.rs` |
+| Decisions and kernel-issued single-use deletion approvals | done | `crates/kernel/src/service.rs`, `crates/store/src/sqlite.rs` |
+| Idempotency, revision conflicts, state+event+journal in one commit | done | `crates/store/src/sqlite.rs` |
+| Ordered, checksummed, forward-only migrations `0001`-`0006` | done | `crates/store/src/sqlite.rs` |
+| Portable archive creation (`archive.create`) and verification (`archive.inspect`) | done, bounded | `crates/kernel/src/archive.rs` |
+| Local owner identity: bootstrap, Argon2id, opaque sessions, kernel gate | done | `crates/store/src/identity.rs`, `crates/kernel/src/service.rs` |
+| PostgreSQL adapter | works directly; local-only and no session store, so the CLI refuses it | `crates/store/src/postgres.rs` |
+| Readable per-workflow export (`project.export`) | done | `crates/kernel/src/export.rs` |
+
+Not implemented: `archive.import`, approval rejection or revocation beyond
+deletion, an owner-facing interface, CSRF, model routing, agent runtime, module
+runtime, external effects, encrypted backups and a rehearsed restore.
+
+### Security posture, as implemented
+
+| Concern | Current behavior |
+|---|---|
+| Caller identity | `principal_id` is a claim; `ApplicationService::authenticated` accepts it only when a live session proves exactly that principal. The token travels beside the command, never inside it. |
+| Credentials | One owner passphrase, minimum 12 characters, read from stdin only, stored as an Argon2id PHC string. `principal.singleton` makes a second owner a database error. |
+| Sessions | 256-bit opaque token, returned once; the row stores only its SHA-256, principal, creation, expiry and revocation. Lifetime 12 h. `session.close` is idempotent. |
+| Fail-closed | With no owner bootstrapped, `session.open` and every command return `unauthenticated`. There is no default principal. |
+| Archive input | Bounded: 32 MiB per container, 8 entries, 4 MiB per manifest, 8 MiB per record file; entry count checked before names are read; each file read through `take(limit + 1)`. Creation applies the same ceilings. |
+| PostgreSQL transport | `NoTls`; every non-loopback host is refused before a connection is attempted. Loopback and Unix sockets only. The CLI refuses `--backend postgres` because it has no session store. |
+| Deletion | Consumes a single-use, expiring approval bound to the workflow revision; retains a content-free tombstone and the consumed approval. |
+
+## Invariants that must not be broken
+
+1. The documentation repository is the source of truth. A behavior change and
+   its specification, contract or ADR change land in the same change.
+2. `contracts/` is a verbatim copy. Edit `docs/specs/schemas/` in the docs
+   repository, then `mise run contracts:sync`; never edit the copy directly.
+3. Migrations `0001`-`0006` are checksummed and forward-only. Add `0007`, never
+   edit an applied entry.
+4. The kernel owns policy. An adapter, CLI or module may not re-implement or
+   bypass the identity gate, validation, ownership or transition rules.
+5. `ApplicationService::new` is the policy-free constructor used by in-process
+   tests. Every production composition root must use
+   `ApplicationService::authenticated`.
+6. Every durable mutation writes state, event and idempotency record in one
+   commit.
+7. Errors are stable wire codes. `unauthenticated` means identity was not
+   proven; `forbidden` means it was proven but the request is not allowed.
+8. The passphrase is never stored, logged or accepted in `argv`. It comes from
+   stdin. The session token is accepted through `--session`, which is visible in
+   the process list, or through `PAD_SESSION`, which is preferred for scripts.
+
+## Open gates, in recommended order
+
+Each gate is done only when it has a passing test, a mutation that kills it, an
+end-to-end proof where a CLI path exists, and a documentation update in the same
+change.
+
+The order follows the project's stated priority: portable, restorable data
+first; the interface and model assistance after the local foundation is
+dependable. Identity recovery is independent of that order and can be done
+earlier if the owner wants to start using the system.
+
+### 1. Archive import
+
+`archive.create` and `archive.inspect` exist; nothing can restore. Until import
+exists, the archive is portable in form but not a backup.
+
+Acceptance: import re-runs the verification pass on the bytes, reports a
+preflight summary before writing anything, refuses a container that fails any
+invariant, refuses identifier collisions rather than overwriting, imports no
+secret, session, grant or active approval, marks historical approvals
+non-executable, and applies the whole import in one transaction or not at all.
+Tests cover a valid round trip, a tampered container, a collision, a
+partial-write failure and an approval that must not be resurrected.
+
+### 2. Deletion ledger, encrypted backup, restore rehearsal
+
+Required by the persistence and recovery specification before real data.
+
+Acceptance: deletion fails closed when the independent ledger cannot be written;
+the ledger accompanies each backup generation; a restore applies the newest
+ledger before serving; a restore on a clean location is rehearsed and recorded
+with RPO/RTO evidence. Backups are encrypted client-side on a medium distinct
+from the primary disk.
+
+### 3. Passphrase rotation and recovery
+
+The identity slice has no way to change the passphrase and no recovery path.
+Losing it means losing the owner session. This does not block development, but
+it must close before the owner relies on the system.
+
+Acceptance: a command re-verifies the old passphrase, refuses a weak new one,
+re-hashes and stores the new one atomically, and invalidates every existing
+session except the one performing the change (or all of them, stated
+explicitly). A failed attempt changes nothing. Document the recovery policy:
+the only recovery is a database copy plus a new bootstrap, and what that means
+for existing workflows.
+
+### 4. Owner-facing local interface
+
+The CLI is an engineering adapter, not the intended interface. ADR 0005
+requires a localhost-bound, backend-rendered interface for one owner.
+
+Acceptance: identity is established by the same session model, with CSRF
+protection, no framework, and no policy in the adapter. Distinct validation,
+conflict, unauthenticated and storage-failure outcomes are visible.
+
+### 5. Model assistance behind an adapter
+
+Only after the local foundation is dependable. Begin with a mock provider; use
+NVIDIA NIM for synthetic data only, within the recorded terms, with no cost and
+no private data. The 50-case corpus is the gate before model proposals can
+influence workflows.
+
+### 6. Agent runtime and module isolation
+
+Later. Executable modules must run outside the kernel under the module protocol
+and an enforced OS boundary. Do not start this before gates 1-4 are closed and
+the harness contract exists.
+
+## Working protocol for the next slices
+
+1. Write the failing test first and observe the failure (RED). A compile error
+   from a missing API is an acceptable first RED, but the test must fail for the
+   intended reason before implementation.
+2. Implement the smallest change that satisfies the test.
+3. Prove the test is meaningful by mutation: remove or invert the guard and
+   confirm at least one test goes red. Restore the code and re-run.
+4. Prove the path by execution, not by reading: run the CLI or a real database
+   and record the observed output.
+5. Update the specification, the contract if it changed, the ADR if a decision
+   changed, and the task log in the same change.
+6. Run the full gates: fmt, clippy with `-D warnings`, the whole test suite, and
+   `mise run contracts:check`.
+7. Commit and push each repository separately. The docs repository is nested
+   inside the code checkout and ignored by the code repository.
+8. Update this file: the snapshot, the implemented-slice table, the evidence and
+   the next action. A slice that is not recorded here is invisible to the next
+   session.
+
+## Environment notes and traps
+
+- **Argon2id is slow in debug by design.** Identity tests take ~23 s and the
+  full suite ~64 s. Do not weaken the parameters to speed tests; if a test needs
+  speed, change the number of verifications, not the cost.
+- **The PostgreSQL test is ignored** unless `PAD_TEST_POSTGRES_URL` points at a
+  disposable database. Its absence is expected, not a failure.
+- **Contracts drift check needs the docs repository** checked out beside the
+  code one. `scripts/docs-repo.sh` resolves it.
+- **Archify diagrams** need a Chromium-family browser:
+  `ARCHIFY_CHROME=/usr/bin/brave`. Sources are in `docs/diagrams/src/`; the
+  lifecycle cites the docs repository (`--repo-root .`), the other three cite
+  the code repository (`--repo-root ../personal-agent`). After a code change
+  that alters a cited file, update the pinned revision in the source and
+  regenerate; artifacts reproduce byte-identically.
+- **The ERD is generated at `standard` quality** because 81 columns need to stay
+  legible; the other three diagrams use `showcase`.
+- **Old development data is not adopted.** Bootstrap mints a new `owner-...`
+  identifier; workflows written before the identity slice under a claimed
+  `owner-0001` are not reachable by the new owner. This is deliberate: adopting
+  the old identifier would carry the unproven claim forward. Export such data
+  with the pre-identity build if it matters, then import it once import exists.
+- **The session token is visible in `argv`** when passed with `--session`;
+  `PAD_SESSION` is the better channel for scripts. The passphrase is never
+  accepted in `argv`.
+
+## Repository map
+
+Code repository `personal-agent`:
+
+| Path | Contents |
+|---|---|
+| `crates/domain` | Command and state types, state machines, error codes, no I/O |
+| `crates/kernel` | Validation, application service, identity policy, archive, export |
+| `crates/store` | SQLite and PostgreSQL adapters, migrations, identity storage |
+| `crates/app` | `pad-app` CLI and composition root |
+| `contracts/` | Verbatim copy of the canonical schemas |
+| `specs/001-kernel-walking-skeleton/` | Spec, plan, tasks, quickstart |
+| `scripts/` | Contract sync and repository status helpers |
+
+Documentation repository `personal-agent-architecture`:
+
+| Path | Contents |
+|---|---|
+| `docs/architecture/` | Intent, boundaries, status, decisions, limitations |
+| `docs/specs/` | Normative behavior and the canonical schemas |
+| `docs/contracts/` | Cross-component conformance promises |
+| `docs/adr/` | Accepted decisions and their rationale |
+| `docs/diagrams/` | Four generated diagrams and their JSON sources |
+| `ROADMAP.md` | Ordered outcomes and gates by horizon |
+
+## Where the truth lives
+
+- Behavior: `docs/specs/SYSTEM_SPEC.md` and the other specs.
+- Contracts: `docs/specs/schemas/core-contracts.schema.json`.
+- Identity and deployment decisions:
+  `docs/adr/0005-initial-implementation-profile.md` and
+  `docs/architecture/DEPLOYMENT_AND_MODEL_DECISIONS.md`.
+- Gaps and readiness: `docs/architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md`.
+- Implementation evidence:
+  `personal-agent/specs/001-kernel-walking-skeleton/tasks.md`.
+- This file: status and next steps only. If it drifts, correct it from the
+  sources above.

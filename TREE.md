@@ -37,6 +37,7 @@ personal-agent-architecture/
 │   │   ├── DECISION_REGISTER.md
 │   │   ├── DEPLOYMENT_AND_MODEL_DECISIONS.md
 │   │   ├── FIRST_IMPLEMENTATION_PROFILE.md
+│   │   ├── IMPLEMENTATION_STATUS.md
 │   │   ├── LEARNING_AND_CAPABILITY_LIFECYCLE.md
 │   │   ├── LIMITATIONS_AND_OPEN_QUESTIONS.md
 │   │   ├── MODEL_DEPENDENCY_RISK.md

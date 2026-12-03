@@ -6,6 +6,11 @@ and avoid reopening decisions that have already been recorded.
 
 ## Read in this order
 
+To continue the implementation, start with the
+[implementation status and handoff](architecture/IMPLEMENTATION_STATUS.md): it
+records what is done, how it was proven, and the next gates. Then read the
+design documents below.
+
 1. [Product scope and pilot](architecture/PROJECT_SCOPE_AND_PILOT.md) — who the
    system serves, first workflow, and what the pilot excludes.
 2. [Architecture overview](architecture/OVERVIEW.md) — components and request

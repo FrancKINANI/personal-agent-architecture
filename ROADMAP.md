@@ -76,9 +76,9 @@ Implementation of the deterministic kernel foundation is in progress. That is
 not authorization to deploy a pilot or entrust it with real project data.
 Resolve these questions before enabling the relevant surface:
 
-- the local owner identity and bootstrap/recovery path for a localhost-only
-  user-facing application (the current CLI trusts `principal_id` in the
-  submitted command and is not an authenticated interface);
+- the local owner identity's recovery and rotation path (bootstrap, Argon2id
+  hashing, opaque sessions and the kernel gate are implemented; losing the
+  passphrase still has no recovery);
 - migration rollback and restore rehearsal (ordered checksummed migrations are implemented; rollback means restore from backup);
 - the first interface's approval, correction, clarification, and error flows;
 - the audit/event fields, redaction policy, diagnostics, and trace lifetime;
@@ -114,9 +114,10 @@ first slice that excludes model assistance.
    tombstone are implemented. Complete the archive import, the independent
    deletion ledger, protected backups and restore exercises before real project
    data is entrusted to the application.
-4. **Add an authenticated local interface.** Bind identity to a verified owner
-   session instead of trusting command-supplied principal identifiers; expose
-   distinct validation, conflict and storage-failure outcomes.
+4. **Add an authenticated local interface.** The kernel already requires a
+   session that proves the claimed principal. Bind the interface to that same
+   session model, add CSRF protection, and expose distinct validation, conflict,
+   unauthenticated and storage-failure outcomes.
 5. **Add model assistance behind an adapter.** Begin with deterministic
    behavior and a mock provider. Use NVIDIA NIM only for synthetic evaluation
    while its developer/trial access and free quota permit; never expose private
