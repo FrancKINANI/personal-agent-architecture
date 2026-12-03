@@ -91,12 +91,13 @@ repository refreshes the copy with `mise run contracts:sync` and fails on drift.
 The kernel there implements a growing deterministic foundation: create, read,
 owner-scoped list, field and task updates, task and project lifecycle
 transitions, owner-confirmed decisions, readable per-workflow export, the
-versioned whole-instance archive, a kernel-issued deletion confirmation and
-local deletion with a content-free tombstone. It does not yet implement archive
-import, the independent deletion ledger, encrypted backup or restore.
+versioned whole-instance archive with restore into an empty instance, a
+kernel-issued deletion confirmation and local deletion with a content-free
+tombstone. It does not yet implement the independent deletion ledger, encrypted
+backup or a rehearsed restore.
 Schema-defined operations not explicitly implemented are refused. The CLI is
-not authenticated and is not ready for real project data. Its end-to-end
-command line is documented in
+not an owner-facing interface and is not ready for real project data. Its
+end-to-end command line is documented in
 `personal-agent/specs/001-kernel-walking-skeleton/quickstart.md`.
 
 Here, `mise install` provisions the pinned tools and `mise run ci` validates the

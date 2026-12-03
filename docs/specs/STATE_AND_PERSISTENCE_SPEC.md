@@ -100,8 +100,10 @@ pilot has no external effects; this rule is required before adding a connector.
   path traversal, no symbolic links, and integrity and per-schema validation
   before writing. It reports unknown versions and collisions, then asks for
   confirmation of the scope. The import is applied only to an empty instance;
-  historical approvals are traces only. A failed import leaves no partial state
-  and never reactivates a session, grant or approval.
+  historical approvals are traces only. The restored workflows belong to the
+  importing principal, and the import's own idempotency is recorded in the
+  command journal, not in a business event. A failed import leaves no partial
+  state and never reactivates a session, grant or approval.
 - Owner-initiated deletion purges the workflow, its tasks, decisions, indexes and
   active events in one transaction. A tombstone without a foreign key keeps only
   the opaque workflow identifier, the deletion command identifier, the date and

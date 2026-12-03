@@ -12,16 +12,16 @@ specification, ADR or contract, those win and this file is corrected.
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `7007aaf` | clean, pushed |
+| `personal-agent` (code) | `e77d86d` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
 gates that block that are listed in
-[Open gates](#open-gates-in-recommended-order) and in
+[Gates](#gates-in-recommended-order) and in
 [Limitations and open questions](LIMITATIONS_AND_OPEN_QUESTIONS.md#readiness-status).
 
-**Next action: implement `archive.import`** (gate 1). Keep this line and the
-snapshot current at the end of every slice.
+**Next action: implement gate 2** (deletion ledger, encrypted backup, restore
+rehearsal). Keep this line and the snapshot current at the end of every slice.
 
 ## Resuming in a fresh session
 
@@ -48,9 +48,9 @@ mise run contracts:check
 ```
 
 Expected at this snapshot: both trees clean, fmt clean, clippy clean,
-**105 tests passed, 0 failed, 1 ignored** (the PostgreSQL integration test,
+**116 tests passed, 0 failed, 1 ignored** (the PostgreSQL integration test,
 skipped unless `PAD_TEST_POSTGRES_URL` is set), and no contract drift. The suite
-takes about 64 s in debug because Argon2id is intentionally slow.
+takes about 65 s in debug because Argon2id is intentionally slow.
 
 For a working CLI flow (bootstrap, session, create, read, and the refusals), see
 `personal-agent/specs/001-kernel-walking-skeleton/quickstart.md`.
@@ -69,13 +69,14 @@ one owner, a local SQLite store and a bounded portable archive.
 | Idempotency, revision conflicts, state+event+journal in one commit | done | `crates/store/src/sqlite.rs` |
 | Ordered, checksummed, forward-only migrations `0001`-`0006` | done | `crates/store/src/sqlite.rs` |
 | Portable archive creation (`archive.create`) and verification (`archive.inspect`) | done, bounded | `crates/kernel/src/archive.rs` |
+| Portable archive import (`archive.import`): preview, empty-instance restore, owner rebinding, collisions, one transaction | done | `crates/kernel/src/service.rs`, `crates/store/src/sqlite.rs` |
 | Local owner identity: bootstrap, Argon2id, opaque sessions, kernel gate | done | `crates/store/src/identity.rs`, `crates/kernel/src/service.rs` |
 | PostgreSQL adapter | works directly; local-only and no session store, so the CLI refuses it | `crates/store/src/postgres.rs` |
 | Readable per-workflow export (`project.export`) | done | `crates/kernel/src/export.rs` |
 
-Not implemented: `archive.import`, approval rejection or revocation beyond
-deletion, an owner-facing interface, CSRF, model routing, agent runtime, module
-runtime, external effects, encrypted backups and a rehearsed restore.
+Not implemented: approval rejection or revocation beyond deletion, an
+owner-facing interface, CSRF, model routing, agent runtime, module runtime,
+external effects, encrypted backups and a rehearsed restore.
 
 ### Security posture, as implemented
 
@@ -85,7 +86,7 @@ runtime, external effects, encrypted backups and a rehearsed restore.
 | Credentials | One owner passphrase, minimum 12 characters, read from stdin only, stored as an Argon2id PHC string. `principal.singleton` makes a second owner a database error. |
 | Sessions | 256-bit opaque token, returned once; the row stores only its SHA-256, principal, creation, expiry and revocation. Lifetime 12 h. `session.close` is idempotent. |
 | Fail-closed | With no owner bootstrapped, `session.open` and every command return `unauthenticated`. There is no default principal. |
-| Archive input | Bounded: 32 MiB per container, 8 entries, 4 MiB per manifest, 8 MiB per record file; entry count checked before names are read; each file read through `take(limit + 1)`. Creation applies the same ceilings. |
+| Archive input | Bounded: 32 MiB per container, 8 entries, 4 MiB per manifest, 8 MiB per record file; entry count checked before names are read; each file read through `take(limit + 1)`. Creation applies the same ceilings. Import runs the same verification on the raw bytes, requires the command's `sha256` to match them, and writes only into an empty instance in one transaction. |
 | PostgreSQL transport | `NoTls`; every non-loopback host is refused before a connection is attempted. Loopback and Unix sockets only. The CLI refuses `--backend postgres` because it has no session store. |
 | Deletion | Consumes a single-use, expiring approval bound to the workflow revision; retains a content-free tombstone and the consumed approval. |
 
@@ -110,7 +111,7 @@ runtime, external effects, encrypted backups and a rehearsed restore.
    stdin. The session token is accepted through `--session`, which is visible in
    the process list, or through `PAD_SESSION`, which is preferred for scripts.
 
-## Open gates, in recommended order
+## Gates, in recommended order
 
 Each gate is done only when it has a passing test, a mutation that kills it, an
 end-to-end proof where a CLI path exists, and a documentation update in the same
@@ -121,20 +122,26 @@ first; the interface and model assistance after the local foundation is
 dependable. Identity recovery is independent of that order and can be done
 earlier if the owner wants to start using the system.
 
-### 1. Archive import
+### 1. Archive import — done 2026-12-04
 
-`archive.create` and `archive.inspect` exist; nothing can restore. Until import
-exists, the archive is portable in form but not a backup.
+`archive.create` and `archive.import` now form a complete round trip: a
+container produced by one instance restores into a freshly bootstrapped empty
+instance, and the importing owner can read the restored workflow, its tasks,
+decisions and events.
 
-Acceptance: import re-runs the verification pass on the bytes, reports a
-preflight summary before writing anything, refuses a container that fails any
-invariant, refuses identifier collisions rather than overwriting, imports no
-secret, session, grant or active approval, marks historical approvals
-non-executable, and applies the whole import in one transaction or not at all.
-Tests cover a valid round trip, a tampered container, a collision, a
-partial-write failure and an approval that must not be resurrected.
+Evidence: nine integration tests in `crates/store/tests/archive_import.rs`
+cover the round trip, preview, digest mismatch, tampered record, non-empty
+instance collision, idempotent replay, forced partial-write failure, an
+archived approval that cannot authorize a deletion, and owner rebinding. Two
+new verification tests cover duplicate identifiers and a dangling task
+dependency. Mutations that disable the digest comparison, the empty-instance
+guard, the command-journal row or the identifier check each turn at least one
+test red. The CLI proof exports from one database, previews and applies into a
+second, reads the restored workflow as the new owner, replays the same command
+as `replayed: true`, and refuses a second import with the colliding workflow
+named.
 
-### 2. Deletion ledger, encrypted backup, restore rehearsal
+### 2. Deletion ledger, encrypted backup, restore rehearsal — open
 
 Required by the persistence and recovery specification before real data.
 

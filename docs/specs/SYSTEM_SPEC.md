@@ -283,6 +283,7 @@ them.
 | `approval.issue` | none | Owner-only. Loads the target workflow, requires the envelope `expected_revision` to match, binds an `approval_id` to that revision and records `approval.issued`; it does not mutate the workflow. The action approved in this profile is `project.delete` |
 | `project.delete` | `confirmation_id` = `approval_id` | Local destruction. The approval must be pending, unexpired, owner-scoped and bound to this workflow and revision; the store consumes it atomically with the purge. Keeps a content-free tombstone, the consumed approval and a minimal receipt; the off-host deletion ledger and the backup purge remain gated |
 | `archive.create` | none | No mutation and no event. Renders one owner's whole instance as the portable archive of ADR 0005: a ZIP container with a manifest and JSON records; refuses a non-owner origin. It is not a workflow export, and it names no target on the envelope |
+| `archive.import` | `mode` (`preview` or `apply`), `sha256` of the container; the container bytes travel beside the command, like the session token | Owner-only. Re-runs the whole verification pass on the bytes, refuses a digest that disagrees with `sha256`, and reports the preflight summary. `preview` writes nothing; `apply` restores the records into an empty instance in one transaction, rebinds their owner to the importing principal, and refuses any identifier collision instead of overwriting. Imports no secret, session, grant or approval row, so archived `approval.issued` events stay history |
 
 `approval.issue` is the only way to obtain a `confirmation_id`. It returns a
 `pending` approval that describes the action, the target, the impact level and
@@ -354,6 +355,9 @@ pass derives every fact from the bytes instead of believing the manifest:
 - the declared counts equal the number of records actually held;
 - every event belongs to an archived workflow, and each workflow's events are
   numbered `1..n` with no gap and no repeat, so the history can stand alone;
+- every workflow, task, decision and event identifier is unique inside the
+  container, and every task dependency resolves to a task of its own workflow
+  without a cycle, so the restored state can be read and transitioned;
 - the declared `maximum_data_class` is at least the class of the records: a
   class may be raised but never lowered, otherwise D2 content could be filed
   where D2 is not allowed.
@@ -385,8 +389,35 @@ it does not implement, naming the method. A copy re-packed by another tool with
 its usual compression is therefore refused rather than read, which is a
 limitation of the current reader, not a verdict on the records.
 
-Import is not implemented yet; verification exists so that the step which writes
-the records has a gate to pass first.
+### Archive import
+
+`archive.import` is the operation that makes the archive a restorable backup.
+It carries the container beside the command, exactly like a session token, and
+its payload names the `mode` and the container's `sha256`. The digest is the
+owner's confirmation of the exact bytes that were previewed: a container that
+differs by one byte is refused before any record is considered.
+
+`preview` runs the same verification pass as `archive.inspect` and returns its
+inspection, including the counts, the highest data class and the container
+digest, without opening a write transaction. `apply` performs that pass again,
+then restores `workflows.json` and `events.json` in one transaction. It is
+owner-only because it is an explicit management action, and it applies only to
+an empty instance: a merge or an overwrite would make the audit trail
+ambiguous. When a stored workflow already uses an imported identifier, the
+refusal names the colliding workflow rather than letting a database constraint
+abort the write.
+
+The importing principal owns every restored workflow. A restore normally
+happens after a fresh bootstrap, which mints a new owner identifier; rebinding
+is what makes the restored data reachable, and it does not grant the source
+owner any access. The store writes no approval, session, grant, secret or
+command-journal record from the container. Archived `approval.issued` events
+remain in the event history with their identifier, scope and deadline, but no
+`approval` row exists to consume, so they are evidence and never a usable
+confirmation. The import's own idempotency lives in the command journal: the
+same `command_id` with the same fingerprint replays its summary, while a
+different fingerprint is an idempotency conflict. A failed import leaves no
+partial state.
 
 ## Local identity and sessions
 
