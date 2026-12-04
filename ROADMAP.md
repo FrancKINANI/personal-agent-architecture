@@ -110,10 +110,11 @@ first slice that excludes model assistance.
    behavior from the schema alone.
 3. **Add recovery before relying on data.** Ordered migrations, readable
    per-workflow export, the versioned archive with its verification pass and
-   restore into an empty instance, a kernel-issued deletion approval and local
-   deletion with a content-free tombstone are implemented. Complete the
-   independent deletion ledger, protected backups and restore exercises before
-   real project data is entrusted to the application.
+   restore into an empty instance, a kernel-issued deletion approval, local
+   deletion with a content-free tombstone and a durable local deletion ledger
+   replayed on every open are implemented. Move the ledger to the protected
+   backup target, add encrypted backups and rehearse a clean-location restore
+   before real project data is entrusted to the application.
 4. **Add an authenticated local interface.** The kernel already requires a
    session that proves the claimed principal. Bind the interface to that same
    session model, add CSRF protection, and expose distinct validation, conflict,

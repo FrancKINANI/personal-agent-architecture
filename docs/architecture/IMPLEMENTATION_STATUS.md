@@ -8,11 +8,11 @@ open, and in what order to proceed.
 It is a status report, not a normative specification. When it disagrees with a
 specification, ADR or contract, those win and this file is corrected.
 
-**Snapshot: 2026-12-04.**
+**Snapshot: 2026-12-05.**
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `e77d86d` | clean, pushed |
+| `personal-agent` (code) | `bb461ad` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
@@ -20,8 +20,9 @@ gates that block that are listed in
 [Gates](#gates-in-recommended-order) and in
 [Limitations and open questions](LIMITATIONS_AND_OPEN_QUESTIONS.md#readiness-status).
 
-**Next action: implement gate 2** (deletion ledger, encrypted backup, restore
-rehearsal). Keep this line and the snapshot current at the end of every slice.
+**Next action: finish gate 2** — encrypted backup, its ledger high-water mark,
+and a clean-location restore rehearsal. Keep this line and the snapshot current
+at the end of every slice.
 
 ## Resuming in a fresh session
 
@@ -48,9 +49,9 @@ mise run contracts:check
 ```
 
 Expected at this snapshot: both trees clean, fmt clean, clippy clean,
-**116 tests passed, 0 failed, 1 ignored** (the PostgreSQL integration test,
+**123 tests passed, 0 failed, 1 ignored** (the PostgreSQL integration test,
 skipped unless `PAD_TEST_POSTGRES_URL` is set), and no contract drift. The suite
-takes about 65 s in debug because Argon2id is intentionally slow.
+takes about 70 s in debug because Argon2id is intentionally slow.
 
 For a working CLI flow (bootstrap, session, create, read, and the refusals), see
 `personal-agent/specs/001-kernel-walking-skeleton/quickstart.md`.
@@ -71,6 +72,7 @@ one owner, a local SQLite store and a bounded portable archive.
 | Portable archive creation (`archive.create`) and verification (`archive.inspect`) | done, bounded | `crates/kernel/src/archive.rs` |
 | Portable archive import (`archive.import`): preview, empty-instance restore, owner rebinding, collisions, one transaction | done | `crates/kernel/src/service.rs`, `crates/store/src/sqlite.rs` |
 | Local owner identity: bootstrap, Argon2id, opaque sessions, kernel gate | done | `crates/store/src/identity.rs`, `crates/kernel/src/service.rs` |
+| Independent deletion ledger: durable intent before purge, fail-closed, restore replay | done, local file only | `crates/store/src/ledger.rs`, `crates/store/src/sqlite.rs` |
 | PostgreSQL adapter | works directly; local-only and no session store, so the CLI refuses it | `crates/store/src/postgres.rs` |
 | Readable per-workflow export (`project.export`) | done | `crates/kernel/src/export.rs` |
 
@@ -88,7 +90,7 @@ external effects, encrypted backups and a rehearsed restore.
 | Fail-closed | With no owner bootstrapped, `session.open` and every command return `unauthenticated`. There is no default principal. |
 | Archive input | Bounded: 32 MiB per container, 8 entries, 4 MiB per manifest, 8 MiB per record file; entry count checked before names are read; each file read through `take(limit + 1)`. Creation applies the same ceilings. Import runs the same verification on the raw bytes, requires the command's `sha256` to match them, and writes only into an empty instance in one transaction. |
 | PostgreSQL transport | `NoTls`; every non-loopback host is refused before a connection is attempted. Loopback and Unix sockets only. The CLI refuses `--backend postgres` because it has no session store. |
-| Deletion | Consumes a single-use, expiring approval bound to the workflow revision; retains a content-free tombstone and the consumed approval. |
+| Deletion | Consumes a single-use, expiring approval bound to the workflow revision; appends a durable intent to the append-only deletion ledger before the purge and fails closed if that write fails; keeps a content-free tombstone and the consumed approval. Every intent is reapplied when a store opens, so a restored snapshot cannot resurrect a deleted workflow. |
 
 ## Invariants that must not be broken
 
@@ -141,7 +143,31 @@ second, reads the restored workflow as the new owner, replays the same command
 as `replayed: true`, and refuses a second import with the colliding workflow
 named.
 
-### 2. Deletion ledger, encrypted backup, restore rehearsal — open
+### 2. Deletion ledger, encrypted backup, restore rehearsal — in progress
+
+The independent deletion ledger is implemented as an append-only JSONL file:
+`project.delete` appends a minimal intent (`workflow_id`, `command_id`,
+fingerprint, `expected_revision`, sequence), flushes and `fsync`s it, and only
+then purges; a write failure rolls the transaction back. A completion record
+follows the commit. Every open replays the whole ledger before serving, so a
+restored snapshot is purged of anything the ledger says was deleted. The
+PostgreSQL adapter has no ledger and therefore refuses `project.delete`.
+
+Evidence: seven integration tests in `crates/store/tests/deletion_ledger.rs`
+cover intent+completion, fail-closed on an unwritable ledger, restore replay,
+pending-intent recovery, a reused command id with another fingerprint, a store
+without a ledger, and monotonic sequences. Disabling the durable write, the
+completion, or the recovery pass each turns at least one test red. The CLI
+proof deletes with `--ledger`, shows both records, opens a pre-deletion
+snapshot with the same ledger and finds the workflow gone with its tombstone
+restored, then refuses a deletion whose ledger path is unreadable while the
+workflow survives.
+
+Remaining for this gate: move the ledger to the protected backup target, include
+it and its high-water sequence in each encrypted backup generation, encrypt the
+backup client-side on a medium distinct from the primary disk, and rehearse a
+clean-location restore with recorded RPO/RTO. Until then the ledger is a local
+file beside the database, and backups do not exist.
 
 Required by the persistence and recovery specification before real data.
 

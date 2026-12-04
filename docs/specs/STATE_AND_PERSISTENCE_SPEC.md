@@ -115,14 +115,16 @@ pilot has no external effects; this rule is required before adding a connector.
   fingerprint to make the same command idempotent. Residual SQLite pages are not
   considered a guaranteed physical purge.
 - Deletion first writes a minimal intent into an independent, durable deletion
-  ledger synchronized to the backup target before the local commit. Each backup
-  generation includes this ledger and its sequence number, encrypted at rest and
-  accessible only to the restore path. During a restore, the kernel merges the
-  ledger from the restore point with the most recent available one, then
-  reapplies deletions before opening the service. If the required ledger is
-  missing or unreadable, the restore fails closed. A deletion receipt and its
-  tombstone are retained for the whole backup window, 30 days in the initial
-  profile.
+  ledger before the local commit. In the current local profile the ledger is an
+  append-only JSONL file beside the database (`<db>.deletion-ledger`, overridable
+  with `--ledger`); it must move to the protected backup target before real data.
+  Each backup generation must include this ledger and its sequence number,
+  encrypted at rest and accessible only to the restore path. Every store open
+  reapplies all recorded intents (completed and pending) before serving, so a
+  restored snapshot cannot resurrect a deleted workflow. If the required ledger
+  is missing or unreadable, deletion and restore fail closed. A deletion receipt
+  and its tombstone are retained for the whole backup window, 30 days in the
+  initial profile.
 - Backups expire according to the configured retention period. Deletion is
   considered complete after purging active copies and the expiry/purge of
   applicable backups; the state says so clearly. As long as a backup may still
