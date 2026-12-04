@@ -12,7 +12,7 @@ specification, ADR or contract, those win and this file is corrected.
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `bb461ad` | clean, pushed |
+| `personal-agent` (code) | `484266c` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
@@ -20,9 +20,11 @@ gates that block that are listed in
 [Gates](#gates-in-recommended-order) and in
 [Limitations and open questions](LIMITATIONS_AND_OPEN_QUESTIONS.md#readiness-status).
 
-**Next action: finish gate 2** — encrypted backup, its ledger high-water mark,
-and a clean-location restore rehearsal. Keep this line and the snapshot current
-at the end of every slice.
+**Next action: close gate 2's deployment evidence** — place the ledger and the
+encrypted backup generations on a verified medium separate from the primary
+disk, confirm the 30-day retention, and repeat the clean-location restore at
+production size. Then start gate 3 (passphrase rotation and recovery). Keep this
+line and the snapshot current at the end of every slice.
 
 ## Resuming in a fresh session
 
@@ -49,7 +51,7 @@ mise run contracts:check
 ```
 
 Expected at this snapshot: both trees clean, fmt clean, clippy clean,
-**123 tests passed, 0 failed, 1 ignored** (the PostgreSQL integration test,
+**131 tests passed, 0 failed, 1 ignored** (the PostgreSQL integration test,
 skipped unless `PAD_TEST_POSTGRES_URL` is set), and no contract drift. The suite
 takes about 70 s in debug because Argon2id is intentionally slow.
 
@@ -73,6 +75,7 @@ one owner, a local SQLite store and a bounded portable archive.
 | Portable archive import (`archive.import`): preview, empty-instance restore, owner rebinding, collisions, one transaction | done | `crates/kernel/src/service.rs`, `crates/store/src/sqlite.rs` |
 | Local owner identity: bootstrap, Argon2id, opaque sessions, kernel gate | done | `crates/store/src/identity.rs`, `crates/kernel/src/service.rs` |
 | Independent deletion ledger: durable intent before purge, fail-closed, restore replay | done, local file only | `crates/store/src/ledger.rs`, `crates/store/src/sqlite.rs` |
+| Encrypted backup: snapshot + ledger, Argon2id/ChaCha20-Poly1305, clean-location restore | done, local file only; physical medium unverified | `crates/store/src/backup.rs`, `crates/app/src/main.rs` |
 | PostgreSQL adapter | works directly; local-only and no session store, so the CLI refuses it | `crates/store/src/postgres.rs` |
 | Readable per-workflow export (`project.export`) | done | `crates/kernel/src/export.rs` |
 
@@ -163,11 +166,37 @@ snapshot with the same ledger and finds the workflow gone with its tombstone
 restored, then refuses a deletion whose ledger path is unreadable while the
 workflow survives.
 
-Remaining for this gate: move the ledger to the protected backup target, include
-it and its high-water sequence in each encrypted backup generation, encrypt the
-backup client-side on a medium distinct from the primary disk, and rehearse a
-clean-location restore with recorded RPO/RTO. Until then the ledger is a local
-file beside the database, and backups do not exist.
+The encrypted backup is implemented in `crates/store/src/backup.rs`.
+`backup.create` snapshots the database with `VACUUM INTO`, reads the ledger, and
+seals a manifest plus both blobs with ChaCha20-Poly1305 under an Argon2id key
+derived from a passphrase read from stdin. The manifest records both SHA-256
+digests and the ledger high-water sequence; the file is written `0600` and never
+overwrites. `backup.restore` refuses a non-clean target, verifies the digests
+and sequence, accepts `--newest-ledger` only when it is at least as new as the
+manifest and contains every embedded intent, applies the ledger by opening the
+store, then revokes snapshot sessions and expires pending approvals before
+serving.
+
+Evidence: eight integration tests in `crates/store/tests/backup.rs` cover the
+round trip, business text absent from the file, a crash-window intent completed
+from the embedded ledger, a newer external ledger applied and an older one
+refused, wrong passphrase and tampering, an existing target, the manifest shape,
+a corrupt ledger, and session/approval invalidation. Removing the external-ledger
+handling, emptying the embedded ledger, or skipping invalidation each turns at
+least one test red.
+
+Clean-location rehearsal on 2026-12-05: a 115,033-byte backup was created in
+0.579 s, the workflow was deleted, and `backup.restore` with the newer ledger
+completed in 0.688 s; the restored database had zero workflows, one tombstone
+and the deletion journal row, and the old session was refused. The backup file
+contained no project title. This is a toy-size RTO observation, not a
+production-size measurement; the daily schedule still defines RPO ≤ 24 h.
+
+Remaining for this gate: place the encrypted generation on a physically
+separate medium, verify that medium and its 30-day retention, and repeat the
+restore rehearsal on the owner's real backup target with a production-size
+database. Until then the ledger and backups are local files, and the PostgreSQL
+adapter refuses deletion.
 
 Required by the persistence and recovery specification before real data.
 

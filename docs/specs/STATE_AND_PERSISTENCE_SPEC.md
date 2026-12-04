@@ -125,6 +125,14 @@ pilot has no external effects; this rule is required before adding a connector.
   is missing or unreadable, deletion and restore fail closed. A deletion receipt
   and its tombstone are retained for the whole backup window, 30 days in the
   initial profile.
+- The local profile implements a generation as one encrypted file:
+  `backup.create` takes a consistent `VACUUM INTO` snapshot, the ledger and a
+  manifest with both SHA-256 digests and the ledger high-water sequence, then
+  encrypts them with ChaCha20-Poly1305 under an Argon2id-derived key.
+  `backup.restore` refuses a non-clean target, verifies the manifest, applies the
+  embedded or supplied newer ledger before serving, then revokes snapshot
+  sessions and expires pending approvals. The physical medium and retention
+  remain deployment evidence.
 - Backups expire according to the configured retention period. Deletion is
   considered complete after purging active copies and the expiry/purge of
   applicable backups; the state says so clearly. As long as a backup may still

@@ -247,6 +247,25 @@ therefore satisfied structurally, not by discipline.
    must not append a business event that would break the revision/event
    correspondence.
 
+### Local backup container
+
+The local profile implements a backup generation as one client-side encrypted
+file. `backup.create` snapshots the database with `VACUUM INTO`, reads the
+deletion ledger, and seals a manifest plus the two blobs with
+ChaCha20-Poly1305; the key comes from an Argon2id derivation of a passphrase read
+from stdin. The manifest records the SHA-256 of each blob and the ledger
+high-water sequence.
+
+`backup.restore` verifies the digests and sequence before writing anything,
+refuses an existing database or ledger, and uses the newest available ledger:
+the embedded one, or `--newest-ledger` when deletions happened after the backup.
+The supplied ledger must be at least as new as the manifest sequence and must
+contain every intent the backup records; otherwise the restore fails closed. It
+then opens the store, which reapplies every intent, revokes all sessions and
+expires all pending approvals found in the snapshot, and only then serves. The
+physical medium, its separation from the primary disk and the retention window
+remain deployment evidence.
+
 ## 6. Concurrency
 
 Single writer, many readers. The profile is one owner but may have several open

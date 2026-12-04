@@ -457,3 +457,35 @@ Argon2id's cost, and no CSRF surface until a browser interface exists. Before
 any use beyond local development, ADR 0005 requires OpenID Connect and an
 explicit remote identity decision. The PostgreSQL adapter has no session store,
 so the CLI refuses to run commands against it rather than run them unproven.
+
+## Local backup and restore
+
+Backups are an operational path outside the command envelope: they carry no
+`KernelCommand`, mutate no workflow and append no event. `backup.create` and
+`backup.restore` read their passphrase from standard input, like
+`owner.bootstrap`.
+
+`backup.create --db <path> --out <file>` takes a consistent `VACUUM INTO`
+snapshot, reads the deletion ledger (`--ledger`, default
+`<db>.deletion-ledger`), and builds one plaintext payload: a JSON manifest
+(format `pad-backup/1`, creation time, SHA-256 of the database and of the
+ledger, ledger high-water sequence) followed by the two blobs. It encrypts that
+payload with ChaCha20-Poly1305 under a 256-bit key derived from the passphrase
+with Argon2id (19 MiB, 2 passes, one lane, random 16-byte salt) and writes the
+magic `PADBAK01`, salt, nonce and ciphertext with mode `0600`. It refuses an
+existing target and never writes plaintext to disk.
+
+`backup.restore --backup <file> --db <path>` decrypts, verifies both digests
+and the manifest sequence, and refuses an existing database or ledger: a restore
+is into a clean location. Without `--newest-ledger`, it uses the ledger embedded
+in the backup. With it, the supplied ledger must be at least as new as the
+backup's high-water mark and must contain every intent the backup records;
+otherwise the restore fails closed. It then writes the database and the chosen
+ledger, opens the store so every intent is reapplied, revokes every session and
+expires every pending approval from the snapshot, and only then reports success.
+A wrong passphrase, a tampered file or an unreadable ledger is
+`dependency_unavailable`.
+
+The encrypted file may live on a removable medium, but the medium, its physical
+separation and the 30-day retention remain deployment evidence, not properties
+of the code.
