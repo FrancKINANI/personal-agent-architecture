@@ -292,7 +292,11 @@ the harness contract exists.
 - **The PostgreSQL test is ignored** unless `PAD_TEST_POSTGRES_URL` points at a
   disposable database. Its absence is expected, not a failure.
 - **Contracts drift check needs the docs repository** checked out beside the
-  code one. `scripts/docs-repo.sh` resolves it.
+  code one. `scripts/docs-repo.sh` resolves it. CI requires the
+  `ARCH_REPO_TOKEN` secret on every push to `main`: a fork pull request skips
+  the check because it cannot read the secret, but a green `main` never means
+  "drift unchecked". The token is a fine-grained personal access token scoped to
+  `personal-agent-architecture` with `Contents: read-only` and nothing else.
 - **Archify diagrams** need a Chromium-family browser:
   `ARCHIFY_CHROME=/usr/bin/brave`. Sources are in `docs/diagrams/src/`; the
   lifecycle cites the docs repository (`--repo-root .`), the other three cite
