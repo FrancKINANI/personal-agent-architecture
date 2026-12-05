@@ -12,7 +12,7 @@ specification, ADR or contract, those win and this file is corrected.
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `328774a` | clean, pushed |
+| `personal-agent` (code) | `f250b09` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
@@ -51,9 +51,10 @@ mise run contracts:check
 ```
 
 Expected at this snapshot: both trees clean, fmt clean, clippy clean,
-**132 tests passed, 0 failed, 1 ignored** (the PostgreSQL integration test,
-skipped unless `PAD_TEST_POSTGRES_URL` is set), and no contract drift. The suite
-takes about 70 s in debug because Argon2id is intentionally slow.
+**136 tests passed, 0 failed, 0 ignored locally** (the PostgreSQL integration
+test is ignored locally and runs in CI against a disposable loopback database),
+and no contract drift. The suite takes about 70 s in debug because Argon2id is
+intentionally slow.
 
 For a working CLI flow (bootstrap, session, create, read, and the refusals), see
 `personal-agent/specs/001-kernel-walking-skeleton/quickstart.md`.
@@ -81,7 +82,8 @@ one owner, a local SQLite store and a bounded portable archive.
 
 Not implemented: approval rejection or revocation beyond deletion, an
 owner-facing interface, CSRF, model routing, agent runtime, module runtime,
-external effects, encrypted backups and a rehearsed restore.
+external effects, a verified off-host ledger and backup target, and a
+production-size restore rehearsal.
 
 ### Security posture, as implemented
 
@@ -153,14 +155,19 @@ The independent deletion ledger is implemented as an append-only JSONL file:
 fingerprint, `expected_revision`, sequence), flushes and `fsync`s it, and only
 then purges; a write failure rolls the transaction back. A completion record
 follows the commit. Every open replays the whole ledger before serving, so a
-restored snapshot is purged of anything the ledger says was deleted. The
-PostgreSQL adapter has no ledger and therefore refuses `project.delete`.
+restored snapshot is purged of anything the ledger says was deleted. An
+exclusive advisory lock (`<ledger>.lock`) wraps each read-modify-append cycle and
+the file is reloaded under it, so two processes opened on the same ledger cannot
+reuse a sequence or overwrite each other's view. The PostgreSQL adapter has no
+ledger and therefore refuses `project.delete`.
 
-Evidence: seven integration tests in `crates/store/tests/deletion_ledger.rs`
+Evidence: nine integration tests in `crates/store/tests/deletion_ledger.rs`
 cover intent+completion, fail-closed on an unwritable ledger, restore replay,
 pending-intent recovery, a reused command id with another fingerprint, a store
-without a ledger, and monotonic sequences. Disabling the durable write, the
-completion, or the recovery pass each turns at least one test red. The CLI
+without a ledger, monotonic sequences, eight concurrent writers that must
+produce distinct sequences, and a torn trailing fragment that is ignored and
+repaired. Disabling the durable write, the completion, the
+recovery pass, or the inter-process lock each turns at least one test red. The CLI
 proof deletes with `--ledger`, shows both records, opens a pre-deletion
 snapshot with the same ledger and finds the workflow gone with its tombstone
 restored, then refuses a deletion whose ledger path is unreadable while the
@@ -169,21 +176,28 @@ workflow survives.
 The encrypted backup is implemented in `crates/store/src/backup.rs`.
 `backup.create` snapshots the database with `VACUUM INTO`, reads the ledger, and
 seals a manifest plus both blobs with ChaCha20-Poly1305 under an Argon2id key
-derived from a passphrase read from stdin. The manifest records both SHA-256
-digests and the ledger high-water sequence; the file is written `0600` and never
-overwrites. `backup.restore` refuses a non-clean target, verifies the digests
-and sequence, accepts `--newest-ledger` only when it is at least as new as the
-manifest and contains every embedded intent, applies the ledger by opening the
+derived from a passphrase read from stdin. The plaintext snapshot runs in a
+private `0700` directory as a `0600` file and both are removed on every path;
+the final container is written to a private temporary file, flushed, and only
+then renamed into place, so a crash cannot leave a partial target. The manifest
+records both SHA-256 digests and the ledger high-water sequence; the file is
+written `0600` and never overwrites. `backup.restore` refuses a non-clean
+target, verifies the digests and sequence, applies the ledger by opening the
 store, then revokes snapshot sessions and expires pending approvals before
-serving.
+serving. The embedded ledger is refused unless the operator passes
+`--newest-ledger` or explicitly acknowledges it with
+`--accept-embedded-ledger`: restoring the backup's own older ledger can
+resurrect a workflow deleted after the backup, so that choice must be explicit.
 
-Evidence: nine integration tests in `crates/store/tests/backup.rs` cover the
+Evidence: eleven integration tests in `crates/store/tests/backup.rs` cover the
 round trip, business text absent from the file, a crash-window intent completed
 from the embedded ledger, a newer external ledger applied and an older one
 refused, wrong passphrase and tampering, an existing target, the manifest shape,
-a corrupt ledger, a short passphrase, and session/approval invalidation. Removing the external-ledger
-handling, emptying the embedded ledger, or skipping invalidation each turns at
-least one test red.
+a corrupt ledger, a short passphrase, session/approval invalidation, an
+unacknowledged embedded ledger refused, and a failed write that leaves no
+target. Removing the external-ledger handling, emptying the embedded ledger,
+skipping invalidation, or disabling the passphrase floor each turns at least one
+test red.
 
 Clean-location rehearsal on 2026-12-05: a 115,033-byte backup was created in
 0.579 s, the workflow was deleted, and `backup.restore` with the newer ledger

@@ -121,18 +121,25 @@ pilot has no external effects; this rule is required before adding a connector.
   Each backup generation must include this ledger and its sequence number,
   encrypted at rest and accessible only to the restore path. Every store open
   reapplies all recorded intents (completed and pending) before serving, so a
-  restored snapshot cannot resurrect a deleted workflow. If the required ledger
-  is missing or unreadable, deletion and restore fail closed. A deletion receipt
+  restored snapshot cannot resurrect a deleted workflow. Each append takes an
+  exclusive advisory lock on `<ledger>.lock` and reloads the file first, so two
+  processes cannot reuse a sequence. A trailing fragment without a newline is an
+  append that never completed: the reader ignores it and the next writer
+  truncates it. If the required ledger is missing or unreadable, deletion and
+  restore fail closed. A deletion receipt
   and its tombstone are retained for the whole backup window, 30 days in the
   initial profile.
 - The local profile implements a generation as one encrypted file:
   `backup.create` takes a consistent `VACUUM INTO` snapshot, the ledger and a
   manifest with both SHA-256 digests and the ledger high-water sequence, then
   encrypts them with ChaCha20-Poly1305 under an Argon2id-derived key.
-  `backup.restore` refuses a non-clean target, verifies the manifest, applies the
-  embedded or supplied newer ledger before serving, then revokes snapshot
-  sessions and expires pending approvals. The physical medium and retention
-  remain deployment evidence.
+  `backup.restore` refuses a non-clean target, verifies the manifest, and
+  applies the supplied newer ledger before serving; the embedded ledger requires
+  an explicit acknowledgement because it can predate a deletion. It then revokes
+  snapshot sessions and expires pending approvals. The plaintext snapshot is
+  private (`0700` directory, `0600` file) and the sealed file is renamed into
+  place, so no step exposes a partial plaintext or target. The physical medium
+  and retention remain deployment evidence.
 - Backups expire according to the configured retention period. Deletion is
   considered complete after purging active copies and the expiry/purge of
   applicable backups; the state says so clearly. As long as a backup may still

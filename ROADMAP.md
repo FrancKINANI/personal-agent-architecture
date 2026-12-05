@@ -112,8 +112,8 @@ first slice that excludes model assistance.
    per-workflow export, the versioned archive with its verification pass and
    restore into an empty instance, a kernel-issued deletion approval, local
    deletion with a content-free tombstone, a durable local deletion ledger
-   replayed on every open and a client-side encrypted backup with a
-   clean-location restore path are implemented. Move the ledger and the backup
+   replayed on every open with an inter-process append lock, and a client-side
+   encrypted backup with a clean-location restore path are implemented. Move the ledger and the backup
    generations to the protected physical target, verify its retention and
    repeat the restore on a production-size database before real project data is
    entrusted to the application.

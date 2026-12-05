@@ -471,16 +471,21 @@ snapshot, reads the deletion ledger (`--ledger`, default
 (format `pad-backup/1`, creation time, SHA-256 of the database and of the
 ledger, ledger high-water sequence) followed by the two blobs. It encrypts that
 payload with ChaCha20-Poly1305 under a 256-bit key derived from the passphrase
-with Argon2id (19 MiB, 2 passes, one lane, random 16-byte salt) and writes the
-magic `PADBAK01`, salt, nonce and ciphertext with mode `0600`. It refuses an
-existing target and never writes plaintext to disk.
+with Argon2id (19 MiB, 2 passes, one lane, random 16-byte salt). The plaintext
+snapshot lives in a private `0700` directory as a `0600` file and is removed on
+every path. The sealed container (`PADBAK01`, salt, nonce, ciphertext) is written
+to a private temporary file, flushed, and renamed into place, so an interrupted
+write never leaves a partial target. It refuses an existing target and never
+writes plaintext to durable storage.
 
 `backup.restore --backup <file> --db <path>` decrypts, verifies both digests
 and the manifest sequence, and refuses an existing database or ledger: a restore
-is into a clean location. Without `--newest-ledger`, it uses the ledger embedded
-in the backup. With it, the supplied ledger must be at least as new as the
-backup's high-water mark and must contain every intent the backup records;
-otherwise the restore fails closed. It then writes the database and the chosen
+is into a clean location. The supplied `--newest-ledger` must be at least as new
+as the backup's high-water mark and must contain every intent the backup
+records, otherwise the restore fails closed. The embedded ledger is used only
+when the operator explicitly passes `--accept-embedded-ledger`, because that
+ledger predates any deletion after the backup and could resurrect a deleted
+workflow. It then writes the database and the chosen
 ledger, opens the store so every intent is reapplied, revokes every session and
 expires every pending approval from the snapshot, and only then reports success.
 A wrong passphrase, a tampered file or an unreadable ledger is

@@ -257,12 +257,26 @@ from stdin. The manifest records the SHA-256 of each blob and the ledger
 high-water sequence.
 
 `backup.restore` verifies the digests and sequence before writing anything,
-refuses an existing database or ledger, and uses the newest available ledger:
-the embedded one, or `--newest-ledger` when deletions happened after the backup.
-The supplied ledger must be at least as new as the manifest sequence and must
-contain every intent the backup records; otherwise the restore fails closed. It
+refuses an existing database or ledger. `--newest-ledger` supplies a ledger at
+least as new as the manifest sequence that contains every intent the backup
+records; otherwise the restore fails closed. The embedded ledger is accepted
+only with an explicit `--accept-embedded-ledger`, because it predates any
+deletion after the backup. It
 then opens the store, which reapplies every intent, revokes all sessions and
 expires all pending approvals found in the snapshot, and only then serves. The
+container is written to a private temporary file and renamed into place, so an
+interrupted backup or restore never leaves a partial final file.
+
+### Ledger write coordination
+
+The ledger is a separate file, so SQLite's write serialization does not cover
+it. Each append takes an exclusive advisory lock on `<ledger>.lock`, reloads the
+file, checks the command id and sequence, appends, and `fsync`s before releasing
+the lock. Two processes opened on the same ledger therefore cannot reuse a
+sequence or lose each other's records. A record is always newline-terminated; a
+trailing fragment without a newline is an append that never completed, so the
+reader ignores it and the next writer truncates it before appending. A failed
+append therefore cannot stop the store from opening. The
 physical medium, its separation from the primary disk and the retention window
 remain deployment evidence.
 
