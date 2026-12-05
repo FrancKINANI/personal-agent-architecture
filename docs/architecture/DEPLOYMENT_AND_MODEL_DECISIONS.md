@@ -57,10 +57,29 @@ real D2 data is stored.
 
 - Verify that full-disk encryption is enabled on the current workstation and
   that the owner can recover access after reboot. Do not assume it is enabled.
-- For the first local backup, use an existing removable drive if available and
-  encrypt the backup client-side. restic is the recommended no-subscription
-  starting utility; the specific target is open until available hardware is
-  known. A second copy on the same laptop is not a backup.
+  On the current laptop the root filesystem is a LUKS2 mapping
+  (`/dev/mapper/root`) and swap is `zram`, so no swap reaches the disk; a
+  reboot-and-recover exercise is still required before real data.
+- **Selected backup medium (purchase pending):** a dedicated **USB 3.2 Gen 2
+  SSD** from a reputable vendor (for example Samsung T7, Crucial X9/X10,
+  SanDisk Extreme), **500 GB to 1 TB**. Capacity is not the constraint: at the
+  1 GiB per-generation ceiling, 30 daily generations plus pre-upgrade copies
+  stay under 40 GiB. Reliability and write endurance are the reason to prefer
+  an SSD over a cheap flash drive. The exact model and serial number belong in
+  the Gate 2 evidence record.
+- Encrypt the medium with **LUKS2** even though each backup is already sealed
+  client-side. The backup passphrase protects the payload; LUKS protects
+  filenames, expired generations and anything else on the device, so a lost or
+  resold drive does not expose the backup inventory. Keep the LUKS passphrase
+  and the backup passphrase distinct, both in the owner's password manager, with
+  an offline recovery record.
+- Mount the medium on demand at a fixed path (for example
+  `/mnt/pad-backup`), never permanently. Layout: `backups/YYYY-MM-DD.padbak`
+  plus a `ledger/` mirror, with the mount point restricted to the owner
+  (`0700`).
+- Before the first real backup, record the device serial, the LUKS header
+  (`cryptsetup luksDump`), the filesystem UUID, the SMART health summary and
+  the mount path. Re-check SMART at each quarterly restore exercise.
 - Store a recovery copy of backup credentials in an owner-controlled password
   manager and a separately protected offline recovery record. Verify recovery
   before any real D2 data is stored.
@@ -91,8 +110,9 @@ this gate.
   command fails without purging the local workflow. A restore without a ledger
   at least as recent as the selected snapshot fails closed.
 - Keep database snapshots and the deletion ledger on a target distinct from the
-  primary host. Whether an existing removable drive can serve as this target
-  remains open until the available backup hardware is known.
+  primary host. The selected target is the dedicated encrypted SSD described
+  above; its purchase, LUKS setup and verification remain open, so Gate 2 is not
+  closed by the selection alone.
 
 ### Model routing and capability
 

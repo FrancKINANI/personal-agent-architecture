@@ -57,8 +57,8 @@ These are evidence gates, not documentation-only decisions.
 
 | Item | Evidence needed |
 |---|---|
-| Laptop storage protection | Verify full-disk encryption and prove the owner can reboot and recover access |
-| Independent backup | Select and verify a separate physical backup target; the client-side encryption and the snapshot-plus-ledger generation are implemented, but the medium and its retention are not verified |
+| Laptop storage protection | Verify full-disk encryption and prove the owner can reboot and recover access. Current evidence: root is a LUKS2 mapping and swap is `zram`; the reboot-and-recover exercise is still missing |
+| Independent backup | The backup medium is selected (dedicated USB 3.2 Gen 2 SSD, 500 GB–1 TB, LUKS2, mounted on demand); the purchase is pending. Verify the device, set up LUKS, prove the 30-day generation listing and record the device identity |
 | Restore and deletion | A clean-location restore with the newest ledger is rehearsed at toy size; repeat it on the selected medium with a production-size database and record the RPO/RTO |
 | Deletion availability trade-off | Make the protected ledger unavailable; verify deletion fails closed, the local workflow remains intact, and the owner-facing interface clearly reports that no purge occurred; record owner acceptance before real-data use |
 | Model-assisted capability | Before enabling it, run the exploratory synthetic batch and, if justified within free quota, the frozen 50-case evaluation; record model, prompt, rubric, host, quality, latency, and errors |

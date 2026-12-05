@@ -20,9 +20,11 @@ gates that block that are listed in
 [Gates](#gates-in-recommended-order) and in
 [Limitations and open questions](LIMITATIONS_AND_OPEN_QUESTIONS.md#readiness-status).
 
-**Next action: close gate 2's deployment evidence** — place the ledger and the
-encrypted backup generations on a verified medium separate from the primary
-disk, confirm the 30-day retention, and repeat the clean-location restore at
+**Next action: close gate 2's deployment evidence** — implement the off-host
+ledger mirror so a deletion cannot commit before its intent is durable on the
+protected target, then place the ledger and the encrypted backup generations on
+the selected medium (dedicated USB 3.2 Gen 2 SSD, 500 GB–1 TB, LUKS2; purchase
+pending), confirm the 30-day retention, and repeat the clean-location restore at
 production size. Then start gate 3 (passphrase rotation and recovery). Keep this
 line and the snapshot current at the end of every slice.
 
@@ -75,8 +77,8 @@ one owner, a local SQLite store and a bounded portable archive.
 | Portable archive creation (`archive.create`) and verification (`archive.inspect`) | done, bounded | `crates/kernel/src/archive.rs` |
 | Portable archive import (`archive.import`): preview, empty-instance restore, owner rebinding, collisions, one transaction | done | `crates/kernel/src/service.rs`, `crates/store/src/sqlite.rs` |
 | Local owner identity: bootstrap, Argon2id, opaque sessions, kernel gate | done | `crates/store/src/identity.rs`, `crates/kernel/src/service.rs` |
-| Independent deletion ledger: durable intent before purge, fail-closed, restore replay | done, local file only | `crates/store/src/ledger.rs`, `crates/store/src/sqlite.rs` |
-| Encrypted backup: snapshot + ledger, Argon2id/ChaCha20-Poly1305, clean-location restore | done, local file only; physical medium unverified | `crates/store/src/backup.rs`, `crates/app/src/main.rs` |
+| Independent deletion ledger: durable intent before purge, fail-closed, restore replay | done locally; off-host mirror pending, so "independent" is not yet true | `crates/store/src/ledger.rs`, `crates/store/src/sqlite.rs` |
+| Encrypted backup: snapshot + ledger, Argon2id/ChaCha20-Poly1305, clean-location restore | done, local file only; selected SSD pending purchase and verification | `crates/store/src/backup.rs`, `crates/app/src/main.rs` |
 | PostgreSQL adapter | works directly; local-only and no session store, so the CLI refuses it | `crates/store/src/postgres.rs` |
 | Readable per-workflow export (`project.export`) | done | `crates/kernel/src/export.rs` |
 
@@ -215,11 +217,11 @@ and the deletion journal row, and the old session was refused. The backup file
 contained no project title. This is a toy-size RTO observation, not a
 production-size measurement; the daily schedule still defines RPO ≤ 24 h.
 
-Remaining for this gate: place the encrypted generation on a physically
-separate medium, verify that medium and its 30-day retention, and repeat the
-restore rehearsal on the owner's real backup target with a production-size
-database. Until then the ledger and backups are local files, and the PostgreSQL
-adapter refuses deletion.
+Remaining for this gate: implement the off-host ledger mirror and place the
+encrypted generation on the physically separate medium selected above; purchase
+the device, verify it, confirm its 30-day retention, and repeat the restore
+rehearsal on it with a production-size database. Until then the ledger and
+backups are local files, and the PostgreSQL adapter refuses deletion.
 
 Required by the persistence and recovery specification before real data.
 
