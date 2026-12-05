@@ -12,7 +12,7 @@ specification, ADR or contract, those win and this file is corrected.
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `484266c` | clean, pushed |
+| `personal-agent` (code) | `2cb3356` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
@@ -51,7 +51,7 @@ mise run contracts:check
 ```
 
 Expected at this snapshot: both trees clean, fmt clean, clippy clean,
-**131 tests passed, 0 failed, 1 ignored** (the PostgreSQL integration test,
+**132 tests passed, 0 failed, 1 ignored** (the PostgreSQL integration test,
 skipped unless `PAD_TEST_POSTGRES_URL` is set), and no contract drift. The suite
 takes about 70 s in debug because Argon2id is intentionally slow.
 
@@ -177,11 +177,11 @@ manifest and contains every embedded intent, applies the ledger by opening the
 store, then revokes snapshot sessions and expires pending approvals before
 serving.
 
-Evidence: eight integration tests in `crates/store/tests/backup.rs` cover the
+Evidence: nine integration tests in `crates/store/tests/backup.rs` cover the
 round trip, business text absent from the file, a crash-window intent completed
 from the embedded ledger, a newer external ledger applied and an older one
 refused, wrong passphrase and tampering, an existing target, the manifest shape,
-a corrupt ledger, and session/approval invalidation. Removing the external-ledger
+a corrupt ledger, a short passphrase, and session/approval invalidation. Removing the external-ledger
 handling, emptying the embedded ledger, or skipping invalidation each turns at
 least one test red.
 
