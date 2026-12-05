@@ -126,7 +126,13 @@ pilot has no external effects; this rule is required before adding a connector.
   processes cannot reuse a sequence. A trailing fragment without a newline is an
   append that never completed: the reader ignores it and the next writer
   truncates it. If the required ledger is missing or unreadable, deletion and
-  restore fail closed. A deletion receipt
+  restore fail closed. The append-only property is logical, not cryptographic:
+  an attacker with write access to the ledger directory can rewrite history
+  undetected. The current threat model assumes the owner's filesystem
+  permissions and the protected backup medium; a local write adversary would
+  require hash-chaining with a separately held key or an external append-only
+  store, and neither makes the ledger immutable if the key is compromised with
+  it. A deletion receipt
   and its tombstone are retained for the whole backup window, 30 days in the
   initial profile.
 - The local profile implements a generation as one encrypted file:

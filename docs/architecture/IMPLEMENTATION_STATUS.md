@@ -12,7 +12,7 @@ specification, ADR or contract, those win and this file is corrected.
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `f250b09` | clean, pushed |
+| `personal-agent` (code) | `61f2c80` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
@@ -51,7 +51,7 @@ mise run contracts:check
 ```
 
 Expected at this snapshot: both trees clean, fmt clean, clippy clean,
-**136 tests passed, 0 failed, 0 ignored locally** (the PostgreSQL integration
+**139 tests passed, 0 failed, 0 ignored locally** (the PostgreSQL integration
 test is ignored locally and runs in CI against a disposable loopback database),
 and no contract drift. The suite takes about 70 s in debug because Argon2id is
 intentionally slow.
@@ -90,7 +90,7 @@ production-size restore rehearsal.
 | Concern | Current behavior |
 |---|---|
 | Caller identity | `principal_id` is a claim; `ApplicationService::authenticated` accepts it only when a live session proves exactly that principal. The token travels beside the command, never inside it. |
-| Credentials | One owner passphrase, minimum 12 characters, read from stdin only, stored as an Argon2id PHC string. `principal.singleton` makes a second owner a database error. |
+| Credentials | One owner passphrase, minimum 15 characters (NIST SP 800-63B-4 floor for a single factor), read from stdin only, stored as an Argon2id PHC string. `principal.singleton` makes a second owner a database error. The backup passphrase has the same floor; no common-secret blocklist is applied and the threat model still assumes the backup file is protected by its passphrase and physical custody. |
 | Sessions | 256-bit opaque token, returned once; the row stores only its SHA-256, principal, creation, expiry and revocation. Lifetime 12 h. `session.close` is idempotent. |
 | Fail-closed | With no owner bootstrapped, `session.open` and every command return `unauthenticated`. There is no default principal. |
 | Archive input | Bounded: 32 MiB per container, 8 entries, 4 MiB per manifest, 8 MiB per record file; entry count checked before names are read; each file read through `take(limit + 1)`. Creation applies the same ceilings. Import runs the same verification on the raw bytes, requires the command's `sha256` to match them, and writes only into an empty instance in one transaction. |
@@ -107,9 +107,10 @@ production-size restore rehearsal.
    edit an applied entry.
 4. The kernel owns policy. An adapter, CLI or module may not re-implement or
    bypass the identity gate, validation, ownership or transition rules.
-5. `ApplicationService::new` is the policy-free constructor used by in-process
-   tests. Every production composition root must use
-   `ApplicationService::authenticated`.
+5. `ApplicationService::unauthenticated` is the deliberately alarming
+   policy-free constructor for in-process tests and trusted internal
+   composition. Every production entry point must use
+   `ApplicationService::authenticated`; there is no default-allow constructor.
 6. Every durable mutation writes state, event and idempotency record in one
    commit.
 7. Errors are stable wire codes. `unauthenticated` means identity was not
@@ -174,12 +175,16 @@ restored, then refuses a deletion whose ledger path is unreadable while the
 workflow survives.
 
 The encrypted backup is implemented in `crates/store/src/backup.rs`.
-`backup.create` snapshots the database with `VACUUM INTO`, reads the ledger, and
-seals a manifest plus both blobs with ChaCha20-Poly1305 under an Argon2id key
-derived from a passphrase read from stdin. The plaintext snapshot runs in a
-private `0700` directory as a `0600` file and both are removed on every path;
-the final container is written to a private temporary file, flushed, and only
-then renamed into place, so a crash cannot leave a partial target. The manifest
+`backup.create` snapshots the database with `VACUUM INTO`, then reads the ledger,
+and seals a manifest plus both blobs with ChaCha20-Poly1305 under an Argon2id key
+derived from a 15-character passphrase read from stdin. Reading the ledger after
+the snapshot is a correctness rule: an intent is durable before its purge, so a
+later ledger read explains any absent workflow the snapshot shows. The plaintext
+snapshot runs in a private `0700` directory as a `0600` file and both are removed
+on every path; the final container is written to a private temporary file,
+flushed, and published with a hard link, which refuses an existing target
+atomically. The snapshot and the container are capped at 1 GiB because the
+profile holds them in memory. The manifest
 records both SHA-256 digests and the ledger high-water sequence; the file is
 written `0600` and never overwrites. `backup.restore` refuses a non-clean
 target, verifies the digests and sequence, applies the ledger by opening the
@@ -189,15 +194,17 @@ serving. The embedded ledger is refused unless the operator passes
 `--accept-embedded-ledger`: restoring the backup's own older ledger can
 resurrect a workflow deleted after the backup, so that choice must be explicit.
 
-Evidence: eleven integration tests in `crates/store/tests/backup.rs` cover the
+Evidence: thirteen integration tests in `crates/store/tests/backup.rs` cover the
 round trip, business text absent from the file, a crash-window intent completed
 from the embedded ledger, a newer external ledger applied and an older one
 refused, wrong passphrase and tampering, an existing target, the manifest shape,
 a corrupt ledger, a short passphrase, session/approval invalidation, an
-unacknowledged embedded ledger refused, and a failed write that leaves no
-target. Removing the external-ledger handling, emptying the embedded ledger,
-skipping invalidation, or disabling the passphrase floor each turns at least one
-test red.
+unacknowledged embedded ledger refused, a failed write that leaves no target,
+an oversize file refused before it is read, and a deletion raced against a
+backup that must still carry its evidence. Removing the external-ledger
+handling, emptying the embedded ledger, skipping invalidation, disabling the
+passphrase floor, reverting the atomic hard link to a plain rename, or reading
+the ledger before the snapshot each turns at least one test red.
 
 Clean-location rehearsal on 2026-12-05: a 115,033-byte backup was created in
 0.579 s, the workflow was deleted, and `backup.restore` with the newer ledger

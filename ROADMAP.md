@@ -118,7 +118,9 @@ first slice that excludes model assistance.
    repeat the restore on a production-size database before real project data is
    entrusted to the application.
 4. **Add an authenticated local interface.** The kernel already requires a
-   session that proves the claimed principal. Bind the interface to that same
+   session that proves the claimed principal, and it has no neutral
+   `ApplicationService` constructor: the only production path is
+   `authenticated`. Bind the interface to that same
    session model, add CSRF protection, and expose distinct validation, conflict,
    unauthenticated and storage-failure outcomes.
 5. **Add model assistance behind an adapter.** Begin with deterministic

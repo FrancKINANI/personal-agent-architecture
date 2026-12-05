@@ -425,7 +425,7 @@ The pilot has exactly one owner and no account system. ADR 0005 fixes the
 profile, and the kernel enforces it instead of trusting the adapter:
 
 - `owner.bootstrap` creates the single principal from a passphrase of at least
-  12 characters, read from standard input and never from the command line. Only
+  15 characters, read from standard input and never from the command line. Only
   an Argon2id PHC hash is stored; the passphrase is never written, logged or
   returned. A second bootstrap is refused, and the schema itself allows at most
   one `principal` row.
@@ -466,7 +466,7 @@ Backups are an operational path outside the command envelope: they carry no
 `owner.bootstrap`.
 
 `backup.create --db <path> --out <file>` takes a consistent `VACUUM INTO`
-snapshot, reads the deletion ledger (`--ledger`, default
+snapshot first, then reads the deletion ledger (`--ledger`, default
 `<db>.deletion-ledger`), and builds one plaintext payload: a JSON manifest
 (format `pad-backup/1`, creation time, SHA-256 of the database and of the
 ledger, ledger high-water sequence) followed by the two blobs. It encrypts that
@@ -474,9 +474,18 @@ payload with ChaCha20-Poly1305 under a 256-bit key derived from the passphrase
 with Argon2id (19 MiB, 2 passes, one lane, random 16-byte salt). The plaintext
 snapshot lives in a private `0700` directory as a `0600` file and is removed on
 every path. The sealed container (`PADBAK01`, salt, nonce, ciphertext) is written
-to a private temporary file, flushed, and renamed into place, so an interrupted
-write never leaves a partial target. It refuses an existing target and never
-writes plaintext to durable storage.
+to a private temporary file, flushed, and published with a hard link, which
+fails atomically if the target already exists; a filesystem without hard links
+falls back to a checked rename under the single-owner assumption. It refuses an
+existing target, caps the snapshot and the backup file at 1 GiB because the local
+profile holds them in memory, and never writes plaintext to durable storage.
+
+Reading the ledger after the snapshot is a correctness rule, not an
+optimization: a deletion records its durable intent before it purges, so a
+ledger read at or after the snapshot contains the intent for any purge the
+snapshot already reflects. Reading it first could let a concurrent deletion
+commit between the two reads and leave a backup with no workflow and no evidence
+of why it is gone. The passphrase has a 15-character floor.
 
 `backup.restore --backup <file> --db <path>` decrypts, verifies both digests
 and the manifest sequence, and refuses an existing database or ledger: a restore

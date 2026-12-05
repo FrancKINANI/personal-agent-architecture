@@ -250,11 +250,15 @@ therefore satisfied structurally, not by discipline.
 ### Local backup container
 
 The local profile implements a backup generation as one client-side encrypted
-file. `backup.create` snapshots the database with `VACUUM INTO`, reads the
+file. `backup.create` snapshots the database with `VACUUM INTO`, then reads the
 deletion ledger, and seals a manifest plus the two blobs with
-ChaCha20-Poly1305; the key comes from an Argon2id derivation of a passphrase read
-from stdin. The manifest records the SHA-256 of each blob and the ledger
-high-water sequence.
+ChaCha20-Poly1305; the key comes from an Argon2id derivation of a 15-character
+passphrase read from stdin. The manifest records the SHA-256 of each blob and
+the ledger high-water sequence. The ledger is read after the snapshot on purpose:
+an intent is durable before its purge, so a ledger read at or after the snapshot
+always explains any absent workflow the snapshot shows. The snapshot and the
+final container are each capped at 1 GiB because the profile holds them in
+memory.
 
 `backup.restore` verifies the digests and sequence before writing anything,
 refuses an existing database or ledger. `--newest-ledger` supplies a ledger at
@@ -264,8 +268,9 @@ only with an explicit `--accept-embedded-ledger`, because it predates any
 deletion after the backup. It
 then opens the store, which reapplies every intent, revokes all sessions and
 expires all pending approvals found in the snapshot, and only then serves. The
-container is written to a private temporary file and renamed into place, so an
-interrupted backup or restore never leaves a partial final file.
+container is written to a private temporary file and published with a hard link,
+which refuses an existing target atomically; a filesystem without hard links
+falls back to a checked rename under the single-owner assumption.
 
 ### Ledger write coordination
 
@@ -276,9 +281,13 @@ the lock. Two processes opened on the same ledger therefore cannot reuse a
 sequence or lose each other's records. A record is always newline-terminated; a
 trailing fragment without a newline is an append that never completed, so the
 reader ignores it and the next writer truncates it before appending. A failed
-append therefore cannot stop the store from opening. The
-physical medium, its separation from the primary disk and the retention window
-remain deployment evidence.
+append therefore cannot stop the store from opening. The append-only property
+is logical, not cryptographic: a local attacker with write access to the
+directory can rewrite history undetected. The current threat model assumes
+filesystem permissions and the protected backup medium; a local write adversary
+would require hash-chaining with a separately held key or an external
+append-only store. The physical medium, its separation from the primary disk and
+the retention window remain deployment evidence.
 
 ## 6. Concurrency
 
