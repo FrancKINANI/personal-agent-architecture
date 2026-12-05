@@ -51,7 +51,7 @@ mise run contracts:check
 ```
 
 Expected at this snapshot: both trees clean, fmt clean, clippy clean,
-**139 tests passed, 0 failed, 0 ignored locally** (the PostgreSQL integration
+**141 tests passed, 0 failed, 0 ignored locally** (the PostgreSQL integration
 test is ignored locally and runs in CI against a disposable loopback database),
 and no contract drift. The suite takes about 70 s in debug because Argon2id is
 intentionally slow.
@@ -111,6 +111,8 @@ production-size restore rehearsal.
    policy-free constructor for in-process tests and trusted internal
    composition. Every production entry point must use
    `ApplicationService::authenticated`; there is no default-allow constructor.
+   The real binary is pinned by `crates/app/tests/entry_point.rs`: a command
+   without a session is refused before its file is read.
 6. Every durable mutation writes state, event and idempotency record in one
    commit.
 7. Errors are stable wire codes. `unauthenticated` means identity was not
