@@ -117,15 +117,18 @@ began, never a half-applied revision.
    a rolled-back attempt leaves the token pending. The consumption shares the
    transaction with the purge, so an approval authorizes exactly one deletion.
    Then `project.delete` appends a minimal, durable
-   deletion intent to the independent deletion ledger. The ledger must confirm
-   durable storage on the protected backup target within a bounded configured
-   timeout; if it is unavailable, roll back and do not delete. The intent
+   deletion intent to the independent deletion ledger. The command requires a
+   configured off-host mirror, and the intent must be copied there with an
+   atomic, `fsync`ed replace before any row is purged; if the mirror is missing,
+   unwritable or records a deletion the local ledger does not, roll back and do
+   not delete. The intent
    contains only `workflow_id`, `command_id`,
    the canonical request fingerprint, `expected_revision` and ledger sequence.
    Once written, the intent is irrevocable: the service must not expose that
    workflow again, even if the SQLite transaction fails. The kernel marks the
    workflow unavailable to concurrent reads immediately; after restart, it
-   loads the ledger before opening listeners. Inside this same
+   loads the ledger before opening listeners and refuses to open while a
+   pending intent is absent from the mirror. Inside this same
    transaction, purge active child rows, all workflow events, the workflow and
    its earlier `command_log` rows, then write the minimal tombstone
    (`workflow_id`, `command_id`, `deleted_at`, `final_revision`) and command
@@ -232,7 +235,10 @@ therefore satisfied structurally, not by discipline.
 4. Scan `command_log` for rows that are not in a terminal state; none should
    exist because each local entry commits with its mutation. Separately,
    reconcile every pending deletion-ledger intent before serving; this is the
-   pilot's only external durable side effect.
+   pilot's only external durable side effect. A pending intent must already be
+   present on the configured off-host mirror, or the store refuses to open and
+   the operator restores the medium first; a restore uses the ledger supplied to
+   it as that evidence and does not require a second mirror.
 5. Revoke live grants and re-evaluate approvals against expiry and identity.
    A grant or approval found in a backup is not a current authorisation.
 6. On backup restore, merge the deletion ledger with the snapshot and complete
@@ -281,7 +287,15 @@ the lock. Two processes opened on the same ledger therefore cannot reuse a
 sequence or lose each other's records. A record is always newline-terminated; a
 trailing fragment without a newline is an append that never completed, so the
 reader ignores it and the next writer truncates it before appending. A failed
-append therefore cannot stop the store from opening. The append-only property
+append therefore cannot stop the store from opening.
+
+When a mirror is configured, the local file remains the authority and every
+append is copied to the mirror while the lock is held: a private temporary file
+with mode `0600`, `write_all`, `sync_all`, an atomic `rename` over the target,
+then a best-effort `fsync` of the parent directory. A crash leaves either the old
+or the new complete mirror, never a partial one. A mirror that records a command
+the local ledger does not is refused rather than overwritten, since overwriting
+it would destroy evidence. The append-only property
 is logical, not cryptographic: a local attacker with write access to the
 directory can rewrite history undetected. The current threat model assumes
 filesystem permissions and the protected backup medium; a local write adversary
@@ -299,7 +313,8 @@ and present the difference. The kernel never merges contradictory changes.
 ## 7. Deletion, and one honest limitation
 
 `project.delete` records an irrevocable, minimal intent in the separately
-durable deletion ledger, then purges tasks, decisions, indexes, events and the
+durable deletion ledger and requires that intent to be mirrored to the protected
+medium, then purges tasks, decisions, indexes, events and the
 workflow row in one SQLite transaction. It writes the minimal tombstone plus its
 `command_log` entry, so the deletion is idempotent without retaining the event
 payload or project content. The command log stores a canonical request

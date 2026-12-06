@@ -117,7 +117,18 @@ pilot has no external effects; this rule is required before adding a connector.
 - Deletion first writes a minimal intent into an independent, durable deletion
   ledger before the local commit. In the current local profile the ledger is an
   append-only JSONL file beside the database (`<db>.deletion-ledger`, overridable
-  with `--ledger`); it must move to the protected backup target before real data.
+  with `--ledger`). `project.delete` additionally requires an off-host mirror
+  (`--ledger-mirror`, or `PAD_LEDGER_MIRROR`), which lives on the protected
+  backup medium: the local append is copied there with a private temporary file,
+  `fsync` and an atomic rename before any row is purged. A missing, unwritable
+  or ahead-of-local mirror fails the command closed and leaves the workflow
+  intact. The mirror is never read as the store's authority; the local ledger is
+  replayed on open, and a pending intent that the mirror does not hold prevents
+  the store from opening. A mirror that records a deletion the local ledger does
+  not know about is never overwritten, because that would destroy evidence a
+  restore needs; the operator must reconcile it first. Restoring finishes a
+  pending intent without a second mirror, because the ledger supplied to the
+  restore is itself the protected evidence.
   Each backup generation must include this ledger and its sequence number,
   encrypted at rest and accessible only to the restore path. Every store open
   reapplies all recorded intents (completed and pending) before serving, so a
@@ -132,7 +143,8 @@ pilot has no external effects; this rule is required before adding a connector.
   permissions and the protected backup medium; a local write adversary would
   require hash-chaining with a separately held key or an external append-only
   store, and neither makes the ledger immutable if the key is compromised with
-  it. A deletion receipt
+  it. The mirror closes the "database disk dies and takes the only record of an
+  authorized deletion with it" gap, not the local-tamper gap. A deletion receipt
   and its tombstone are retained for the whole backup window, 30 days in the
   initial profile.
 - The local profile implements a generation as one encrypted file:

@@ -8,11 +8,11 @@ open, and in what order to proceed.
 It is a status report, not a normative specification. When it disagrees with a
 specification, ADR or contract, those win and this file is corrected.
 
-**Snapshot: 2026-12-05.**
+**Snapshot: 2026-12-06.**
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `d2d9b96` | clean, pushed |
+| `personal-agent` (code) | `fcd137f` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
@@ -20,11 +20,11 @@ gates that block that are listed in
 [Gates](#gates-in-recommended-order) and in
 [Limitations and open questions](LIMITATIONS_AND_OPEN_QUESTIONS.md#readiness-status).
 
-**Next action: close gate 2's deployment evidence** — implement the off-host
-ledger mirror so a deletion cannot commit before its intent is durable on the
-protected target, then place the ledger and the encrypted backup generations on
-the selected medium (dedicated USB 3.2 Gen 2 SSD, 500 GB–1 TB, LUKS2; purchase
-pending), confirm the 30-day retention, and repeat the clean-location restore at
+**Next action: close gate 2's physical evidence** — the off-host deletion-ledger
+mirror is implemented and mandatory for `project.delete`; what remains is to
+place the ledger mirror and the encrypted backup generations on the selected
+medium (dedicated USB 3.2 Gen 2 SSD, 500 GB–1 TB, LUKS2; purchase pending),
+confirm the 30-day retention, and repeat the clean-location restore at
 production size. Then start gate 3 (passphrase rotation and recovery). Keep this
 line and the snapshot current at the end of every slice.
 
@@ -53,10 +53,10 @@ mise run contracts:check
 ```
 
 Expected at this snapshot: both trees clean, fmt clean, clippy clean,
-**141 tests passed, 0 failed, 0 ignored locally** (the PostgreSQL integration
-test is ignored locally and runs in CI against a disposable loopback database),
-and no contract drift. The suite takes about 70 s in debug because Argon2id is
-intentionally slow.
+**146 tests passed, 0 failed, 1 ignored locally** (the ignored test is the
+PostgreSQL integration test, which runs in CI against a disposable loopback
+database), and no contract drift. The suite takes about 70 s in debug because
+Argon2id is intentionally slow.
 
 For a working CLI flow (bootstrap, session, create, read, and the refusals), see
 `personal-agent/specs/001-kernel-walking-skeleton/quickstart.md`.
@@ -77,14 +77,14 @@ one owner, a local SQLite store and a bounded portable archive.
 | Portable archive creation (`archive.create`) and verification (`archive.inspect`) | done, bounded | `crates/kernel/src/archive.rs` |
 | Portable archive import (`archive.import`): preview, empty-instance restore, owner rebinding, collisions, one transaction | done | `crates/kernel/src/service.rs`, `crates/store/src/sqlite.rs` |
 | Local owner identity: bootstrap, Argon2id, opaque sessions, kernel gate | done | `crates/store/src/identity.rs`, `crates/kernel/src/service.rs` |
-| Independent deletion ledger: durable intent before purge, fail-closed, restore replay | done locally; off-host mirror pending, so "independent" is not yet true | `crates/store/src/ledger.rs`, `crates/store/src/sqlite.rs` |
+| Independent deletion ledger: durable intent before purge, mandatory off-host mirror, fail-closed, restore replay | implemented; the physical mirror medium is pending purchase | `crates/store/src/ledger.rs`, `crates/store/src/sqlite.rs` |
 | Encrypted backup: snapshot + ledger, Argon2id/ChaCha20-Poly1305, clean-location restore | done, local file only; selected SSD pending purchase and verification | `crates/store/src/backup.rs`, `crates/app/src/main.rs` |
 | PostgreSQL adapter | works directly; local-only and no session store, so the CLI refuses it | `crates/store/src/postgres.rs` |
 | Readable per-workflow export (`project.export`) | done | `crates/kernel/src/export.rs` |
 
 Not implemented: approval rejection or revocation beyond deletion, an
 owner-facing interface, CSRF, model routing, agent runtime, module runtime,
-external effects, a verified off-host ledger and backup target, and a
+external effects, a verified off-host ledger and backup medium, and a
 production-size restore rehearsal.
 
 ### Security posture, as implemented
@@ -97,7 +97,7 @@ production-size restore rehearsal.
 | Fail-closed | With no owner bootstrapped, `session.open` and every command return `unauthenticated`. There is no default principal. |
 | Archive input | Bounded: 32 MiB per container, 8 entries, 4 MiB per manifest, 8 MiB per record file; entry count checked before names are read; each file read through `take(limit + 1)`. Creation applies the same ceilings. Import runs the same verification on the raw bytes, requires the command's `sha256` to match them, and writes only into an empty instance in one transaction. |
 | PostgreSQL transport | `NoTls`; every non-loopback host is refused before a connection is attempted. Loopback and Unix sockets only. The CLI refuses `--backend postgres` because it has no session store. |
-| Deletion | Consumes a single-use, expiring approval bound to the workflow revision; appends a durable intent to the append-only deletion ledger before the purge and fails closed if that write fails; keeps a content-free tombstone and the consumed approval. Every intent is reapplied when a store opens, so a restored snapshot cannot resurrect a deleted workflow. |
+| Deletion | Consumes a single-use, expiring approval bound to the workflow revision; appends a durable intent to the append-only deletion ledger, copies it to the mandatory off-host mirror with an atomic `fsync`ed replace, and fails closed if either write fails; keeps a content-free tombstone and the consumed approval. Every intent is reapplied when a store opens, so a restored snapshot cannot resurrect a deleted workflow. |
 
 ## Invariants that must not be broken
 
@@ -157,26 +157,42 @@ named.
 
 The independent deletion ledger is implemented as an append-only JSONL file:
 `project.delete` appends a minimal intent (`workflow_id`, `command_id`,
-fingerprint, `expected_revision`, sequence), flushes and `fsync`s it, and only
-then purges; a write failure rolls the transaction back. A completion record
-follows the commit. Every open replays the whole ledger before serving, so a
-restored snapshot is purged of anything the ledger says was deleted. An
+fingerprint, `expected_revision`, sequence), flushes and `fsync`s it, copies it
+to the configured off-host mirror, and only then purges; a write or mirror
+failure rolls the transaction back and the workflow survives. A completion
+record follows the commit. Every open replays the whole ledger before serving, so
+a restored snapshot is purged of anything the ledger says was deleted. An
 exclusive advisory lock (`<ledger>.lock`) wraps each read-modify-append cycle and
 the file is reloaded under it, so two processes opened on the same ledger cannot
 reuse a sequence or overwrite each other's view. The PostgreSQL adapter has no
 ledger and therefore refuses `project.delete`.
 
-Evidence: nine integration tests in `crates/store/tests/deletion_ledger.rs`
+The mirror is mandatory for `project.delete`: `--ledger-mirror` (or
+`PAD_LEDGER_MIRROR`) names the protected copy, which is published with a private
+`0600` temporary file, `write_all`, `sync_all` and an atomic `rename`, followed
+by a best-effort parent-directory `fsync`. A missing or unwritable mirror refuses
+the deletion. A mirror that records a command the local ledger does not is never
+overwritten, because that would destroy evidence; the deletion is refused until
+the operator reconciles it. A pending intent absent from the mirror prevents the
+store from opening, while a restore finishes its pending intents from the ledger
+supplied to it, which is itself the protected evidence.
+
+Evidence: fourteen integration tests in `crates/store/tests/deletion_ledger.rs`
 cover intent+completion, fail-closed on an unwritable ledger, restore replay,
 pending-intent recovery, a reused command id with another fingerprint, a store
 without a ledger, monotonic sequences, eight concurrent writers that must
-produce distinct sequences, and a torn trailing fragment that is ignored and
-repaired. Disabling the durable write, the completion, the
-recovery pass, or the inter-process lock each turns at least one test red. The CLI
-proof deletes with `--ledger`, shows both records, opens a pre-deletion
-snapshot with the same ledger and finds the workflow gone with its tombstone
-restored, then refuses a deletion whose ledger path is unreadable while the
-workflow survives.
+produce distinct sequences, a torn trailing fragment that is ignored and
+repaired, a deletion refused without a mirror, an unwritable mirror that leaves
+the workflow and a pending intent, the mirror being a complete copy, a pending
+intent that refuses to open without its mirror, and a mirror ahead of the local
+ledger that is never overwritten. Disabling the durable write, the completion,
+the recovery pass, the inter-process lock, the mandatory mirror, the mirror
+publication, the pending-intent mirror check, or the ahead-of-local refusal each
+turns at least one test red. The CLI proof deletes without a mirror and gets
+`dependency_unavailable` with the workflow intact, then deletes with
+`--ledger-mirror`, shows both records in both files byte-identical, opens a
+pre-deletion snapshot with the same ledger and finds the workflow gone with its
+tombstone restored.
 
 The encrypted backup is implemented in `crates/store/src/backup.rs`.
 `backup.create` snapshots the database with `VACUUM INTO`, then reads the ledger,
@@ -217,11 +233,11 @@ and the deletion journal row, and the old session was refused. The backup file
 contained no project title. This is a toy-size RTO observation, not a
 production-size measurement; the daily schedule still defines RPO ≤ 24 h.
 
-Remaining for this gate: implement the off-host ledger mirror and place the
-encrypted generation on the physically separate medium selected above; purchase
-the device, verify it, confirm its 30-day retention, and repeat the restore
-rehearsal on it with a production-size database. Until then the ledger and
-backups are local files, and the PostgreSQL adapter refuses deletion.
+Remaining for this gate: place the encrypted generation and the ledger mirror on
+the physically separate medium selected above; purchase the device, verify it,
+confirm its 30-day retention, and repeat the restore rehearsal on it with a
+production-size database. Until then the ledger, its mirror and backups are files
+on this host, and the PostgreSQL adapter refuses deletion.
 
 Required by the persistence and recovery specification before real data.
 

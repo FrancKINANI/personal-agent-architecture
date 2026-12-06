@@ -106,9 +106,11 @@ this gate.
 - Perform and record a full restore exercise at least quarterly and after a
   change to the backup format, encryption, or deletion-ledger protocol.
 - Replicate the minimal deletion ledger to the protected off-host target before
-  local deletion commits. If that write cannot be confirmed, the deletion
-  command fails without purging the local workflow. A restore without a ledger
-  at least as recent as the selected snapshot fails closed.
+  local deletion commits. The kernel enforces this: `--ledger-mirror` or
+  `PAD_LEDGER_MIRROR` must name the copy on the protected target, every intent is
+  published there with an atomic `fsync`ed replace, and a missing or unwritable
+  mirror fails the command without purging the local workflow. A restore without
+  a ledger at least as recent as the selected snapshot fails closed.
 - Keep database snapshots and the deletion ledger on a target distinct from the
   primary host. The selected target is the dedicated encrypted SSD described
   above; its purchase, LUKS setup and verification remain open, so Gate 2 is not
