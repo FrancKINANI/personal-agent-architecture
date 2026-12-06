@@ -76,7 +76,9 @@ real D2 data is stored.
 - Mount the medium on demand at a fixed path (for example
   `/mnt/pad-backup`), never permanently. Layout: `backups/YYYY-MM-DD.padbak`
   plus a `ledger/` mirror, with the mount point restricted to the owner
-  (`0700`).
+  (`0700`). Expire generations with `backup.prune --backup <dir> --keep-days 30`
+  as a preview, then `--apply`; the newest generation always survives and files
+  with another name are never touched.
 - Before the first real backup, record the device serial, the LUKS header
   (`cryptsetup luksDump`), the filesystem UUID, the SMART health summary and
   the mount path. Re-check SMART at each quarterly restore exercise.

@@ -281,7 +281,7 @@ them.
 | `decision.record` | `content` | Appends an owner-confirmed decision, bumps the workflow revision and records `decision.recorded`; every `source_ref` must resolve to a retained event or task of the same workflow. An agent proposal alone is not a decision: the current kernel refuses a non-owner origin until an approval mechanism for agent proposals exists |
 | `project.export` | `format` (`markdown` or `json`) | No mutation and no event. Renders the single authorized workflow (state, tasks, decisions, versions, classes, events) for its owner; an agent-originated command is refused. This readable export is not the portable versioned archive |
 | `approval.issue` | none | Owner-only. Loads the target workflow, requires the envelope `expected_revision` to match, binds an `approval_id` to that revision and records `approval.issued`; it does not mutate the workflow. The action approved in this profile is `project.delete` |
-| `project.delete` | `confirmation_id` = `approval_id` | Local destruction. The approval must be pending, unexpired, owner-scoped and bound to this workflow and revision; the store consumes it atomically with the purge. A deletion ledger records a minimal intent before any row is purged, and the command requires `--ledger-mirror` (or `PAD_LEDGER_MIRROR`) pointing at the protected target: the intent is copied there with an atomic, `fsync`ed replace before the purge. A missing, unwritable or ahead-of-local mirror fails the command closed and the workflow survives. Every open replays the ledger, so a restored snapshot cannot resurrect the workflow. Keeps a content-free tombstone, the consumed approval and a minimal receipt. Encrypted backups and the 30-day backup purge remain gated |
+| `project.delete` | `confirmation_id` = `approval_id` | Local destruction. The approval must be pending, unexpired, owner-scoped and bound to this workflow and revision; the store consumes it atomically with the purge. A deletion ledger records a minimal intent before any row is purged, and the command requires `--ledger-mirror` (or `PAD_LEDGER_MIRROR`) pointing at the protected target: the intent is copied there with an atomic, `fsync`ed replace before the purge. A missing, unwritable or ahead-of-local mirror fails the command closed and the workflow survives. Every open replays the ledger, so a restored snapshot cannot resurrect the workflow. Keeps a content-free tombstone, the consumed approval and a minimal receipt. Encrypted backups are implemented; the 30-day purge on the physical medium remains deployment evidence |
 | `archive.create` | none | No mutation and no event. Renders one owner's whole instance as the portable archive of ADR 0005: a ZIP container with a manifest and JSON records; refuses a non-owner origin. It is not a workflow export, and it names no target on the envelope |
 | `archive.import` | `mode` (`preview` or `apply`), `sha256` of the container; the container bytes travel beside the command, like the session token | Owner-only. Re-runs the whole verification pass on the bytes, refuses a digest that disagrees with `sha256`, and reports the preflight summary. `preview` writes nothing; `apply` restores the records into an empty instance in one transaction, rebinds their owner to the importing principal, and refuses any identifier collision instead of overwriting. Imports no secret, session, grant or approval row, so archived `approval.issued` events stay history |
 
@@ -463,7 +463,8 @@ so the CLI refuses to run commands against it rather than run them unproven.
 Backups are an operational path outside the command envelope: they carry no
 `KernelCommand`, mutate no workflow and append no event. `backup.create` and
 `backup.restore` read their passphrase from standard input, like
-`owner.bootstrap`.
+`owner.bootstrap`; `backup.prune` reads none because it only lists or removes
+sealed files.
 
 `backup.create --db <path> --out <file>` takes a consistent `VACUUM INTO`
 snapshot first, then reads the deletion ledger (`--ledger`, default
@@ -499,6 +500,15 @@ ledger, opens the store so every intent is reapplied, revokes every session and
 expires every pending approval from the snapshot, and only then reports success.
 A wrong passphrase, a tampered file or an unreadable ledger is
 `dependency_unavailable`.
+
+`backup.prune --backup <dir> --keep-days <n>` expires daily generations by the
+date in their file name. Without `--apply` it is a preview: it prints the kept
+and expired files and removes nothing. With `--apply` it removes only regular
+files named exactly `YYYY-MM-DD.padbak` whose age exceeds the window; the window
+is inclusive, symlinks and directories are never followed, other names
+(pre-upgrade copies included) are untouched, and the newest generation always
+survives. A zero window, a file instead of a directory or a file that cannot be
+removed is `dependency_unavailable`.
 
 The encrypted file may live on a removable medium, but the medium, its physical
 separation and the 30-day retention remain deployment evidence, not properties

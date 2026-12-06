@@ -163,6 +163,13 @@ pilot has no external effects; this rule is required before adding a connector.
   applicable backups; the state says so clearly. As long as a backup may still
   contain the workflow, every restore reports the remaining delay and applies
   the tombstone before serving.
+- The local profile expires daily generations by the date in their file name.
+  `backup.prune --backup <dir> --keep-days <n>` is a preview; `--apply` removes
+  the expired files. The window is inclusive, only regular files named exactly
+  `YYYY-MM-DD.padbak` are candidates, symlinks and other names are never
+  followed or touched, and the newest generation always survives so a long pause
+  cannot leave the owner with no backup. Pre-upgrade copies use another name and
+  are pruned by an explicit operator decision, not by this window.
 - The system must inform the user of the export scope and the backup purge delay
   before confirmation.
 - The retention duration of active and completed workflows, events and backups

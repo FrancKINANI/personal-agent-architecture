@@ -12,7 +12,7 @@ specification, ADR or contract, those win and this file is corrected.
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `fcd137f` | clean, pushed |
+| `personal-agent` (code) | `eb3f629` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
@@ -53,7 +53,7 @@ mise run contracts:check
 ```
 
 Expected at this snapshot: both trees clean, fmt clean, clippy clean,
-**146 tests passed, 0 failed, 1 ignored locally** (the ignored test is the
+**151 tests passed, 0 failed, 1 ignored locally** (the ignored test is the
 PostgreSQL integration test, which runs in CI against a disposable loopback
 database), and no contract drift. The suite takes about 70 s in debug because
 Argon2id is intentionally slow.
@@ -225,6 +225,20 @@ backup that must still carry its evidence. Removing the external-ledger
 handling, emptying the embedded ledger, skipping invalidation, disabling the
 passphrase floor, reverting the atomic hard link to a plain rename, or reading
 the ledger before the snapshot each turns at least one test red.
+
+Daily generations expire by the date in their file name.
+`backup.prune --backup <dir> --keep-days <n>` is a preview; `--apply` removes
+the expired files. Only regular files named exactly `YYYY-MM-DD.padbak` are
+candidates, the window is inclusive, symlinks, directories and other names are
+never followed or touched, a zero window or a non-directory is refused, and the
+newest generation always survives a long pause. Five integration tests in
+`crates/store/tests/backup_prune.rs` cover the preview, the inclusive boundary,
+an apply that removes only expired files, the newest generation surviving, and
+foreign names, directories and symlinks being ignored. Removing the newest
+guard, the `is_file` check, the preview switch or the inclusive comparison each
+turns at least one test red. The CLI preview listed two expired generations and
+left every file in place; `--apply` then removed exactly those two and kept the
+newest three plus `notes.txt` and the `ledger/` directory.
 
 Clean-location rehearsal on 2026-12-05: a 115,033-byte backup was created in
 0.579 s, the workflow was deleted, and `backup.restore` with the newer ledger
