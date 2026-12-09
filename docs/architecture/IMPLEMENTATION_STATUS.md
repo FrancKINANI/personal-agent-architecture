@@ -12,7 +12,7 @@ specification, ADR or contract, those win and this file is corrected.
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `f5a13fa` | clean, pushed |
+| `personal-agent` (code) | `31f8b22` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
@@ -21,12 +21,13 @@ gates that block that are listed in
 [Limitations and open questions](LIMITATIONS_AND_OPEN_QUESTIONS.md#readiness-status).
 
 **Next action: close gate 2's physical evidence** — the off-host deletion-ledger
-mirror is implemented and mandatory for `project.delete`; what remains is to
-place the ledger mirror and the encrypted backup generations on the selected
-medium (dedicated USB 3.2 Gen 2 SSD, 500 GB–1 TB, LUKS2; purchase pending),
-confirm the 30-day retention, and repeat the clean-location restore at
-production size. Then start gate 3 (passphrase rotation and recovery). Keep this
-line and the snapshot current at the end of every slice.
+mirror, the 30-day prune and the storage-scale rehearsal script are implemented;
+what remains is to place the ledger mirror and the encrypted backup generations
+on the selected medium (dedicated USB 3.2 Gen 2 SSD, 500 GB–1 TB, LUKS2;
+purchase pending), confirm the 30-day retention there, and run
+`scripts/backup-rehearsal.py` on it at the largest expected dataset. Then start
+gate 3 (passphrase rotation and recovery). Keep this line and the snapshot
+current at the end of every slice.
 
 ## Resuming in a fresh session
 
@@ -246,6 +247,17 @@ completed in 0.688 s; the restored database had zero workflows, one tombstone
 and the deletion journal row, and the old session was refused. The backup file
 contained no project title. This is a toy-size RTO observation, not a
 production-size measurement; the daily schedule still defines RPO ≤ 24 h.
+
+Storage-scale rehearsal on 2026-12-09 with `scripts/backup-rehearsal.py`, release
+binary, 5,000 workflows / 50,000 tasks / 250,000 events (74.6 MB database): the
+synthetic seed took 3.0 s, `backup.create` 1.22 s at 291 MiB peak RSS,
+`backup.restore` 1.08 s at 222 MiB, all restored counts identical, integrity
+check `ok`, and the sealed file contained no plaintext title. This is a
+laptop-scale measurement, not the physical medium and not the largest expected
+dataset; the script is reusable with `--workflows`, `--tasks` and `--events`,
+runs as a CI smoke test at 20 workflows, and records RTO in JSON. Peak RSS is
+roughly four times the payload at this size, so the 1 GiB cap must be measured
+at the top of the range before real data.
 
 Remaining for this gate: place the encrypted generation and the ledger mirror on
 the physically separate medium selected above; purchase the device, verify it,

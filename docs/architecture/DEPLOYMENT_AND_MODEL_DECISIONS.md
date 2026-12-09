@@ -107,6 +107,17 @@ this gate.
 - Create an additional pre-upgrade backup before schema or host changes.
 - Perform and record a full restore exercise at least quarterly and after a
   change to the backup format, encryption, or deletion-ledger protocol.
+- Use `scripts/backup-rehearsal.py` for the recorded exercise. It builds a
+  synthetic database at a chosen scale, runs the real release binary for
+  `backup.create` and `backup.restore`, measures wall time and peak RSS of each
+  child, verifies the restored row counts and integrity check, and writes a
+  JSON report. The rows are inserted directly, so it proves storage, memory and
+  RTO, not command semantics. First local run on 2026-12-09 with 5,000
+  workflows, 50,000 tasks and 250,000 events (74.6 MB database): create 1.22 s
+  at 291 MiB peak RSS, restore 1.08 s at 222 MiB, all counts identical and the
+  backup contained no plaintext title. Repeat the same run on the encrypted SSD
+  and at the largest expected dataset before recording Gate 2. RPO is a
+  scheduling target and is not measured by this script.
 - Replicate the minimal deletion ledger to the protected off-host target before
   local deletion commits. The kernel enforces this: `--ledger-mirror` or
   `PAD_LEDGER_MIRROR` must name the copy on the protected target, every intent is
