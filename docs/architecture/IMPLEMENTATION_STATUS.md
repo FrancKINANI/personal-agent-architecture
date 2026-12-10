@@ -12,7 +12,7 @@ specification, ADR or contract, those win and this file is corrected.
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `31f8b22` | clean, pushed |
+| `personal-agent` (code) | `5949fff` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
@@ -25,9 +25,10 @@ mirror, the 30-day prune and the storage-scale rehearsal script are implemented;
 what remains is to place the ledger mirror and the encrypted backup generations
 on the selected medium (dedicated USB 3.2 Gen 2 SSD, 500 GB–1 TB, LUKS2;
 purchase pending), confirm the 30-day retention there, and run
-`scripts/backup-rehearsal.py` on it at the largest expected dataset. Then start
-gate 3 (passphrase rotation and recovery). Keep this line and the snapshot
-current at the end of every slice.
+`scripts/backup-rehearsal.py` on it at the largest expected dataset. Gate 3
+(passphrase rotation and recovery) closed on 2026-12-10; gate 4 (owner-facing
+local interface) is next once gate 2 is evidenced. Keep this line and the
+snapshot current at the end of every slice.
 
 ## Resuming in a fresh session
 
@@ -54,7 +55,7 @@ mise run contracts:check
 ```
 
 Expected at this snapshot: both trees clean, fmt clean, clippy clean,
-**151 tests passed, 0 failed, 1 ignored locally** (the ignored test is the
+**158 tests passed, 0 failed, 1 ignored locally** (the ignored test is the
 PostgreSQL integration test, which runs in CI against a disposable loopback
 database), and no contract drift. The suite takes about 70 s in debug because
 Argon2id is intentionally slow.
@@ -77,7 +78,7 @@ one owner, a local SQLite store and a bounded portable archive.
 | Ordered, checksummed, forward-only migrations `0001`-`0006` | done | `crates/store/src/sqlite.rs` |
 | Portable archive creation (`archive.create`) and verification (`archive.inspect`) | done, bounded | `crates/kernel/src/archive.rs` |
 | Portable archive import (`archive.import`): preview, empty-instance restore, owner rebinding, collisions, one transaction | done | `crates/kernel/src/service.rs`, `crates/store/src/sqlite.rs` |
-| Local owner identity: bootstrap, Argon2id, opaque sessions, kernel gate | done | `crates/store/src/identity.rs`, `crates/kernel/src/service.rs` |
+| Local owner identity: bootstrap, Argon2id, opaque sessions, kernel gate, passphrase rotation and documented offline recovery | done | `crates/store/src/identity.rs`, `crates/kernel/src/service.rs`, `crates/app/src/main.rs` |
 | Independent deletion ledger: durable intent before purge, mandatory off-host mirror, fail-closed, restore replay | implemented; the physical mirror medium is pending purchase | `crates/store/src/ledger.rs`, `crates/store/src/sqlite.rs` |
 | Encrypted backup: snapshot + ledger, Argon2id/ChaCha20-Poly1305, clean-location restore | done, local file only; selected SSD pending purchase and verification | `crates/store/src/backup.rs`, `crates/app/src/main.rs` |
 | PostgreSQL adapter | works directly; local-only and no session store, so the CLI refuses it | `crates/store/src/postgres.rs` |
@@ -93,8 +94,8 @@ production-size restore rehearsal.
 | Concern | Current behavior |
 |---|---|
 | Caller identity | `principal_id` is a claim; `ApplicationService::authenticated` accepts it only when a live session proves exactly that principal. The token travels beside the command, never inside it. |
-| Credentials | One owner passphrase, minimum 15 characters (NIST SP 800-63B-4 floor for a single factor), read from stdin only, stored as an Argon2id PHC string. `principal.singleton` makes a second owner a database error. The backup passphrase has the same floor; no common-secret blocklist is applied and the threat model still assumes the backup file is protected by its passphrase and physical custody. |
-| Sessions | 256-bit opaque token, returned once; the row stores only its SHA-256, principal, creation, expiry and revocation. Lifetime 12 h. `session.close` is idempotent. |
+| Credentials | One owner passphrase, minimum 15 characters (NIST SP 800-63B-4 floor for a single factor), read from stdin only, stored as an Argon2id PHC string. `principal.singleton` makes a second owner a database error. `owner.rotate` re-verifies the old passphrase before installing a new hash, and the CLI proves the acting session before reading either secret. Recovery is offline: copy the database, delete `session` and `principal`, bootstrap again; the new owner gets a new `principal_id`. The backup passphrase has the same floor; no common-secret blocklist is applied and the threat model still assumes the backup file is protected by its passphrase and physical custody. |
+| Sessions | 256-bit opaque token, returned once; the row stores only its SHA-256, principal, creation, expiry and revocation. Lifetime 12 h. `session.close` is idempotent. `owner.rotate` revokes every other live session of the owner in the same transaction that swaps the hash. |
 | Fail-closed | With no owner bootstrapped, `session.open` and every command return `unauthenticated`. There is no default principal. |
 | Archive input | Bounded: 32 MiB per container, 8 entries, 4 MiB per manifest, 8 MiB per record file; entry count checked before names are read; each file read through `take(limit + 1)`. Creation applies the same ceilings. Import runs the same verification on the raw bytes, requires the command's `sha256` to match them, and writes only into an empty instance in one transaction. |
 | PostgreSQL transport | `NoTls`; every non-loopback host is refused before a connection is attempted. Loopback and Unix sockets only. The CLI refuses `--backend postgres` because it has no session store. |
@@ -132,8 +133,8 @@ change.
 
 The order follows the project's stated priority: portable, restorable data
 first; the interface and model assistance after the local foundation is
-dependable. Identity recovery is independent of that order and can be done
-earlier if the owner wants to start using the system.
+dependable. Identity rotation and recovery were independent of that order and
+closed on 2026-12-10.
 
 ### 1. Archive import — done 2026-12-04
 
@@ -273,18 +274,42 @@ ledger before serving; a restore on a clean location is rehearsed and recorded
 with RPO/RTO evidence. Backups are encrypted client-side on a medium distinct
 from the primary disk.
 
-### 3. Passphrase rotation and recovery
+### 3. Passphrase rotation and recovery — done 2026-12-10
 
-The identity slice has no way to change the passphrase and no recovery path.
-Losing it means losing the owner session. This does not block development, but
-it must close before the owner relies on the system.
+`owner.rotate` closes the identity gap. The CLI resolves the acting session from
+`--session` or `PAD_SESSION` and proves it before reading either secret, so an
+unproven caller cannot make it consume stdin. The store then opens one immediate
+transaction, re-authenticates the token, re-verifies the old passphrase, installs
+a new Argon2id hash under the same 15-character floor, and revokes every other
+live session of the owner; the command reports how many it revoked. A wrong old
+passphrase, a weak new one, or an unknown, expired or revoked session leaves the
+hash and the sessions untouched. The choice of "every session except the acting
+one" is stated in the system spec.
 
-Acceptance: a command re-verifies the old passphrase, refuses a weak new one,
-re-hashes and stores the new one atomically, and invalidates every existing
-session except the one performing the change (or all of them, stated
-explicitly). A failed attempt changes nothing. Document the recovery policy:
-the only recovery is a database copy plus a new bootstrap, and what that means
-for existing workflows.
+Recovery has no in-application path, by design: a command that rewrites the owner
+without a passphrase would be an unauthenticated root key. The documented
+procedure is offline and owner-executed — copy the database, delete every
+`session` row and the single `principal` row, bootstrap again. The recovered
+instance has a new `principal_id`; command, approval and tombstone rows keep the
+identifier they were written with, so history names the old owner. Restoring a
+backup is the other route: the snapshot's passphrase hash still works, and the
+restore revokes the sessions the snapshot held. Rotation does not reach old
+generations, so an old backup and its passphrase still authenticate against a
+restored copy.
+
+Evidence: five new store tests cover re-hash plus revocation of the other
+sessions, a wrong old passphrase that changes nothing, a weak new passphrase that
+changes nothing, an unknown or revoked acting session, and the documented
+offline recovery. Two entry-point tests run the real binary: the pre-check
+refusal happens before stdin is read, and the full rotate path re-hashes, revokes
+the other session, refuses the old passphrase afterwards and keeps the acting
+session usable for a second rotation. Mutation proofs: skipping the old-passphrase
+verification, installing the old hash, dropping the length floor, revoking no
+session, revoking the acting session, ignoring a revoked token, moving the CLI
+pre-check after the secret read, and deleting only the sessions during recovery
+each turn at least one test red. CLI run: bootstrap, rotate with the old and new
+passphrases, `status: rotated` with `revoked_sessions: 0` for a single session,
+then the old passphrase is refused and the new one opens a session.
 
 ### 4. Owner-facing local interface
 

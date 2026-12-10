@@ -435,6 +435,13 @@ profile, and the kernel enforces it instead of trusting the adapter:
   time. A session lasts 12 hours.
 - `session.close` revokes a token. Revocation is idempotent: closing an unknown
   or already-closed token is not an error.
+- `owner.rotate` changes the passphrase. The acting session is resolved before
+  either secret is read, the old passphrase is re-verified, the new Argon2id
+  hash is installed and every other live session of the owner is revoked in one
+  immediate transaction; the result reports how many sessions it revoked. The
+  new passphrase meets the same 15-character floor. A failed attempt — unknown,
+  expired or revoked session, wrong old passphrase, weak new one — changes
+  nothing.
 - Every other command must present a token, through `--session` or `PAD_SESSION`.
   The kernel resolves it before reading the command's version, schema or
   payload. A missing, unknown, expired or revoked token is `unauthenticated`; a
@@ -451,12 +458,24 @@ first says the caller did not prove who it is, the second says it proved a
 different principal than the command names. Separating them keeps a rejected
 identity from being mistaken for a policy denial.
 
+There is no in-application recovery. With no live session, the only way back is
+offline and owner-executed: take a copy of the database, delete every `session`
+row and the single `principal` row, then bootstrap again. That issues a new
+`principal_id`; command, approval and tombstone rows keep the identifier they
+were written with, so recovered history names the old owner and nothing can
+re-authenticate as it. Restoring a backup is the alternative: the copy keeps the
+passphrase hash of its snapshot, so the passphrase that was current then still
+opens a new session, while the sessions the snapshot held are revoked by the
+restore. Rotation does not reach old backup generations — an old generation and
+the passphrase from its time still authenticate against a restored copy — which
+is why the medium must stay encrypted and the passphrase separate from it.
+
 This is the localhost-only profile, not remote authentication. There is no
-OIDC, no MFA, no recovery or passphrase-rotation path, no lockout beyond
-Argon2id's cost, and no CSRF surface until a browser interface exists. Before
-any use beyond local development, ADR 0005 requires OpenID Connect and an
-explicit remote identity decision. The PostgreSQL adapter has no session store,
-so the CLI refuses to run commands against it rather than run them unproven.
+OIDC, no MFA, no password-reset flow, no lockout beyond Argon2id's cost, and no
+CSRF surface until a browser interface exists. Before any use beyond local
+development, ADR 0005 requires OpenID Connect and an explicit remote identity
+decision. The PostgreSQL adapter has no session store, so the CLI refuses to run
+commands against it rather than run them unproven.
 
 ## Local backup and restore
 

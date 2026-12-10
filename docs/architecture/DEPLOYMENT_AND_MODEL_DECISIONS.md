@@ -53,6 +53,20 @@ real D2 data is stored.
   Any use beyond local development still requires the provider; adding a second
   account, password reset, or a remote login form would contradict this rule.
 
+- Rotate the local owner passphrase with
+  `printf '%s\n%s\n' "$old" "$new" | pad-app owner.rotate --db <path> --session <token>`.
+  The acting session survives and every other session is revoked, so open a
+  fresh session on each other device afterwards. A failed attempt changes
+  nothing.
+- If the passphrase is lost and no session is live, recovery is offline: stop
+  the CLI, copy the database file, delete the `session` and `principal` rows
+  with `sqlite3`, then run `owner.bootstrap`. The owner identifier changes and
+  rows written before recovery keep the old one, so this is a last resort, not
+  a routine reset.
+- Rotation does not reach old backup generations: an old generation and the
+  passphrase from its time still authenticate against a restored copy. Take a
+  fresh generation after a rotation and keep custody of the previous ones.
+
 ### Encryption and keys
 
 - Verify that full-disk encryption is enabled on the current workstation and

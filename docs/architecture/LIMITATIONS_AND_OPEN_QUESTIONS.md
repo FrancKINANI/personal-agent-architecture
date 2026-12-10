@@ -43,7 +43,7 @@ the profile and close these deployment and operational gates before pilot use.
 
 | Question | Closure required | Why it blocks pilot use |
 |---|---|---|
-| Local owner authentication and bootstrap | Implemented: passphrase bootstrap, Argon2id hash, opaque 12-hour sessions, a kernel gate that requires the session to prove the claimed principal, and `unauthenticated` on any missing, unknown, expired or revoked token. Still open: a recovery/rotation path, and CSRF once a browser interface exists. OIDC/MFA stay deferred to remote access. | The command path can now establish who owns a command, but losing the passphrase has no in-application recovery, and there is no owner-facing interface yet. |
+| Local owner authentication and bootstrap | Implemented: passphrase bootstrap, Argon2id hash, opaque 12-hour sessions, a kernel gate that requires the session to prove the claimed principal, `unauthenticated` on any missing, unknown, expired or revoked token, and `owner.rotate` re-verifying the old passphrase while revoking every other session. Recovery is offline and owner-executed: a database copy, removal of the `session` and `principal` rows, and a new bootstrap under a new `principal_id`. Still open: CSRF once a browser interface exists. OIDC/MFA stay deferred to remote access. | Recovering a lost passphrase is a manual procedure that changes the owner id and leaves historical rows naming the old one; there is no owner-facing interface yet. |
 | Database schema migrations | The ordered, checksummed, forward-only runner is implemented for both adapters; still rehearse backup-before-migration and restore-from-backup on a real database before pilot use | Durable data cannot be entrusted to an evolving schema without a proven recovery rule |
 | Rust workspace and schema validation | The workspace and Draft 2020-12 validator are selected and canonical examples pass; keep input-size/depth limits under review before exposing a network-facing interface. | A schema check alone does not bound all resource use at an external trust boundary. |
 | First user interaction flows | Implement the local interface's correction, clarification, approval and error flows; approve/reject is reserved for model proposals or later capabilities. | The CLI is an engineering adapter, not the intended owner-facing interface. |
@@ -175,8 +175,12 @@ corpus remains a separate gate before any model-assisted capability.
 
 Three residual limits sit under that boundary and are not yet closed:
 
-- The local identity profile has no recovery or rotation path: losing the
-  passphrase means losing the owner session, and changing it is not implemented.
+- The local identity profile rotates a passphrase only while a live session
+  proves the caller; recovery has no in-application path. Losing the passphrase
+  means an offline procedure: copy the database, delete the `session` and
+  `principal` rows, bootstrap again. That changes the owner id, and history
+  written by the old owner keeps the old string. An old backup generation still
+  accepts the passphrase it was created under against a restored copy.
   `session.open` has no lockout or rate limit, so an attacker who can run the
   binary can make repeated guesses, slowed only by Argon2id's cost. It is a
   localhost profile with one owner, not remote authentication.
