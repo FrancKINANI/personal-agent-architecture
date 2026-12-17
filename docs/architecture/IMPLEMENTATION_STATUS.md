@@ -8,11 +8,11 @@ open, and in what order to proceed.
 It is a status report, not a normative specification. When it disagrees with a
 specification, ADR or contract, those win and this file is corrected.
 
-**Snapshot: 2026-12-06.**
+**Snapshot: 2026-12-17.**
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `5949fff` | clean, pushed |
+| `personal-agent` (code) | `2066794` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
@@ -26,9 +26,10 @@ what remains is to place the ledger mirror and the encrypted backup generations
 on the selected medium (dedicated USB 3.2 Gen 2 SSD, 500 GB–1 TB, LUKS2;
 purchase pending), confirm the 30-day retention there, and run
 `scripts/backup-rehearsal.py` on it at the largest expected dataset. Gate 3
-(passphrase rotation and recovery) closed on 2026-12-10; gate 4 (owner-facing
-local interface) is next once gate 2 is evidenced. Keep this line and the
-snapshot current at the end of every slice.
+(passphrase rotation and recovery) closed on 2026-12-10 and gate 4 (owner-facing
+local interface) closed on 2026-12-17, so gate 2 is the only remaining
+pre-runtime gate. Keep this line and the snapshot current at the end of every
+slice.
 
 ## Resuming in a fresh session
 
@@ -55,9 +56,9 @@ mise run contracts:check
 ```
 
 Expected at this snapshot: both trees clean, fmt clean, clippy clean,
-**158 tests passed, 0 failed, 1 ignored locally** (the ignored test is the
+**188 tests passed, 0 failed, 1 ignored locally** (the ignored test is the
 PostgreSQL integration test, which runs in CI against a disposable loopback
-database), and no contract drift. The suite takes about 70 s in debug because
+database), and no contract drift. The suite takes about 90 s in debug because
 Argon2id is intentionally slow.
 
 For a working CLI flow (bootstrap, session, create, read, and the refusals), see
@@ -83,11 +84,11 @@ one owner, a local SQLite store and a bounded portable archive.
 | Encrypted backup: snapshot + ledger, Argon2id/ChaCha20-Poly1305, clean-location restore | done, local file only; selected SSD pending purchase and verification | `crates/store/src/backup.rs`, `crates/app/src/main.rs` |
 | PostgreSQL adapter | works directly; local-only and no session store, so the CLI refuses it | `crates/store/src/postgres.rs` |
 | Readable per-workflow export (`project.export`) | done | `crates/kernel/src/export.rs` |
+| Loopback owner web interface: server-rendered pages, session-gated CSRF forms, Host/Origin checks, error mapping | done | `crates/web/` |
 
-Not implemented: approval rejection or revocation beyond deletion, an
-owner-facing interface, CSRF, model routing, agent runtime, module runtime,
-external effects, a verified off-host ledger and backup medium, and a
-production-size restore rehearsal.
+Not implemented: approval rejection or revocation beyond deletion, model
+routing, agent runtime, module runtime, external effects, a verified off-host
+ledger and backup medium, and a production-size restore rehearsal.
 
 ### Security posture, as implemented
 
@@ -100,6 +101,7 @@ production-size restore rehearsal.
 | Archive input | Bounded: 32 MiB per container, 8 entries, 4 MiB per manifest, 8 MiB per record file; entry count checked before names are read; each file read through `take(limit + 1)`. Creation applies the same ceilings. Import runs the same verification on the raw bytes, requires the command's `sha256` to match them, and writes only into an empty instance in one transaction. |
 | PostgreSQL transport | `NoTls`; every non-loopback host is refused before a connection is attempted. Loopback and Unix sockets only. The CLI refuses `--backend postgres` because it has no session store. |
 | Deletion | Consumes a single-use, expiring approval bound to the workflow revision; appends a durable intent to the append-only deletion ledger, copies it to the mandatory off-host mirror with an atomic `fsync`ed replace, and fails closed if either write fails; keeps a content-free tombstone and the consumed approval. Every intent is reapplied when a store opens, so a restored snapshot cannot resurrect a deleted workflow. |
+| Web interface | `pad-web` binds `127.0.0.1` only and runs in the foreground under the owner's account. Identity is the same opaque session model through the `pad_session` cookie (`HttpOnly; SameSite=Strict`, 12 h). Every authenticated POST checks a CSRF token derived as `sha256("pad-csrf-v1\n" || session_token)`. A foreign `Host` is 400 and a foreign `Origin` on POST is 403. Pages are server-rendered HTML with no script or framework; responses carry `no-store`, `nosniff`, frame denial, `no-referrer` and a no-script CSP, and dynamic text is escaped. The adapter holds no policy: it builds `KernelCommand` envelopes and lets the kernel refuse. |
 
 ## Invariants that must not be broken
 
@@ -311,14 +313,57 @@ each turn at least one test red. CLI run: bootstrap, rotate with the old and new
 passphrases, `status: rotated` with `revoked_sessions: 0` for a single session,
 then the old passphrase is refused and the new one opens a session.
 
-### 4. Owner-facing local interface
+### 4. Owner-facing local interface — done 2026-12-17
 
-The CLI is an engineering adapter, not the intended interface. ADR 0005
-requires a localhost-bound, backend-rendered interface for one owner.
+`pad-web` is a loopback-only, server-rendered owner interface over the same
+kernel and store. It adds no policy: form fields become a `KernelCommand` for
+`ApplicationService::authenticated`, and transitions, validation, ownership,
+revisions and approvals remain the kernel's decisions. Identity is the same
+opaque session model through the `pad_session` cookie (`HttpOnly;
+SameSite=Strict`, 12 h); sign out revokes the session server-side. Every
+authenticated POST checks a CSRF token derived as
+`sha256("pad-csrf-v1\n" || session_token)` without storing a second secret. The
+`Host` header must name the loopback listener (400 otherwise), and a present
+`Origin` on POST must match (403 otherwise). Responses carry `no-store`,
+`nosniff`, frame denial, `no-referrer` and a no-script CSP; dynamic text,
+including exports, is escaped; request and form sizes are bounded and duplicate
+form fields are refused. There is no JavaScript and no frontend framework.
 
-Acceptance: identity is established by the same session model, with CSRF
-protection, no framework, and no policy in the adapter. Distinct validation,
-conflict, unauthenticated and storage-failure outcomes are visible.
+The pages cover the owner's local flows: one-time setup, sign in and sign out;
+project list, create, read, update and the full transition matrix including
+completion evidence mapped to retained event or task identifiers; task add,
+update and transitions; decisions; Markdown and JSON export; and deletion
+through a kernel-issued confirmation. A hidden revision gives 409 on stale
+edits and a hidden per-form `command_id` makes replay idempotent. Unauthenticated
+`GET` redirects to `/login`, unauthenticated `POST` is 401; forbidden, conflict,
+schema, unavailable storage and missing-mirror outcomes map to distinct
+403/409/422/503 pages and change nothing.
+
+Evidence: 22 unit tests in `crates/web` cover the bounded HTTP parser and
+headers, form parsing, HTML escaping, and page rendering including export
+escaping; 6 integration tests in `crates/web/tests/interface.rs` run a real
+loopback socket against a real SQLite file and cover setup/login/CSRF/escape/
+logout, stale-revision conflict with idempotent replay, Host/Origin/session/
+unknown-route refusals, storage lock returning 503 with no change, the full
+owner flow (transitions, tasks, decisions, export, completion evidence,
+approval and deletion with two mirrored ledger records), and deletion without
+a mirror failing closed with 503 and no purge. Two store tests cover
+`has_owner` and CSRF derivation. Mutation proofs: defeating the Host check,
+Origin check, cookie flags, CSRF check, logout revocation, HTML escaping,
+baseline headers, duplicate-field refusal, conflict-status mapping, hidden
+command-id preservation, unauthenticated POST status, second-bootstrap refusal,
+confirmation-id forwarding, completion-evidence forwarding or task-operation
+forwarding each turns at least one test red (15 mutations). Runtime proof: the
+real `pad-web` binary ran on an ephemeral loopback port; setup, refused wrong
+passphrase, login with the cookie flags, project create with escaped markup,
+activate, task add and ready, decision, Markdown export, approval issue and
+confirmed deletion all succeeded, the mirror held the two ledger records, a
+foreign `Host` returned 400, a foreign `Origin` and missing CSRF returned 403,
+logout revoked the cookie, and server output never contained the passphrase.
+
+The interface is still local-only; OIDC, multi-user access and remote hosting
+remain out of scope, and the physical deletion mirror and backup medium remain
+gate 2's open evidence.
 
 ### 5. Model assistance behind an adapter
 
@@ -393,6 +438,7 @@ Code repository `personal-agent`:
 | `crates/kernel` | Validation, application service, identity policy, archive, export |
 | `crates/store` | SQLite and PostgreSQL adapters, migrations, identity storage |
 | `crates/app` | `pad-app` CLI and composition root |
+| `crates/web` | `pad-web` loopback owner interface and HTTP/form/HTML helpers |
 | `contracts/` | Verbatim copy of the canonical schemas |
 | `specs/001-kernel-walking-skeleton/` | Spec, plan, tasks, quickstart |
 | `scripts/` | Contract sync and repository status helpers |

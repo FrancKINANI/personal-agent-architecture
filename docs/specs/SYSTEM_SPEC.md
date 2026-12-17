@@ -471,11 +471,86 @@ the passphrase from its time still authenticate against a restored copy — whic
 is why the medium must stay encrypted and the passphrase separate from it.
 
 This is the localhost-only profile, not remote authentication. There is no
-OIDC, no MFA, no password-reset flow, no lockout beyond Argon2id's cost, and no
-CSRF surface until a browser interface exists. Before any use beyond local
-development, ADR 0005 requires OpenID Connect and an explicit remote identity
-decision. The PostgreSQL adapter has no session store, so the CLI refuses to run
-commands against it rather than run them unproven.
+OIDC, no MFA and no password-reset flow, and no lockout beyond Argon2id's cost.
+The browser interface described next uses the same local session model and
+checks a derived CSRF token on every authenticated form. Before any use beyond
+local development, ADR 0005 requires OpenID Connect and an explicit remote
+identity decision. The PostgreSQL adapter has no session store, so the CLI
+refuses to run commands against it rather than run them unproven.
+
+## Local web interface
+
+`pad-web` is the local owner interface required by ADR 0005. It is a loopback
+adapter over the same kernel and store, not a second implementation of them.
+The process binds `127.0.0.1` only, takes no host argument, runs in the
+foreground under the owner's account (not root and not a daemon), and never
+prints or logs the passphrase or session token. The port defaults to 8787 and
+can be changed with `--port`.
+
+Pages are server-rendered HTML with inline CSS and no script, frontend
+framework or JavaScript dependency; the content security policy forbids script
+entirely. Every response carries `Cache-Control: no-store`,
+`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: no-referrer`, the policy
+`default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+and `Connection: close`; a header value containing a line break is dropped.
+Dynamic text, including exported documents, is HTML-escaped. Request heads and
+bodies are bounded, and a repeated form field is refused rather than silently
+resolved. Connections are served one at a time, one request per connection.
+
+The interface covers the owner's local flows: one-time owner setup, sign in and
+sign out; projects (list, create, read, update and the full status transition
+matrix, including completion evidence where each completion criterion is mapped
+to retained event or task identifiers); tasks (add, update, ready, start, wait,
+complete and cancel); decisions; Markdown and JSON export; and deletion. The
+adapter builds a `KernelCommand` from the form fields and calls
+`ApplicationService::authenticated`. It enforces no transition, revision,
+ownership or validation rule itself: an action that the kernel does not allow is
+refused with the kernel's error. The hidden revision field gives optimistic
+concurrency, and a hidden per-form `command_id` makes a repeated submission
+replay idempotently. Export renders the kernel's export document inside an HTML
+page; it is not a file download.
+
+Identity is the same owner session model as the CLI. With no owner
+bootstrapped, `/` and `/login` redirect to `/setup`, where the owner enters the
+passphrase twice; bootstrap succeeds once and redirects to `/login`, and a
+second bootstrap submission is refused with `forbidden`. Sign in opens a session
+through the store and sets the `pad_session` cookie with `HttpOnly`,
+`SameSite=Strict`, `Path=/` and a 12-hour `Max-Age`. Every authenticated page
+and form resolves that cookie through the store; an unauthenticated `GET`
+redirects to `/login`, while an unauthenticated `POST` returns status 401.
+Sign out revokes the session server-side and clears the cookie.
+
+The CSRF token is derived, not stored:
+`csrf_<hex>` of `sha256("pad-csrf-v1\n" || session_token)`. The session token is
+256-bit random, lives only in the `HttpOnly` cookie and never appears in HTML,
+so anyone able to compute the derived token already holds the session. Deriving
+it keeps no second per-session secret in the database and makes revocation cover
+the CSRF token automatically. Every authenticated POST must present the token
+for the acting session in its form; a missing or stale token is refused with
+status 403.
+
+Two browser-boundary checks apply to every request. The `Host` header must
+exactly name this loopback listener (`127.0.0.1:<port>` or
+`localhost:<port>`), otherwise the request is refused with status 400; this is
+the DNS-rebinding guard. On `POST`, when an `Origin` header is present it must
+be `http://127.0.0.1:<port>` or `http://localhost:<port>`, otherwise the request
+is refused with status 403; a missing `Origin` is accepted as a non-browser
+client. The session cookie and CSRF token still apply to such requests.
+
+Failures have distinct visible outcomes and change nothing: 400 for a malformed
+request, form or `Host`; 401 for an unauthenticated POST or a wrong passphrase;
+403 for a forbidden action, foreign `Origin`, repeated bootstrap or missing or
+stale CSRF token; 404 for an unknown route or object; 405 for an unsupported
+method; 409 for a revision or idempotency conflict; 422 for schema or validation
+refusal; 503 for unavailable storage or a missing or unreachable dependency,
+including the mandatory deletion-ledger mirror; and 500 for an internal error.
+Deletion uses a kernel-issued single-use approval bound to the workflow revision
+and still fails closed with 503 when no ledger mirror is configured, leaving the
+workflow intact.
+
+The web profile remains loopback-only. Remote access, OIDC and multi-user
+behavior are still out of scope.
 
 ## Local backup and restore
 

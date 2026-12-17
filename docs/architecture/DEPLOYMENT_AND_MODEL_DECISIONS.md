@@ -67,6 +67,19 @@ real D2 data is stored.
   passphrase from its time still authenticate against a restored copy. Take a
   fresh generation after a rotation and keep custody of the previous ones.
 
+- Use the loopback owner interface with
+  `pad-web --db <path> [--port 8787] [--ledger <path>] [--ledger-mirror <path>]`,
+  then open `http://127.0.0.1:<port>/` in a browser on the same workstation.
+  The binary binds `127.0.0.1` only, takes no host argument and runs in the
+  foreground under the owner's account — not root and not as a daemon. Pass the
+  deletion-ledger mirror (`--ledger-mirror` or `PAD_LEDGER_MIRROR`); without it
+  the deletion page fails closed with 503 and the project survives. The first
+  visit redirects to a one-time `/setup` page; afterwards the interface uses the
+  `pad_session` cookie (`HttpOnly; SameSite=Strict`, 12 h) and a CSRF token
+  derived from the session, with no script and no frontend framework. The
+  server never prints or logs the passphrase or session token. A foreign `Host`
+  is 400, a foreign `Origin` on POST is 403, and a stale edit is 409.
+
 ### Encryption and keys
 
 - Verify that full-disk encryption is enabled on the current workstation and
