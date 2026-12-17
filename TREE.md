@@ -111,8 +111,8 @@ NVIDIA NIM is only an evaluation candidate on synthetic data; no paid use or
 sending of private data is planned in the current profile. The laptop is a
 starting point, not the limit of the 1-, 5- and 10-year roadmap.
 
-The specified decisions, the proposed first-path profile, the agent runtime and
-the proposed ADR order are described in the [decision
+The specified decisions, the accepted first implementation profile, the agent
+runtime and the proposed ADR order are described in the [decision
 register](docs/architecture/DECISION_REGISTER.md), the [first implementation
 profile](docs/architecture/FIRST_IMPLEMENTATION_PROFILE.md), the [runtime/harness
 document](docs/architecture/AGENT_RUNTIME_AND_HARNESS.md) and the [ADR

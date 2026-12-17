@@ -3,8 +3,12 @@
 ## Purpose
 
 Workflows must survive sessions and restarts without blindly replaying actions.
-Storage is a future implementation detail; this contract fixes the expected
-properties, consistent with the [workflow contract](../contracts/WORKFLOW_CONTRACT.md).
+This contract fixes the expected properties, consistent with the
+[workflow contract](../contracts/WORKFLOW_CONTRACT.md). The concrete local
+storage adapters (SQLite by default, PostgreSQL optional), transaction protocol,
+archive import, deletion ledger and encrypted backup/restore are specified in
+[State and persistence](../specs/STATE_AND_PERSISTENCE_SPEC.md) and the
+[transaction and recovery protocol](../specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md).
 
 ## Durable state
 
@@ -72,8 +76,10 @@ accepting requests; it fails closed if the required ledger is unavailable. The
 ledger contains no workflow text and its receipts follow the backup window.
 
 A restore is followed by reconciliation of workflows and external systems before
-any resumption. Replication, coherence, encryption and geographic-separation
-strategies remain to be decided.
+any resumption. At-rest disk encryption, client-side backup encryption and the
+physical backup target are fixed by ADR 0005 and the local backup container
+format, with the physical medium still to verify; replication, multi-host
+coherence and geographic separation remain deferred.
 
 ## Availability and objectives
 

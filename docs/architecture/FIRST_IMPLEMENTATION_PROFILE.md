@@ -1,8 +1,11 @@
 # First implementation profile
 
 **Status:** implementation reference for the deterministic kernel foundation.
-Only the documented subset is currently implemented; this profile does not
-claim pilot readiness or authorize real project data.
+All schema-defined commands, local owner identity and sessions, archive
+import, the deletion ledger, encrypted backup/restore and the loopback `pad-web`
+interface are implemented; this profile does not claim pilot readiness or
+authorize real project data while gate 2's physical backup/deletion-ledger
+medium and production-size restore evidence are open.
 
 This document turns the accepted local-first architecture into a bounded,
 reviewable first slice. The product is a personal system with a central kernel
@@ -42,8 +45,10 @@ conflicting authoritative histories per agent.
   logs, or enable a support account.
 - Authenticate browser sessions with opaque server-side session identifiers
   in `HttpOnly`, `SameSite=Strict` cookies. Apply CSRF protection to every
-  state-changing request, expire idle sessions, rotate the session after
-  authentication, and make logout revoke it immediately.
+  authenticated state-changing request, expire sessions after 12 hours, and
+  make logout revoke the session immediately; passphrase rotation revokes every
+  other live session. Sign-in and logout use the same opaque token model in the
+  local web adapter.
 - Do not add OIDC or MFA to this localhost-only profile. Revisit identity,
   MFA, device binding, and recovery before any remote access or second device.
 - Recovery for a forgotten passphrase is restore from a verified backup plus
@@ -55,8 +60,8 @@ the owner principal, model provider, plugin package, device, browser session,
 and request trace. Every agent-authored event records the responsible agent
 profile/version and the initiating owner request where applicable.
 
-Before implementation, define an `AgentProfile` record and an invocation
-envelope. At minimum the profile has a stable `agent_id`, immutable version,
+Before the agent runtime is implemented, define an `AgentProfile` record and an
+invocation envelope. At minimum the profile has a stable `agent_id`, immutable version,
 manifest digest/provenance, declared purpose, requested capability IDs,
 maximum data class, compatible model route, evaluation references and
 activation status. The invocation envelope is kernel-issued and binds owner,
@@ -105,8 +110,9 @@ authorized agent profiles:
 5. Export a project, request its deletion, and inspect the result. Deletion
    and backup behavior must follow the persistence specification.
 
-Use the already selected server-rendered HTML interface with minimal
-JavaScript. A direct user edit is an explicit command. A model-generated
+Use the already selected server-rendered HTML interface; the current `pad-web`
+adapter ships no script or frontend framework (ADR 0005 permits minimal
+JavaScript later). A direct user edit is an explicit command. A model-generated
 proposal is visibly labeled and requires owner review before it is converted
 to a command. Clarification, validation failure, conflict, storage failure,
 and `state_uncertain` each have a distinct visible outcome; never present an
@@ -133,17 +139,18 @@ capability activation.
 - Pin the Rust toolchain for reproducible builds; commit `Cargo.lock` for the
   application; build with locked dependencies. Review new dependencies for
   maintenance, license, update path, and security advisories before adoption.
-- Select the concrete JSON Schema Draft 2020-12 validator only after verifying
-  format enforcement, size/depth limits, and the canonical examples. Its
-  conformance behavior must match the existing schema contract; the library
-  must not define domain policy.
-- Start with a mock model adapter and deterministic rendering. NVIDIA NIM may
-  be used only for synthetic evaluation under the existing zero-spend rule.
+- The selected JSON Schema Draft 2020-12 validator is the `jsonschema` crate
+  with default features disabled; its conformance must keep matching the
+  canonical examples and it must not define domain policy.
+- No model adapter is implemented in this slice. When model-assisted
+  capabilities begin, start with a mock model adapter and deterministic
+  rendering. NVIDIA NIM may be used only for synthetic evaluation under the
+  existing zero-spend rule.
 
-This profile does not select a web framework, ORM, async runtime, logging
-crate, or model SDK. Those are implementation choices to make against the
-contracts when code is authorized, with the smallest maintained option that
-meets the stated requirements.
+The current implementation uses no web framework, ORM, async runtime or logging
+crate; `pad-web` uses the standard library HTTP/form/HTML helpers plus
+`serde_json` and `pad-app` uses `rpassword` for terminal input. A later
+component may select the smallest maintained library that meets the contracts.
 
 ## Persistence and migrations
 
@@ -157,9 +164,11 @@ meets the stated requirements.
 - Keep schema migrations as ordered, versioned, checksummed SQL files shipped
   with the application. Apply each migration transactionally and record its
   checksum in the database.
-- Before migration, require a verified consistent backup. Run integrity and
-  schema checks after migration. On failure, stop startup and restore the
-  pre-migration backup; never continue with a partially migrated database.
+- Before migrating a database that holds real data, require a verified
+  consistent backup; the application does not take one automatically. Run
+  integrity and schema checks for each migration. On failure, stop startup and
+  restore the pre-migration backup; never continue with a partially migrated
+  database.
 - Do not run automatic reverse migrations. A downgrade uses a compatible
   application version and a verified restore or a separately reviewed,
   forward-only corrective migration.
@@ -212,11 +221,13 @@ networking; multi-device synchronization; cloud hosting; multi-owner use; and
 high availability. See the [limitations ledger](LIMITATIONS_AND_OPEN_QUESTIONS.md)
 and [roadmap](../../ROADMAP.md).
 
-## Decisions still requiring owner acceptance
+## Accepted decisions and remaining evidence
 
-This profile recommends defaults but does not silently convert them into
-accepted decisions. In particular, the owner should review the local
-passphrase/session model, the exact first workflow boundary, migration policy,
-and retention targets. Record accepted choices in the
-[decision register](DECISION_REGISTER.md) before implementation planning is
-considered complete.
+The profile's deterministic choices are accepted and implemented: the local
+passphrase/session model, the first workflow boundary, the migration policy,
+retention targets and the loopback owner interface. What remains is not a
+design decision but gate 2 evidence: place the deletion-ledger mirror and
+encrypted backup generations on the verified separate encrypted medium, confirm
+30-day retention there, and record a production-size timed restore before
+storing real project data. The [decision register](DECISION_REGISTER.md) and
+[limitations ledger](LIMITATIONS_AND_OPEN_QUESTIONS.md) track what remains open.

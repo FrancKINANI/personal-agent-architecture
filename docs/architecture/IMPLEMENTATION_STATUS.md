@@ -12,7 +12,7 @@ specification, ADR or contract, those win and this file is corrected.
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `2066794` | clean, pushed |
+| `personal-agent` (code) | `6ea745a` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
@@ -56,7 +56,7 @@ mise run contracts:check
 ```
 
 Expected at this snapshot: both trees clean, fmt clean, clippy clean,
-**188 tests passed, 0 failed, 1 ignored locally** (the ignored test is the
+**189 tests passed, 0 failed, 1 ignored locally** (the ignored test is the
 PostgreSQL integration test, which runs in CI against a disposable loopback
 database), and no contract drift. The suite takes about 90 s in debug because
 Argon2id is intentionally slow.
@@ -339,9 +339,11 @@ edits and a hidden per-form `command_id` makes replay idempotent. Unauthenticate
 schema, unavailable storage and missing-mirror outcomes map to distinct
 403/409/422/503 pages and change nothing.
 
-Evidence: 22 unit tests in `crates/web` cover the bounded HTTP parser and
-headers, form parsing, HTML escaping, and page rendering including export
-escaping; 6 integration tests in `crates/web/tests/interface.rs` run a real
+Evidence: 23 unit tests in `crates/web` cover the bounded HTTP parser and
+headers, form parsing, HTML escaping, page rendering including export
+escaping, and Origin refusals including the opaque `null` preview case with a
+pointer to a normal browser tab; 6 integration tests in
+`crates/web/tests/interface.rs` run a real
 loopback socket against a real SQLite file and cover setup/login/CSRF/escape/
 logout, stale-revision conflict with idempotent replay, Host/Origin/session/
 unknown-route refusals, storage lock returning 503 with no change, the full
@@ -423,7 +425,8 @@ the harness contract exists.
   identifier; workflows written before the identity slice under a claimed
   `owner-0001` are not reachable by the new owner. This is deliberate: adopting
   the old identifier would carry the unproven claim forward. Export such data
-  with the pre-identity build if it matters, then import it once import exists.
+  with the pre-identity build if it matters, then import it into a new instance
+  with `archive.import`.
 - **The session token is visible in `argv`** when passed with `--session`;
   `PAD_SESSION` is the better channel for scripts. The passphrase is never
   accepted in `argv`.
@@ -441,7 +444,7 @@ Code repository `personal-agent`:
 | `crates/web` | `pad-web` loopback owner interface and HTTP/form/HTML helpers |
 | `contracts/` | Verbatim copy of the canonical schemas |
 | `specs/001-kernel-walking-skeleton/` | Spec, plan, tasks, quickstart |
-| `scripts/` | Contract sync and repository status helpers |
+| `scripts/` | Contract sync, backup rehearsal and repository status helpers |
 
 Documentation repository `personal-agent-architecture`:
 

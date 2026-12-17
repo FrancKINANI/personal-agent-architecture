@@ -19,7 +19,7 @@ isolation mechanisms remain implementation decisions.
 | Kernel ↔ model provider | Selected context and generation | Classify, minimize, route per policy and treat output as untrusted |
 | Kernel ↔ module | Inputs, context, granted capabilities, results | Versioned envelope, least privilege, limits and output validation |
 | Module ↔ external capability/tooling | Potentially effectful request | No direct access; pass through a kernel broker that checks scope and approval |
-| System ↔ storage | State, secrets, events | Separate data and secrets; access control, integrity, encryption and backups to be defined |
+| System ↔ storage | State, secrets, events | Separate data and secrets; access control, integrity, checksummed migrations, a fail-closed deletion ledger and client-side encrypted backups (local format implemented; physical medium verification remains gate 2) |
 | Imported sources ↔ control instructions | Text, files, tool results | Sources are untrusted data; they never become policy instructions |
 
 ## Module isolation
@@ -63,6 +63,9 @@ unknown security state leads to a safe refusal.
 
 ## Remaining decisions
 
-Before implementation, specify the identity model, the isolation mechanism,
-secret management, encryption and its keys, network policies, quotas, log
-retention and incident response. These choices must respect the invariants above.
+The local owner identity, loopback web interface, SQLite/PostgreSQL storage,
+deletion ledger and backup encryption are specified and implemented for the
+localhost profile. The OIDC provider and recovery before remote access, the
+executable-module isolation mechanism, secret management, network policies,
+quotas, log retention and incident response remain to be fixed before their
+corresponding features. These choices must respect the invariants above.

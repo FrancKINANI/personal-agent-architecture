@@ -331,15 +331,18 @@ D2 content, the physical-residue question needs an explicit answer (for example 
 post-delete `VACUUM`, or full-disk encryption) **before** real D2 data is
 stored. This is an open decision, not a solved problem.
 
-## 8. What this note does not decide
+## 8. Choices made outside this note
 
-Journal mode and synchronous setting; encryption at rest; and the concrete
-backup mechanism — the online backup API or `VACUUM INTO` for a consistent
-snapshot, chosen with a verified restore. All remain gates in ADR 0005. Logical
-deletion and anti-resurrection are defined here; guaranteed physical erasure of
-SQLite pages or flash storage is not promised. Before D2 storage, the owner must
-accept that limit and the configured at-rest encryption and backup expiry
-controls.
+The local implementation selects WAL with `synchronous = FULL` and foreign keys
+enabled, and builds backups with `VACUUM INTO` sealed in the `PADBAK01`
+Argon2id/ChaCha20-Poly1305 container, including the deletion ledger; these are
+specified in [System specification](SYSTEM_SPEC.md) and [State and
+persistence](STATE_AND_PERSISTENCE_SPEC.md), not by this logical protocol. The
+physical backup and ledger medium and the production-size restore evidence
+remain gate 2 in ADR 0005. Logical deletion and anti-resurrection are defined
+here; guaranteed physical erasure of SQLite pages or flash storage is not
+promised. Before real D2 storage, the owner must accept that limit and the
+configured disk-encryption and backup-expiry controls.
 
 ## 9. Verification
 

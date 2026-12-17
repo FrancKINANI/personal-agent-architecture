@@ -6,10 +6,11 @@ The target is a private personal system governed by a central kernel; agents
 are one replaceable component among conversation transports, model providers,
 storage adapters and business capabilities. The diagram below describes the
 target architecture, not the currently implemented product surface. Today the
-repository implements a deterministic kernel foundation; the agent runtime,
-module workers and authenticated user interface shown here are not implemented.
-The kernel controls the trust boundaries without absorbing specialized
-knowledge.
+code implements a deterministic kernel foundation together with a loopback-only
+owner web interface (`pad-web`) and a CLI adapter; remote channels, OIDC, the
+agent runtime, module workers, model routing and external effects shown here are
+not implemented. The kernel controls the trust boundaries without absorbing
+specialized knowledge.
 
 ```mermaid
 flowchart TB

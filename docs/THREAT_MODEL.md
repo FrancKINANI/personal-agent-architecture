@@ -23,14 +23,16 @@ replicas/backups.
 | Secret exposed in logs/manifest | Secrets outside documents, filtering and controlled retention |
 | Compromised dependency | Locked versions, provenance, integrity and change review |
 | Replay after failure | Identifiers/idempotency, durable state and reconciliation before resuming |
-| Corruption or unavailability | Verified backups, tested restore, replication and objectives to be defined |
+| Corruption or unavailability | Verified backups, tested restore, and a fail-closed deletion ledger; local RPO/RTO targets are ≤ 24 h, with physical-medium and production-size evidence still open |
 | Abuse through module chaining | Per-invocation permissions, limits, approval of effectful chains and audit |
 
 ## Assumptions and invariants
 
 The system is personal, but data may cross external providers according to their
-classification. Authentication, encryption, execution isolation, retention,
-incident response and RPO/RTO objectives remain to be specified before
+classification. Local owner authentication, session handling, backup encryption,
+retention values and RPO/RTO objectives are specified and partly implemented;
+OIDC/MFA before remote access, execution isolation, incident response and
+physical-medium restore evidence remain to be closed before the corresponding
 deployment. Documentation does not prove the effectiveness of the controls.
 
 Refuse by default if authorization or classification is unknown. No permission

@@ -10,7 +10,7 @@ be moved without changing its domain contracts.
 
 The current workstation is the only host in scope for now. It has a four-thread
 Intel Core i7-6600U, 16 GiB RAM, and Intel integrated graphics, with no NVIDIA
-GPU. It can host the future kernel and SQLite, but there is no basis to promise
+GPU. It hosts the kernel and SQLite, but there is no basis to promise
 acceptable local-model quality or latency on it. The pilot stays on this
 machine; scaling or moving it to a server is a later decision.
 
@@ -69,16 +69,19 @@ real D2 data is stored.
 
 - Use the loopback owner interface with
   `pad-web --db <path> [--port 8787] [--ledger <path>] [--ledger-mirror <path>]`,
-  then open `http://127.0.0.1:<port>/` in a browser on the same workstation.
-  The binary binds `127.0.0.1` only, takes no host argument and runs in the
-  foreground under the owner's account — not root and not as a daemon. Pass the
-  deletion-ledger mirror (`--ledger-mirror` or `PAD_LEDGER_MIRROR`); without it
-  the deletion page fails closed with 503 and the project survives. The first
-  visit redirects to a one-time `/setup` page; afterwards the interface uses the
-  `pad_session` cookie (`HttpOnly; SameSite=Strict`, 12 h) and a CSRF token
-  derived from the session, with no script and no frontend framework. The
-  server never prints or logs the passphrase or session token. A foreign `Host`
-  is 400, a foreign `Origin` on POST is 403, and a stale edit is 409.
+  then open `http://127.0.0.1:<port>/` in a normal browser tab on the same
+  workstation. Do not use an embedded or sandboxed preview: it sends
+  `Origin: null`, which is refused with 403 by design, and its opaque origin
+  would not carry the `SameSite=Strict` session cookie. The binary binds
+  `127.0.0.1` only, takes no host argument and runs in the foreground under the
+  owner's account — not root and not as a daemon. Pass the deletion-ledger
+  mirror (`--ledger-mirror` or `PAD_LEDGER_MIRROR`); without it the deletion
+  page fails closed with 503 and the project survives. The first visit redirects
+  to a one-time `/setup` page; afterwards the interface uses the `pad_session`
+  cookie (`HttpOnly; SameSite=Strict`, 12 h) and a CSRF token derived from the
+  session, with no script and no frontend framework. The server never prints or
+  logs the passphrase or session token. A foreign `Host` is 400, a foreign
+  `Origin` on POST is 403, and a stale edit is 409.
 
 ### Encryption and keys
 
@@ -122,9 +125,11 @@ this gate.
 
 ### Backup and recovery objectives
 
-- Make a consistent daily backup using SQLite's online backup mechanism (or an
-  equivalently verified snapshot method), then encrypt it to a target
-  independent of the primary host. No cloud backup is required in this phase.
+- Make a consistent daily backup with `pad-app backup.create`, which takes a
+  `VACUUM INTO` snapshot and seals it with the deletion ledger in a
+  `PADBAK01` Argon2id/ChaCha20-Poly1305 container, then place that file on a
+  target independent of the primary host. No cloud backup is required in this
+  phase.
 - Retain daily snapshots for 30 days. This is a deliberate bounded retention
   window so deletion has a comprehensible maximum backup lifetime; do not add
   long-lived snapshots without revising deletion promises.
@@ -201,8 +206,6 @@ Until the relevant gate is evidenced, the affected capability remains disabled.
 ## References to verify at implementation time
 
 - [SQLite Online Backup API](https://sqlite.org/backup.html)
-- [restic repository setup and key handling](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html)
-- [restic encryption](https://restic.readthedocs.io/en/stable/070_encryption.html)
 - [Tailscale grants and access controls](https://tailscale.com/docs/features/access-control/grants)
 - [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html)
 - [NVIDIA NIM API Catalog trial terms](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf)

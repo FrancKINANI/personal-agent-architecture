@@ -13,19 +13,21 @@
 | Impact | I0–I4; external effects are not authorized by a general approval | Documentary basis, see `ACTION_IMPACT_AND_APPROVAL.md` |
 | Data classes | D0–D3 and unknown; restrictive composition; D3 is not transmitted to models or modules | Documentary basis, see `DATA_CLASSIFICATION_AND_ROUTING.md` |
 | Machine schemas | UTF-8 JSON validated by JSON Schema Draft 2020-12 | Specification in `docs/specs/schemas/core-contracts.schema.json` |
+| Schema validator | The `jsonschema` crate resolves Draft 2020-12 from the schema, with bounded input; the Rust kernel agrees with the Node checker on every canonical example and holds no domain policy | Implemented in `pad-kernel`, proven by `schema_conformance.rs` |
 | Agent attribution | The command envelope carries non-owner origin fields; the current wire event exposes only generic actor fields, while `proposal_ref` is retained internally. Structured profile/version and proposal provenance in event and export projections is still required before agent execution | Schema `1.0`, [Interfaces and protocol](../specs/INTERFACES_AND_PROTOCOL.md), and [limitations](LIMITATIONS_AND_OPEN_QUESTIONS.md) |
 | Command target | `workflow_id` and `expected_revision` live only on the envelope; operation `input` carries payload only | Schema `1.0` and [System specification](../specs/SYSTEM_SPEC.md) |
 | Deletion approval | The kernel issues a single-use, expiring approval bound to the action, target and revision; the destructive command consumes it atomically inside its transaction and the row survives as content-free evidence. Issuing an approval is not approving the effect |`approval.issue` in the [System specification](../specs/SYSTEM_SPEC.md) and [transaction protocol](../specs/TRANSACTION_AND_RECOVERY_PROTOCOL.md) |
-| Deletion-ledger mirror | The off-host mirror is mandatory and fail-closed for `project.delete`: no reachable mirror, no purge, and the workflow survives. The owner accepted the resulting unavailability on 2026-12-06, before the physical medium exists | [System specification](../specs/SYSTEM_SPEC.md), [state and persistence](../specs/STATE_AND_PERSISTENCE_SPEC.md), [limitations](LIMITATIONS_AND_OPEN_QUESTIONS.md#validate-before-real-project-data-or-pilot-use) |
+| Deletion-ledger mirror | The off-host mirror is mandatory and fail-closed for `project.delete`: no reachable mirror, no purge, and the workflow survives. The owner accepted the resulting unavailability on 2026-12-06, before the physical medium exists | Implemented in `pad-store`; the physical mirror medium is gate 2. [System specification](../specs/SYSTEM_SPEC.md), [state and persistence](../specs/STATE_AND_PERSISTENCE_SPEC.md), [limitations](LIMITATIONS_AND_OPEN_QUESTIONS.md#validate-before-real-project-data-or-pilot-use) |
 | Portable archive | One versioned ZIP per instance: a manifest conforming to `ArchiveManifest`, canonical `WorkflowState` and `WorkflowEvent` record files, per-file SHA-256, no secret, session, grant, approval, tombstone or command journal | ADR 0005 and [the system specification](../specs/SYSTEM_SPEC.md#portable-archive) |
 | Archive verification | Before a restore trusts a container, one local pass derives every fact from the bytes: contract, exact entry set, sizes and digests, record validity, counts, history attachment and sequence, and a data class that may be raised but never lowered. It proves integrity, not authenticity; the container digest is compared out of band | [Archive verification](../specs/SYSTEM_SPEC.md#archive-verification) |
+| Archive import | `archive.import` previews or applies one verified container into an empty instance in one transaction, matching the announced SHA-256; it rebinds ownership, refuses collisions, and imports no session, grant, approval row or executable confirmation | Implemented; [System specification](../specs/SYSTEM_SPEC.md#portable-archive) |
 | Private product | The software is meant to stay private and is not planned for open-source release | Owner decision; documentation repository visibility is distinct |
 | Durable foundations | Rust stable, versioned contracts, out-of-process executable modules, stable internal identity, portable data | Architecture target, ADR 0005 |
 | First deployment profile | Current Linux laptop, localhost-bound interface, local SQLite, no remote access or added server | ADR 0005; any scaling is deferred |
 | Storage adapter boundary | The kernel owns the `Store` contract; SQLite is the initial local deployment. PostgreSQL exists as an optional adapter, not approved for real-data deployment until parity and recovery evidence is reviewed | Implemented in `pad-store`; selecting a backend opens a separate database and does not migrate or synchronize data |
 | Recommended operational profile | Verify disk encryption, encrypted backup on a separate target, RPO/RTO targets ≤ 24 h | Recommendation in [`DEPLOYMENT_AND_MODEL_DECISIONS.md`](DEPLOYMENT_AND_MODEL_DECISIONS.md); support and evidence remain to be established |
 | Long-term target | Hardware and functional evolution over 1, 5 and 10 years, without making the laptop a limit or adding complexity without need | [Roadmap](../../ROADMAP.md); synchronization, multi-device and multi-user are deferred |
-| First implementation profile | Local single-owner profile, workflow path, migrations, diagnostics and pilot gates proposed for review | [First implementation profile](FIRST_IMPLEMENTATION_PROFILE.md); owner acceptance required |
+| First implementation profile | Local single-owner profile, workflow path, migrations, local identity and sessions, loopback web interface, deletion ledger and encrypted backup/restore implemented; gate 2 physical medium and restore evidence still open | [First implementation profile](FIRST_IMPLEMENTATION_PROFILE.md); accepted and implemented for the deterministic foundation |
 
 ## Design defaults for the pilot
 
@@ -68,7 +70,7 @@ First deployment values:
 | Element | Retained profile |
 |---|---|
 | Backend | Rust stable; no Python runtime in the service |
-| Interface | Private single-user web, backend-rendered HTML and minimal JavaScript |
+| Interface | Private single-user web, server-rendered HTML with no script or frontend framework in the current `pad-web` adapter (ADR 0005 permits minimal JavaScript) |
 | Models | Replaceable adapter; NVIDIA NIM hosted API is a test candidate on synthetic data only; no cloud model authorized for project data |
 | Storage | SQLite remains the initial local profile; PostgreSQL is now an available alternative adapter, selected explicitly |
 | Modules | Declarative modules first; all executable code passes through a separate worker and compliant sandbox |
@@ -95,14 +97,13 @@ cross-engine data migration or live synchronization is provided yet.
 | Decision | Criterion or requirement | To decide before |
 |---|---|---|
 | Provider/model and destination profile | Hosted NIM for synthetic tests only; terms and trial limits re-checked; no private project data transmitted | Evaluation via API; any real-data use stays blocked |
-| JSON Schema validator of the Rust implementation | Draft 2020-12, formats actually enforced, explicit limits and compatibility with the canonical examples | First code that reads or writes a control message |
 | Module invocation transport and framing | JSON Schema Draft 2020-12 compliance, versioning, limits and invocation identity | First executable module |
 | Worker OS sandbox | OS-enforced boundary, default refusal of files/network/secrets and verifiable limits | Any executable module |
 | OIDC provider and identity recovery | Identity verifiable by the backend, MFA, revocation and binding to approvals; immutable issuer/subject link | First use beyond local testing |
 | Secrets broker and storage | Bounded operations without revealing values to the model, modules or logs | First integration needing a secret |
 | Hosting provider/region and administration | Not applicable to the local pilot; document region, operator access, network, backups and cost before any scaling | Future remote deployment |
-| Encryption and keys | Verify full-laptop encryption and recovery; client-side encrypted backups | Real-data persistence; laptop state to verify |
-| Backup transport and tool | restic recommended; consistent SQLite snapshot on a distinct target, propagated deletion ledger and verified restore | Deployment with useful data; support to confirm |
+| Encryption and keys | Verify full-laptop encryption and recovery; the local backup container is implemented (`PADBAK01`, Argon2id-derived ChaCha20-Poly1305) | Real-data persistence; laptop state and physical backup medium to verify |
+| Backup medium and restore evidence | Local encrypted backup, clean-location restore and daily-generation prune are implemented; place generations and the deletion-ledger mirror on the verified separate encrypted medium and record a production-size timed restore | Deployment with useful data; physical medium to verify |
 | RPO/RTO targets | Initial recommended targets ≤ 24 h each; proof by a timed restore | Deployment |
 
 ## Operational decisions to make before deployment

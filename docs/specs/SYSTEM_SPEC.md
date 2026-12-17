@@ -127,19 +127,19 @@ Every command maps to exactly one transition edge (or to none, for reads and
 in-place mutations); the mapping above is normative. A transition not listed in
 the state matrix is refused.
 
-The current kernel implementation supports `project.create`, `project.get`,
-`project.list`, `project.update`, `task.add`, `task.update`, `task.ready`,
-`task.start`, `task.wait`, `task.complete`, `task.cancel`, `project.activate`,
-`project.pause`, `project.resume`, `project.block`, `project.unblock`,
-`project.complete`, `project.cancel` and `project.archive`. Project completion
-requires exactly one evidence entry for every current criterion; each source
-reference must resolve to an event or task retained in the same workflow.
-Other schema-defined commands are contracts only and are refused by the current
-implementation. Task dependencies must be distinct
-tasks in the same workflow, must not form a cycle, and must be completed before
-a guarded ready/start/complete transition succeeds. `task.add` creates a
-`proposed` task; its `source_refs` must resolve to retained events in that
-workflow.
+The current kernel implementation supports every operation above, the
+`decision.record`, `project.export`, `approval.issue`, `archive.create`,
+`archive.import` and `project.delete` commands, and the local identity, session,
+backup and prune paths outside the command envelope. Project completion requires
+exactly one evidence entry for every current criterion; each source reference
+must resolve to an event or task retained in the same workflow. The optional
+PostgreSQL adapter supports the same command operations except
+`project.delete`, which it refuses because it has no deletion ledger; the CLI
+refuses PostgreSQL because it has no session store. Task dependencies must be
+distinct tasks in the same workflow, must not form a cycle, and must be
+completed before a guarded ready/start/complete transition succeeds. `task.add`
+creates a `proposed` task; its `source_refs` must resolve to retained events in
+that workflow.
 
 Natural-language commands are first interpreted into proposed commands. The
 kernel does not turn an ambiguous suggestion into a durable mutation without

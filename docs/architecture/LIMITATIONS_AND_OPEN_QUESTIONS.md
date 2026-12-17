@@ -1,6 +1,6 @@
 # Limitations and open questions
 
-**Status:** living decision and readiness ledger. Updated 2026-12-06.
+**Status:** living decision and readiness ledger. Updated 2026-12-17.
 **Purpose:** distinguish genuine gaps from choices already settled, work that
 needs evidence, and features deliberately deferred. The [decision register](DECISION_REGISTER.md)
 is the compact accepted/open decision index; this file tracks closure criteria.
@@ -158,21 +158,20 @@ For a slice-by-slice record of what is implemented, how it was proven and the
 ordered next gates, see
 [Implementation status and handoff](IMPLEMENTATION_STATUS.md).
 
-The deterministic kernel foundation is authorized and under implementation;
-the system is **not pilot-ready**. Its CLI now authenticates a caller — one
-Argon2id-hashed passphrase, opaque sessions and a kernel gate — but several
-schema operations remain unimplemented. A readable workflow export,
-a versioned whole-instance archive (creation, verification and import into an
-empty instance, plaintext), a kernel-issued deletion confirmation, local
-deletion with a tombstone, a deletion ledger replayed on every open with a
-mandatory off-host mirror before any purge, and a client-side encrypted backup
-with a clean-location restore path and a previewed daily-generation prune
-exist, but there is no owner-facing interface, verified physical backup medium or
-production-size restore. The
-confirmation proves the scope and the intent, and the session proves the
-principal; neither proves that the owner understood the consequence. Do not use
-the implementation as the authoritative store for real project data. The 50-case
-corpus remains a separate gate before any model-assisted capability.
+The deterministic kernel foundation and gates 1, 3 and 4 are implemented; the
+system is **not pilot-ready**. Every schema-defined command and the local
+identity, session, archive, deletion-ledger and encrypted backup paths exist,
+together with the loopback-only owner interface `pad-web` and the `pad-app` CLI.
+The deletion ledger is replayed on every open and requires its mandatory off-host
+mirror before any purge; the backup container uses Argon2id-derived
+ChaCha20-Poly1305 with clean-location restore and previewed daily-generation
+prune. What remains open is gate 2's physical evidence: the verified separate
+backup/deletion-ledger medium, 30-day retention there and a production-size
+restore rehearsal. The confirmation proves the scope and the intent, and the
+session proves the principal; neither proves that the owner understood the
+consequence. Do not use the implementation as the authoritative store for real
+project data. The 50-case corpus remains a separate gate before any
+model-assisted capability.
 
 Three residual limits sit under that boundary and are not yet closed:
 

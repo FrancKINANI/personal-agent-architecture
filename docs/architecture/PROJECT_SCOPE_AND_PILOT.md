@@ -106,20 +106,21 @@ owner before implementation.
 ## Implementation sequence
 
 The horizons, objectives and exit criteria are maintained in the [root
-roadmap](../../ROADMAP.md). The initial documentary and contract gates have
-supported implementation of the deterministic kernel foundation. The remaining
-work order is:
+roadmap](../../ROADMAP.md). The deterministic kernel foundation, all
+schema-defined commands, local owner identity, archive import, deletion ledger,
+encrypted backup/restore and the loopback-only `pad-web` interface are
+implemented. The remaining work order is:
 
-1. Continue closing specified deterministic kernel operations and keep their
-   contracts, implementation and tests aligned.
-2. Resolve identity, migration and diagnostics gaps before exposing the kernel
-   through an authenticated interface.
-3. Add and verify backup, restore, export and deletion before any use with real
-   data; then measure the security and quality properties.
-4. Treat corpus/model trials as a separate gate before any model-based feature.
-5. Extend to modules, integrations and devices only after closing the gates
-   specific to each capability.
+1. Close gate 2: place the deletion-ledger mirror and encrypted backup
+   generations on a verified separate physical medium, confirm 30-day retention
+   there, and record a production-size restore rehearsal.
+2. Review the diagnostics, redaction and audit details, and confirm the security
+   and operational evidence before any real project data is stored.
+3. Treat corpus/model trials as a separate gate before any model-assisted
+   feature.
+4. Extend to agent runtime, modules, integrations and devices only after closing
+   the gates specific to each capability.
 
-The deterministic kernel foundation is under implementation. This does not
-authorize pilot use with real data: the identity, recovery, authenticated
-interface and acceptance gates above still apply.
+The deterministic kernel foundation is implemented, but this does not authorize
+pilot use with real data: the physical backup and ledger medium, measured
+restore, OIDC before remote access, and acceptance evidence above still apply.

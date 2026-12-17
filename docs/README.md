@@ -23,7 +23,7 @@ design documents below.
 6. [Decision register](architecture/DECISION_REGISTER.md) — accepted choices
    and remaining decisions.
 7. [First implementation profile](architecture/FIRST_IMPLEMENTATION_PROFILE.md)
-   — proposed local identity, workflow, persistence, and operational defaults.
+   — local identity, workflow, persistence, and operational defaults.
 8. [Long-term roadmap](../ROADMAP.md) — evolution over 1, 5, and 10 years.
 9. [Limitations and open questions](architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md)
    — gaps by the phase at which they must be closed.
@@ -65,12 +65,15 @@ to override a contract.
 ## Current project state
 
 The repository remains documentation-first in its governance: contracts and
-specifications define the implementation, and there is no deployment. The code
-itself lives in the sibling repository `personal-agent`; the deterministic
-kernel foundation there is not pilot-ready and must not be used with real
-project data. The first environment
-is the owner's current Linux laptop, with local-only access and SQLite.
-NVIDIA NIM is a synthetic-data evaluation candidate only; there is no
-production model route and no paid use in the current profile. See the
+specifications define the implementation, and there is no deployment or remote
+service. The code lives in the sibling repository `personal-agent`; its
+deterministic kernel foundation, local identity, archive import, deletion
+ledger, encrypted backup/restore and loopback-only `pad-web` interface are
+implemented, but the system is not pilot-ready and must not be used with real
+project data until gate 2's physical backup and deletion-ledger medium and
+production-size restore evidence are recorded. The first environment is the
+owner's current Linux laptop, with local-only access and SQLite. NVIDIA NIM is
+a synthetic-data evaluation candidate only; there is no production model route
+and no paid use in the current profile. See the
 [decision register](architecture/DECISION_REGISTER.md) and
 [roadmap](../ROADMAP.md) for the current boundaries.

@@ -38,8 +38,11 @@ feature's implementation status and tests.
   implemented or proven merely because it is written.
 - **Open before pilot:** blocks real-data use or the named feature, not
   continued work on the deterministic kernel foundation.
-- **Implemented subset:** only the operations listed in the current implementation
-  status are executable; the larger canonical schema does not imply support.
+- **Implemented subset:** only the operations listed in the current
+  [implementation status](../architecture/IMPLEMENTATION_STATUS.md) are
+  executable. All schema-defined commands and local management paths are
+  implemented; module execution, the agent runtime, model-assisted features and
+  remote capabilities are not, and the schemas do not imply support for them.
 - **Validate before pilot:** a design exists but evidence is still required.
 - **Open before feature:** blocks only the named future capability.
 - **Deferred:** intentionally outside the present scope until a trigger appears.

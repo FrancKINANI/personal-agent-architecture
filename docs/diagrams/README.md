@@ -7,6 +7,14 @@ authored artifact and the HTML is reproducible from them.
 Every node, edge and table cites a file and a line range in a repository at a
 pinned revision, so a fact shown here can be checked at its source.
 
+**Pinned snapshots:** the revisions in the table below predate the later
+deterministic work. `archive.import` is now implemented, migrations `0005` and
+`0006` add the approval, principal and session tables, and `pad-web` adds the
+loopback owner interface. Statements in a diagram or its card about what was
+missing at its pinned revision describe that revision only; the current surface
+is in [System specification](../specs/SYSTEM_SPEC.md) and [Implementation
+status](../architecture/IMPLEMENTATION_STATUS.md).
+
 | File | Type | Question it answers | Evidence |
 |---|---|---|---|
 | [project-lifecycle.html](project-lifecycle.html) | lifecycle | Which project statuses exist, which transition is guarded, and how deletion is gated | documentation at `8406afc` |
@@ -26,13 +34,15 @@ pinned revision, so a fact shown here can be checked at its source.
   diagram shows the one place where the state change, its event and the
   idempotency row share a commit.
 - **Archive round trip.** Creation reads one consistent snapshot and writes one
-  container; verification derives every fact from the bytes. Import is not
-  implemented, and the drawing says so rather than implying a round trip.
-- **Persistence.** Every column is shown with its SQL type. `task` and
-  `decision` declare a foreign key to `workflow`, and `session` to `principal`;
-  the identifiers that must outlive a purge carry none, and the type string says
-  so. The identity tables are drawn with the rest because the schema, not a
-  convention, is what allows one owner.
+  container; verification derives every fact from the bytes. At the pinned
+  revision import was not implemented and the drawing says so rather than
+  implying a round trip; `archive.import` has since been added and is specified
+  in the system specification.
+- **Persistence.** Every column at the pinned revision is shown with its SQL
+  type. `task` and `decision` declare a foreign key to `workflow`, and `session`
+  to `principal`; the identifiers that must outlive a purge carry none, and the
+  type string says so. Migrations `0005_approval` and `0006_identity` extended
+  the schema after this snapshot.
 
 ## Reproducing an artifact
 
@@ -61,10 +71,12 @@ from its committed source.
 
 ## Scope
 
-These diagrams describe the design and the implemented kernel at the pinned
-revisions. They are not a security statement: the current implementation
-authenticates one local owner with a passphrase and opaque sessions, but has no
-agent runtime, no remote identity, and no passphrase recovery, and its
-PostgreSQL adapter refuses non-loopback hosts because it has no TLS. See the
-[readiness status](../architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md#readiness-status)
+These diagrams describe the design and the kernel at the pinned revisions; see
+the snapshot note above for what changed since. They are not a security
+statement: the current implementation authenticates one local owner with an
+Argon2id passphrase and opaque sessions behind the loopback `pad-web` interface
+or the CLI, but has no agent runtime, no remote identity, and no in-application
+passphrase recovery, and its PostgreSQL adapter refuses non-loopback hosts
+because it has no TLS and no session store. See the [readiness
+status](../architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md#readiness-status)
 before relying on any of it for real data.
