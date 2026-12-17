@@ -74,14 +74,16 @@ limitations ledger.
 1. [Roadmap](ROADMAP.md)
 2. [Documentation guide](docs/README.md)
 3. [Scope and pilot scenario](docs/architecture/PROJECT_SCOPE_AND_PILOT.md)
-4. [Architecture overview](docs/architecture/OVERVIEW.md)
-5. [Implementation specifications](docs/specs/README.md)
-6. [Contract conformance](docs/contracts/CONFORMANCE.md)
-7. [First implementation profile](docs/architecture/FIRST_IMPLEMENTATION_PROFILE.md)
-8. [Agent runtime and harness](docs/architecture/AGENT_RUNTIME_AND_HARNESS.md)
-9. [ADR roadmap](docs/architecture/ADR_ROADMAP.md)
-10. [Limitations and open questions](docs/architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md)
-11. [Decision register](docs/architecture/DECISION_REGISTER.md)
+4. [Pilot trial protocol](docs/architecture/PILOT_TRIAL_PROTOCOL.md) — proposed
+   single-use trial for conversation capture and delayed resumption
+5. [Architecture overview](docs/architecture/OVERVIEW.md)
+6. [Implementation specifications](docs/specs/README.md)
+7. [Contract conformance](docs/contracts/CONFORMANCE.md)
+8. [First implementation profile](docs/architecture/FIRST_IMPLEMENTATION_PROFILE.md)
+9. [Agent runtime and harness](docs/architecture/AGENT_RUNTIME_AND_HARNESS.md)
+10. [ADR roadmap](docs/architecture/ADR_ROADMAP.md)
+11. [Limitations and open questions](docs/architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md)
+12. [Decision register](docs/architecture/DECISION_REGISTER.md)
 
 ## Where the code lives
 

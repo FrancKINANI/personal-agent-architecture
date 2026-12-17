@@ -43,6 +43,7 @@ personal-agent-architecture/
 │   │   ├── MODEL_DEPENDENCY_RISK.md
 │   │   ├── OVERVIEW.md
 │   │   ├── PERSISTENCE_AND_RECOVERY.md
+│   │   ├── PILOT_TRIAL_PROTOCOL.md
 │   │   ├── PROJECT_SCOPE_AND_PILOT.md
 │   │   ├── SECURITY_BOUNDARIES.md
 │   │   └── TAXONOMY_AND_DEPENDENCIES.md

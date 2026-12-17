@@ -97,7 +97,11 @@ these questions before enabling the relevant surface:
 - the deletion availability trade-off was accepted on 2026-12-06: deletion
   fails closed without a reachable ledger mirror and the workflow survives;
   verify it on the physical medium when it arrives, with a clear report that
-  no purge occurred.
+  no purge occurred;
+- the [pilot trial protocol](docs/architecture/PILOT_TRIAL_PROTOCOL.md) is
+  proposed: after gate 2 closes, run its single-use conversation-capture and
+  delayed-resumption trial and record the measures before adding model
+  assistance.
 
 The executable module sandbox, external secrets broker, remote OIDC provider,
 multi-device synchronization, and deployment vendor do not block a
@@ -164,6 +168,7 @@ first slice that excludes model assistance.
 - [Core, agents, and pluggable capabilities](docs/architecture/CORE_AND_MODULES.md)
 - [Agent runtime and harness](docs/architecture/AGENT_RUNTIME_AND_HARNESS.md)
 - [Product scope and first workflow](docs/architecture/PROJECT_SCOPE_AND_PILOT.md)
+- [Pilot trial protocol](docs/architecture/PILOT_TRIAL_PROTOCOL.md)
 - [ADR roadmap](docs/architecture/ADR_ROADMAP.md)
 - [Architecture decision register](docs/architecture/DECISION_REGISTER.md)
 - [Limitations and open questions](docs/architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md)

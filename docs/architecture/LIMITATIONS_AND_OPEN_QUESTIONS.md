@@ -62,6 +62,7 @@ These are evidence gates, not documentation-only decisions.
 | Independent backup | The backup medium is selected (dedicated USB 3.2 Gen 2 SSD, 500 GB–1 TB, LUKS2, mounted on demand); the purchase is pending. Daily generations expire through `backup.prune` (preview by default, newest always kept). Verify the device, set up LUKS, prove the 30-day generation listing on it and record the device identity |
 | Restore and deletion | A clean-location restore with the newest ledger is rehearsed at toy size and at 5,000 workflows / 305,000 rows with `scripts/backup-rehearsal.py` (1.08 s restore, 222 MiB peak RSS, all counts verified). Repeat on the selected medium with the largest expected dataset and record the RPO/RTO |
 | Deletion availability trade-off | Owner accepted on 2026-12-06: `project.delete` fails closed without a reachable, configured ledger mirror and the workflow survives. Verify on the physical medium when it arrives: unplug it, attempt a deletion, confirm `dependency_unavailable`, the intact workflow and a clear report that no purge occurred |
+| Pilot trial | After gate 2 closes, run the proposed single-use trial in [PILOT_TRIAL_PROTOCOL.md](PILOT_TRIAL_PROTOCOL.md) and record time saved, resume quality, memory errors, misattributed facts and corrections; the synthetic mechanics check on 2026-12-17 is not a trial |
 | Model-assisted capability | Before enabling it, run the exploratory synthetic batch and, if justified within free quota, the frozen 50-case evaluation; record model, prompt, rubric, host, quality, latency, and errors |
 | Security behavior | Demonstrate all blocking security and transition cases at 100%; a design statement is not proof of a running system |
 | Release and recovery procedure | Record versions, backup, rollback, owner shutdown and recovery steps; rehearse them before relying on the pilot |
@@ -146,6 +147,7 @@ proposal can influence a workflow.
 | Multi-owner or team use | Explicit requirement to share workflows or delegate authority | Define tenants, roles, ownership, sharing, revocation, audit and recovery; do not infer team semantics from the single-owner model |
 | High availability or distributed storage | Measured availability or write-concurrency need exceeds the single-host profile | Define consistency for approvals/events, split-brain handling, failover and restore; test before claiming HA |
 | Agent-to-agent delegation | A concrete use case needs another agent to act | Define principal identity, delegated capabilities, expiry, audit, revocation, data class and approval chain |
+| Second live storage adapter | An owner need or portability/capacity constraint SQLite cannot meet requires another live backend; no such need is demonstrated yet | Freeze the PostgreSQL adapter at its current scope and do not add new store features to both adapters by default. The current adapter is ~2,000 lines, needs its own dependency and CI PostgreSQL service, has one direct lifecycle test, and lacks identity/session, deletion ledger and backup; giving it parity would duplicate implementation and recovery evidence. Revisit only with a measured need or a specific portability test |
 | Long-term model/provider strategy | Evaluation or privacy requirements cannot be met by the current route | Compare candidates against the same frozen corpus, actual cost, terms, quality and target hardware |
 
 These are future design tasks, not proof that the current architecture is
@@ -171,7 +173,10 @@ restore rehearsal. The confirmation proves the scope and the intent, and the
 session proves the principal; neither proves that the owner understood the
 consequence. Do not use the implementation as the authoritative store for real
 project data. The 50-case corpus remains a separate gate before any
-model-assisted capability.
+model-assisted capability. The proposed
+[pilot trial protocol](PILOT_TRIAL_PROTOCOL.md) prepares one small-scale
+conversation-capture and resumption use case but is not evidence of usefulness
+until it is run; the 2026-12-17 check covered only synthetic mechanics.
 
 Three residual limits sit under that boundary and are not yet closed:
 

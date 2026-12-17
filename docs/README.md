@@ -13,26 +13,28 @@ design documents below.
 
 1. [Product scope and pilot](architecture/PROJECT_SCOPE_AND_PILOT.md) — who the
    system serves, first workflow, and what the pilot excludes.
-2. [Architecture overview](architecture/OVERVIEW.md) — components and request
+2. [Pilot trial protocol](architecture/PILOT_TRIAL_PROTOCOL.md) — proposed
+   single-use trial for conversation capture and delayed resumption.
+3. [Architecture overview](architecture/OVERVIEW.md) — components and request
    path.
-3. [Core and modules](architecture/CORE_AND_MODULES.md) — authority boundaries.
-4. [Agent runtime and harness](architecture/AGENT_RUNTIME_AND_HARNESS.md) —
+4. [Core and modules](architecture/CORE_AND_MODULES.md) — authority boundaries.
+5. [Agent runtime and harness](architecture/AGENT_RUNTIME_AND_HARNESS.md) —
    model loop, tool mediation, delegation and runtime limits.
-5. [ADR roadmap](architecture/ADR_ROADMAP.md) — proposed decision sequence for
+6. [ADR roadmap](architecture/ADR_ROADMAP.md) — proposed decision sequence for
    plugins, agents, tools, models, and evaluation.
-6. [Decision register](architecture/DECISION_REGISTER.md) — accepted choices
+7. [Decision register](architecture/DECISION_REGISTER.md) — accepted choices
    and remaining decisions.
-7. [First implementation profile](architecture/FIRST_IMPLEMENTATION_PROFILE.md)
+8. [First implementation profile](architecture/FIRST_IMPLEMENTATION_PROFILE.md)
    — local identity, workflow, persistence, and operational defaults.
-8. [Long-term roadmap](../ROADMAP.md) — evolution over 1, 5, and 10 years.
-9. [Limitations and open questions](architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md)
+9. [Long-term roadmap](../ROADMAP.md) — evolution over 1, 5, and 10 years.
+10. [Limitations and open questions](architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md)
    — gaps by the phase at which they must be closed.
-10. [Implementation specifications](specs/README.md) — normative behavior,
+11. [Implementation specifications](specs/README.md) — normative behavior,
    schemas, security, persistence, and release gates.
-11. [Contracts](contracts/CONFORMANCE.md) — conformance requirements for the
+12. [Contracts](contracts/CONFORMANCE.md) — conformance requirements for the
    kernel and capability modules.
-12. [Threat model](THREAT_MODEL.md) — assets, boundaries, threats, and controls.
-13. [Architecture decisions](adr/) — rationale and history for accepted choices.
+13. [Threat model](THREAT_MODEL.md) — assets, boundaries, threats, and controls.
+14. [Architecture decisions](adr/) — rationale and history for accepted choices.
 
 ## Document roles
 

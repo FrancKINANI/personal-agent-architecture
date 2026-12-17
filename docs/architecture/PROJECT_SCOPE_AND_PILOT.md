@@ -124,3 +124,9 @@ implemented. The remaining work order is:
 The deterministic kernel foundation is implemented, but this does not authorize
 pilot use with real data: the physical backup and ledger medium, measured
 restore, OIDC before remote access, and acceptance evidence above still apply.
+
+The first small-scale use is proposed in the
+[pilot trial protocol](PILOT_TRIAL_PROTOCOL.md): one project, conversation
+capture into tasks and owner-confirmed decisions, then delayed resumption from
+the stored record. It runs only after gate 2 closes and does not involve a
+model, agent runtime or external effect.

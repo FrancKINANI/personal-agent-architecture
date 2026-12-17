@@ -12,7 +12,7 @@ specification, ADR or contract, those win and this file is corrected.
 
 | Repository | Revision | State |
 |---|---|---|
-| `personal-agent` (code) | `6ea745a` | clean, pushed |
+| `personal-agent` (code) | `3b6e956` | clean, pushed |
 | `personal-agent-architecture` (docs) | current `main`, including this file | clean, pushed |
 
 The system is **not pilot-ready** and must not hold real project data yet. The
@@ -89,6 +89,24 @@ one owner, a local SQLite store and a bounded portable archive.
 Not implemented: approval rejection or revocation beyond deletion, model
 routing, agent runtime, module runtime, external effects, a verified off-host
 ledger and backup medium, and a production-size restore rehearsal.
+
+### Pilot trial preparation
+
+The [pilot trial protocol](PILOT_TRIAL_PROTOCOL.md) proposes the first
+small-scale use: one project, conversation capture into tasks and
+owner-confirmed decisions, then delayed resumption from the stored record. It
+runs only after gate 2 closes. No model, agent runtime, executable module or
+external effect participates, and the protocol is not evidence of usefulness.
+
+A synthetic mechanics check on 2026-12-17 used `pad-app` on a disposable SQLite
+file: owner bootstrap, session, `project.create`, two `task.add` commands with a
+dependency, one `decision.record` with two task sources, and Markdown/JSON
+exports each in a fresh process. All commands completed; the Markdown export at
+revision 4 contained the objective, criterion, tasks, dependency, decision with
+sources and four ordered owner events. It confirmed two frictions to keep
+visible: `task.add.source_refs` accepts retained event identifiers only, and
+the Markdown export does not show task source references (JSON does). This is
+not a trial cycle and does not change pilot readiness.
 
 ### Security posture, as implemented
 
@@ -450,7 +468,7 @@ Documentation repository `personal-agent-architecture`:
 
 | Path | Contents |
 |---|---|
-| `docs/architecture/` | Intent, boundaries, status, decisions, limitations |
+| `docs/architecture/` | Intent, boundaries, status, decisions, limitations, trial protocol |
 | `docs/specs/` | Normative behavior and the canonical schemas |
 | `docs/contracts/` | Cross-component conformance promises |
 | `docs/adr/` | Accepted decisions and their rationale |
@@ -465,6 +483,7 @@ Documentation repository `personal-agent-architecture`:
   `docs/adr/0005-initial-implementation-profile.md` and
   `docs/architecture/DEPLOYMENT_AND_MODEL_DECISIONS.md`.
 - Gaps and readiness: `docs/architecture/LIMITATIONS_AND_OPEN_QUESTIONS.md`.
+- First small-scale use: `docs/architecture/PILOT_TRIAL_PROTOCOL.md` (proposed).
 - Implementation evidence:
   `personal-agent/specs/001-kernel-walking-skeleton/tasks.md`.
 - This file: status and next steps only. If it drifts, correct it from the
